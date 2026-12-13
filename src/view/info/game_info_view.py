@@ -149,7 +149,7 @@ class GameInfoView(QtWidgets.QWidget, Ui_GameInfo, QtTaskBase):
                     self.iosButton.setEnabled(False)
                 else:
                     self.iosButton.setEnabled(True)
-                    self.iosLink = androidLiks[0]
+                    self.iosLink = iosLinks[0]
 
                 dayStr = ToolUtil.GetUpdateStr(data.get("data").get("game").get("updated_at"))
                 self.updateTick.setText(dayStr + Str.GetStr(Str.Update))

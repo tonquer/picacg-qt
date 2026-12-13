@@ -68,8 +68,8 @@ class QtFriedMsg(QtWidgets.QWidget, Ui_FriedMsg, QtTaskBase):
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.SelectMenu)
         self.chatRoom = chatRoom
-        self.likeButton.setIcon(QIcon(":/png/icon/icon_comment_like"))
-        self.commentButton.setIcon(QIcon(":/png/icon/icon_comment_like"))
+        self.likeButton.setIcon(QIcon(":/png/icon/icon_comment_like.png"))
+        self.commentButton.setIcon(QIcon(":/png/icon/icon_comment_reply.png"))
         self.likeButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.commentButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.listWidget.setVisible(False)

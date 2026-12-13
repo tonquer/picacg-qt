@@ -1,8 +1,11 @@
+import html
+import os
+import re
+import shutil
 import subprocess
 import sys
-import os
-import shutil
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +29,12 @@ def find_tool(env_name, names):
             if tool.exists():
                 return str(tool)
 
+    scripts_dir = Path(sys.executable).resolve().parent
+    for name in names:
+        candidate = scripts_dir / name
+        if candidate.exists():
+            return str(candidate)
+
     for name in names:
         tool = shutil.which(name)
         if tool:
@@ -36,49 +45,62 @@ def find_tool(env_name, names):
     )
 
 
-LUPDATE = find_tool("LUPDATE", ("lupdate", "lupdate.exe", "pyside6-lupdate", "pyside6-lupdate.exe"))
-LRELEASE = find_tool("LRELEASE", ("lrelease", "lrelease.exe", "pyside6-lrelease", "pyside6-lrelease.exe"))
-
-
 def run(*args):
     subprocess.run(args, check=True)
 
 
 def fill_hk_translations(*paths):
     converter = Converter("zh-hant")
+    msg_re = re.compile(r"(<message\b[^>]*>)(.*?)(</message>)", re.DOTALL)
+    src_re = re.compile(r"<source>(.*?)</source>", re.DOTALL)
+    trans_re = re.compile(
+        r'<translation\s+type="unfinished"\s*(?:/>|>.*?</translation>)',
+        re.DOTALL,
+    )
+
     for path in paths:
-        current_source = ""
-        output = []
-        for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
-            stripped = line.strip()
-            if stripped.startswith("<source>") and stripped.endswith("</source>"):
-                current_source = stripped[len("<source>"):-len("</source>")]
+        content = path.read_text(encoding="utf-8")
 
-            if stripped.startswith('<translation type="unfinished">') and stripped.endswith("</translation>"):
-                indent = line[:len(line) - len(line.lstrip())]
-                newline = "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else ""
-                output.append(f"{indent}<translation>{converter.convert(current_source)}</translation>{newline}")
-            else:
-                output.append(line)
+        def _replace_msg(match):
+            head, body, tail = match.group(1), match.group(2), match.group(3)
+            src_match = src_re.search(body)
+            if not src_match:
+                return match.group(0)
+            source_text = html.unescape(src_match.group(1))
+            translated = xml_escape(converter.convert(source_text))
+            new_body = trans_re.sub(
+                lambda _: f"<translation>{translated}</translation>",
+                body,
+                count=1,
+            )
+            return head + new_body + tail
 
-        path.write_text("".join(output), encoding="utf-8")
+        path.write_text(msg_re.sub(_replace_msg, content), encoding="utf-8")
 
 
-run(str(LUPDATE), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "zh_HK",
-    str(ROOT / "src" / "tools" / "str.py"), "-ts", str(ROOT / "translate" / "str_hk.ts"))
-run(str(LUPDATE), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "en_US",
-    str(ROOT / "src" / "tools" / "str.py"), "-ts", str(ROOT / "translate" / "str_en.ts"))
+def main():
+    lupdate = find_tool("LUPDATE", ("lupdate", "lupdate.exe", "pyside6-lupdate", "pyside6-lupdate.exe"))
+    lrelease = find_tool("LRELEASE", ("lrelease", "lrelease.exe", "pyside6-lrelease", "pyside6-lrelease.exe"))
 
-run(str(LUPDATE), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "zh_HK",
-    str(ROOT / "ui"), "-ts", str(ROOT / "translate" / "ui_hk.ts"))
-run(str(LUPDATE), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "en_US",
-    str(ROOT / "ui"), "-ts", str(ROOT / "translate" / "ui_en.ts"))
+    run(str(lupdate), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "zh_HK",
+        str(ROOT / "src" / "tools" / "str.py"), "-ts", str(ROOT / "translate" / "str_hk.ts"))
+    run(str(lupdate), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "en_US",
+        str(ROOT / "src" / "tools" / "str.py"), "-ts", str(ROOT / "translate" / "str_en.ts"))
 
-fill_hk_translations(ROOT / "translate" / "str_hk.ts", ROOT / "translate" / "ui_hk.ts")
+    run(str(lupdate), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "zh_HK",
+        str(ROOT / "ui"), "-ts", str(ROOT / "translate" / "ui_hk.ts"))
+    run(str(lupdate), "-no-obsolete", "-source-language", "zh_CN", "-target-language", "en_US",
+        str(ROOT / "ui"), "-ts", str(ROOT / "translate" / "ui_en.ts"))
 
-run(str(LRELEASE), str(ROOT / "translate" / "str_en.ts"), str(ROOT / "translate" / "ui_en.ts"),
-    "-qm", str(ROOT / "res" / "tr" / "tr_en.qm"))
-run(str(LRELEASE), str(ROOT / "translate" / "str_hk.ts"), str(ROOT / "translate" / "ui_hk.ts"),
-    "-qm", str(ROOT / "res" / "tr" / "tr_hk.qm"))
+    fill_hk_translations(ROOT / "translate" / "str_hk.ts", ROOT / "translate" / "ui_hk.ts")
 
-run(sys.executable, str(ROOT / "script" / "build_qrc.py"))
+    run(str(lrelease), str(ROOT / "translate" / "str_en.ts"), str(ROOT / "translate" / "ui_en.ts"),
+        "-qm", str(ROOT / "res" / "tr" / "tr_en.qm"))
+    run(str(lrelease), str(ROOT / "translate" / "str_hk.ts"), str(ROOT / "translate" / "ui_hk.ts"),
+        "-qm", str(ROOT / "res" / "tr" / "tr_hk.qm"))
+
+    run(sys.executable, str(ROOT / "script" / "build_qrc.py"))
+
+
+if __name__ == "__main__":
+    main()

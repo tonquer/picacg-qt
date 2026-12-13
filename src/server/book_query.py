@@ -60,7 +60,7 @@ class BookQuery:
     def __post_init__(self):
         if any(field not in SEARCH_FIELDS for field in self.fields):
             raise ValueError("未知的搜索字段")
-        if self.sort_field not in SORT_FIELDS and self.sort_field not in FAVORITE_SORT_FIELDS:
+        if self.sort_field not in SORT_FIELDS and not (self.link_favorite_user and self.sort_field in FAVORITE_SORT_FIELDS):
             raise ValueError("未知的排序字段")
 
     @classmethod
@@ -132,13 +132,17 @@ class BookQuery:
                     SqlStatement("SELECT book.id FROM book WHERE " + facet_where, facet_params),
                     SqlStatement("SELECT count(*) FROM book WHERE " + where, params))
         else:
-            sql = "SELECT {} FROM book, favorite WHERE book.id = favorite.id and favorite.user='{}' and ({}) ORDER BY {}".format(book_projection(has_share_id), self.link_favorite_user, where, order)
+            fav_params = (self.link_favorite_user,) + params
+            fav_facet_params = (self.link_favorite_user,) + facet_params
+            sql = "SELECT {} FROM book, favorite WHERE book.id = favorite.id AND favorite.user=? AND ({}) ORDER BY {}".format(
+                book_projection(has_share_id), where, order)
+            row_params = fav_params
             if page is not None:
                 sql += " LIMIT ? OFFSET ?"
                 row_params += (page.page_size, page.offset)
             return (SqlStatement(sql, row_params),
-                    SqlStatement("SELECT book.id FROM book, favorite WHERE book.id = favorite.id and favorite.user='{}' and ".format(self.link_favorite_user)+ facet_where, facet_params),
-                    SqlStatement("SELECT count(*) FROM book, favorite WHERE book.id = favorite.id and favorite.user='{}' and ".format(self.link_favorite_user) + where, params))
+                    SqlStatement("SELECT book.id FROM book, favorite WHERE book.id = favorite.id AND favorite.user=? AND ({})".format(facet_where), fav_facet_params),
+                    SqlStatement("SELECT count(*) FROM book, favorite WHERE book.id = favorite.id AND favorite.user=? AND ({})".format(where), fav_params))
 
 def books_by_ids_statement(book_ids, has_share_id=True, metrics_only=False):
     ids = tuple(book_ids)
@@ -197,7 +201,7 @@ class FavoriteQuery:
 
     @classmethod
     def from_legacy(cls, text="", folder_id=0, sort_key=0, sort_id=0):
-        return cls(text, folder_id, FAVORITE_SORT_FIELDS[sort_key], sort_id == 0)
+        return cls(text, folder_id, LOCAL_FAVORITE_SORT_FIELDS[sort_key], sort_id == 0)
 
     def statement(self, page: Optional[PageRequest] = None):
         clauses, params = [], []

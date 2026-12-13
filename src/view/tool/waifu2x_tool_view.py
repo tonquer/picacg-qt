@@ -729,55 +729,70 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
     def StartWaifu2x(self):
         if not self.data:
             return
-        if not config.CanWaifu2x:
+        if not config.CanWaifu2x or getattr(self, "_isConverting", False):
             return
         from sr_vulkan import sr_vulkan as sr
-        self.modelName.setEnabled(False)
-        # self.comboBox.setEnabled(False)
-        self.changeButton.setEnabled(False)
-        self.SetStatus(False)
         if self.fmtComboBox.currentIndex() == 0:
             fmt = ""
         else:
             fmt = str(self.fmtComboBox.currentText()).lower()
-        # self.index = self.modelName.text()
-        # self.index = self.comboBox.currentIndex()
-        # index = self.comboBox.currentIndex()
-        # noise = int(self.noiseCombox.currentText())
 
-        modelInsence = self.modelName.toolTip()
-        if self.ttaModel.isChecked():
-            modelInsence += "_TTA"
+        baseModelName = self.modelName.toolTip()
+        modelInsence = baseModelName + "_TTA" if self.ttaModel.isChecked() else baseModelName
+        modelEnum = getattr(sr, modelInsence, None)
+        if modelEnum is None and self.ttaModel.isChecked():
+            modelEnum = getattr(sr, baseModelName, None)
+        if modelEnum is None:
+            QtOwner().ShowError(Str.GetStr(Str.Error))
+            return
 
         model = {
-            "model":  getattr(sr, modelInsence),
+            "model": modelEnum,
             "format": fmt
         }
-        if self.scaleRadio.isChecked():
-            model['scale'] = round(float(self.scaleEdit.text()), 1)
-        else:
-            model['width'] = int(self.widthEdit.text())
-            model['high'] = int(self.heighEdit.text())
-        # _, _, mat = ToolUtil.GetPictureSize(self.data)
-        # model["format"] = mat
+        try:
+            if self.scaleRadio.isChecked():
+                scaleVal = round(float(self.scaleEdit.text().strip()), 1)
+                if scaleVal <= 0:
+                    raise ValueError("scale <= 0")
+                model['scale'] = scaleVal
+            else:
+                widthVal = int(self.widthEdit.text().strip())
+                heightVal = int(self.heighEdit.text().strip())
+                if widthVal <= 0 or heightVal <= 0:
+                    raise ValueError("width/height <= 0")
+                model['width'] = widthVal
+                model['high'] = heightVal
+        except (ValueError, TypeError):
+            QtOwner().ShowError(Str.GetStr(Str.Error))
+            return
+
+        self._isConverting = True
         self.backStatus = self.GetStatus()
-        self.AddConvertTask("", self.data, model, self.AddConvertBack)
+        self.modelName.setEnabled(False)
+        self.SetStatus(False)
+        self.changeButton.setEnabled(False)
         self.changeButton.setText(Str.GetStr(Str.Converting))
+        self.AddConvertTask("", self.data, model, self.AddConvertBack)
         return
 
     def AddConvertBack(self, data, waifuId, backParam, tick):
+        self._isConverting = False
         if data:
             self.waifu2xData = data
             if self.checkBox.isChecked():
                 self.ShowImg(data)
-            self.changeButton.setText(Str.GetStr(Str.ConvertSuccess))
             self.tickLabel.setText(str(round(tick, 3)) + "s")
+            self.SetStatus(True)
+            self.modelName.setEnabled(True)
+            self.changeButton.setText(Str.GetStr(Str.ConvertSuccess))
             self.changeButton.setEnabled(False)
         else:
-            self.changeButton.setEnabled(True)
-        self.SetStatus(True)
-        self.modelName.setEnabled(True)
-        # self.comboBox.setEnabled(True)
+            self.backStatus = ""
+            self.SetStatus(True)
+            self.modelName.setEnabled(True)
+            self.changeButton.setEnabled(bool(config.CanWaifu2x))
+            self.changeButton.setText(Str.GetStr(Str.Convert))
         return
 
     def SavePicture(self):
@@ -861,6 +876,9 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
             self.scaleEdit.setEnabled(False)
             self.widthEdit.setEnabled(True)
             self.heighEdit.setEnabled(True)
+        if not config.CanWaifu2x or getattr(self, "_isConverting", False):
+            self.changeButton.setEnabled(False)
+            return
         data = self.GetStatus()
         if self.backStatus != data:
             self.changeButton.setEnabled(True)

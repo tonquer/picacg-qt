@@ -10,7 +10,11 @@ from tools.log import Log
 
 class BatchSrToolDb(object):
     def __init__(self):
-        self.db = QSqlDatabase.addDatabase("QSQLITE", "batch_sr_tool")
+        self._connName = "batch_sr_tool"
+        if QSqlDatabase.contains(self._connName):
+            self.db = QSqlDatabase.database(self._connName)
+        else:
+            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
         path = os.path.join(Setting.GetStatePath(), "batch_sr_tool.db")
         self.db.setDatabaseName(path)
         if not self.db.open():
@@ -27,18 +31,20 @@ class BatchSrToolDb(object):
             msg varchar\
             )\
             """
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         if not suc:
-            a = query.lastError().text()
-            Log.Warn(a)
+            Log.Warn(query.lastError().text())
+
+    def Close(self):
+        if getattr(self, "db", None) is not None and self.db.isOpen():
+            self.db.close()
 
     def GetSaveStr(self, name):
         return name.replace("'", "''")
 
     def ClearBatchSrItem(self):
         query = QSqlQuery(self.db)
-        sql = "delete from batch_sr_item where 1"
-        suc = query.exec_(sql)
+        suc = query.exec("delete from batch_sr_item")
         if not suc:
             Log.Warn(query.lastError().text())
 
@@ -47,12 +53,18 @@ class BatchSrToolDb(object):
         from view.tool.batch_sr_tool_view import BatchSrItem
         assert isinstance(info, BatchSrItem)
         query = QSqlQuery(self.db)
-        sql = "INSERT INTO batch_sr_item(id, filename, path, addTime, tick, status, msg) " \
-              "VALUES ({0}, '{1}', '{2}', {3}, '{4}', {5}, '{6}') " \
-              "ON CONFLICT(id) DO UPDATE SET filename='{1}', path='{2}', addTime={3}, tick='{4}', status={5}, msg='{6}' ". \
-            format(info.index, self.GetSaveStr(info.fileName), self.GetSaveStr(info.path)
-                   , info.addTime, info.tick, info.status, info.msg)
-        suc = query.exec_(sql)
+        sql = (
+            "INSERT INTO batch_sr_item(id, filename, path, addTime, tick, status, msg) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET filename=?, path=?, addTime=?, tick=?, status=?, msg=?"
+        )
+        query.prepare(sql)
+        for val in (
+            info.index, info.fileName, info.path, info.addTime, info.tick, info.status, info.msg,
+            info.fileName, info.path, info.addTime, info.tick, info.status, info.msg,
+        ):
+            query.addBindValue(val)
+        suc = query.exec()
         if not suc:
             Log.Warn(query.lastError().text())
         return
@@ -64,9 +76,7 @@ class BatchSrToolDb(object):
             """
 
         from view.tool.batch_sr_tool_view import BatchSrItem
-        suc = query.exec_(
-            sql
-        )
+        suc = query.exec(sql)
         if not suc:
             Log.Warn(query.lastError().text())
         downloads = {}

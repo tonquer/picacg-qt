@@ -132,13 +132,18 @@ class AsyncSessionPool:
         )
         return entry
 
-    async def _RetireEntry(self, entry: _SessionEntry):
+    def _RetireEntrySync(self, entry: _SessionEntry):
         entry.retired = True
         if entry.activeCount <= 0:
             self._retiring.discard(entry)
-            await entry.Close()
-        else:
-            self._retiring.add(entry)
+            return entry
+        self._retiring.add(entry)
+        return None
+
+    async def _RetireEntry(self, entry: _SessionEntry):
+        idle = self._RetireEntrySync(entry)
+        if idle is not None:
+            await idle.Close()
 
     async def RetireEntry(self, entry: _SessionEntry, reason: str = ""):
         """Retire a specific session entry by identity so a newer healthy replacement is never evicted."""
@@ -151,20 +156,32 @@ class AsyncSessionPool:
         if not wasRetired and reason:
             Log.Info(f"retire async session ({reason}), pool:{self.name}")
 
-    async def _RetireAll(self):
+    def _RetireAllSync(self) -> list[_SessionEntry]:
         entries = list(self._sessions.values())
         self._sessions.clear()
+        toClose = []
         for entry in entries:
-            await self._RetireEntry(entry)
+            idle = self._RetireEntrySync(entry)
+            if idle is not None:
+                toClose.append(idle)
+        return toClose
 
-    async def _EvictOneIfFull(self):
+    async def RetireAll(self):
+        toClose = self._RetireAllSync()
+        for entry in toClose:
+            await entry.Close()
+
+    async def _RetireAll(self):
+        await self.RetireAll()
+
+    def _EvictOneIfFullSync(self):
         if len(self._sessions) < self.maxSessions:
-            return
+            return None
         evictKey = next(
             (k for k, entry in self._sessions.items() if entry.activeCount == 0),
             next(iter(self._sessions)),
         )
-        await self._RetireEntry(self._sessions.pop(evictKey))
+        return self._RetireEntrySync(self._sessions.pop(evictKey))
 
     async def Acquire(self, request: req.ServerReq) -> _SessionEntry:
         # 测速请求不复用 session，避免 RESOLVE/DNS 缓存与长连接复用导致延迟失真
@@ -173,23 +190,32 @@ class AsyncSessionPool:
         ):
             return self._CreateEphemeralEntry(request, reason="ephemeral")
 
-        # 切换账号时清理旧会话，避免 Cookie 串号
-        userName = getattr(request, "userName", "")
-        if self._lastUserName is not None and userName != self._lastUserName:
-            await self._RetireAll()
-        self._lastUserName = userName
+        toClose = []
+        # 仅在已登录 API 账号切换时清理旧会话，避免非 API 请求(userName=="")反复清空连接池
+        if getattr(request, "isApi", False):
+            userName = getattr(request, "userName", "")
+            if userName:
+                if self._lastUserName is not None and userName != self._lastUserName:
+                    toClose.extend(self._RetireAllSync())
+                self._lastUserName = userName
 
         # 登录请求始终使用独立的新会话，结束后立即释放
         if isinstance(request, req.LoginReq):
-            await self._RetireAll()
-            return self._CreateEphemeralEntry(request, reason="login")
+            toClose.extend(self._RetireAllSync())
+            entry = self._CreateEphemeralEntry(request, reason="login")
+            for old in toClose:
+                await old.Close()
+            return entry
 
+        # 所有字典查改在同一同步临界区内完成，避免 await 让出导致并发同 key 覆盖泄露 session
         key = BuildSessionKey(request, self.impersonate)
         entry = self._sessions.get(key)
         if entry is not None:
             self._sessions.move_to_end(key)
         else:
-            await self._EvictOneIfFull()
+            evicted = self._EvictOneIfFullSync()
+            if evicted is not None:
+                toClose.append(evicted)
             entry = _SessionEntry(self._CreateSession(request), key)
             self._sessions[key] = entry
             Log.Info(
@@ -198,6 +224,8 @@ class AsyncSessionPool:
             )
 
         entry.activeCount += 1
+        for old in toClose:
+            await old.Close()
         return entry
 
     async def Release(self, entry: _SessionEntry):

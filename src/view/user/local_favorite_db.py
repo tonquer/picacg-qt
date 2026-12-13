@@ -21,13 +21,16 @@ class LocalFavoriteItem(DbBook):
 
 class LocalFavoriteDb(object):
     def __init__(self):
-        self.db = QSqlDatabase.addDatabase("QSQLITE", "favorite")
+        self._connName = "favorite"
+        if QSqlDatabase.contains(self._connName):
+            self.db = QSqlDatabase.database(self._connName)
+        else:
+            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
         path = os.path.join(Setting.GetStatePath(), "favorite.db")
         self.db.setDatabaseName(path)
         if not self.db.open():
             Log.Warn(self.db.lastError().text())
-        query = QSqlQuery(self.db)
-        sqlList = [ """\
+        sqlList = ["""\
             create table if not exists favorite(\
             bookId varchar primary key,\
             title varchar,\
@@ -43,7 +46,7 @@ class LocalFavoriteDb(object):
             categories varchar,\
             tags varchar,\
             description varchar, \
-            tick int  DEFAULT 0
+            tick int  DEFAULT 0\
             )\
             """,
             """\
@@ -51,7 +54,7 @@ class LocalFavoriteDb(object):
                         fid INTEGER primary key autoincrement,\
                         name varchar,\
                         tick int,\
-                        UNIQUE(name)
+                        UNIQUE(name)\
                         )\
                         """,
             """\
@@ -63,112 +66,116 @@ class LocalFavoriteDb(object):
         ]
         for sql in sqlList:
             query = QSqlQuery(self.db)
-            suc = query.exec_(sql)
+            suc = query.exec(sql)
             if not suc:
-                a = query.lastError().text()
-                Log.Warn(a)
-        # self.LoadDownload()
+                Log.Warn(query.lastError().text())
+
+    def Close(self):
+        if getattr(self, "db", None) is not None and self.db.isOpen():
+            self.db.close()
+
+    def _ExecParams(self, sql, params=()):
+        query = QSqlQuery(self.db)
+        query.prepare(sql)
+        for value in params:
+            query.addBindValue(value)
+        suc = query.exec()
+        if not suc:
+            Log.Warn(query.lastError().text())
+        return suc, query
 
     def DelFavoriteDB(self, bookId):
-        query = QSqlQuery(self.db)
-        sql = "delete from favorite where bookId='{}'".format(bookId)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-        sql = "delete from favorite_fid where bookId='{}'".format(bookId)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        self._ExecParams("delete from favorite where bookId=?", (bookId,))
+        self._ExecParams("delete from favorite_fid where bookId=?", (bookId,))
         return
 
     def AddBookToDB(self, book):
         if isinstance(book, DbBook):
-            url = book.fileServer
-            path = book.path
+            url = book.fileServer or ""
+            path = book.path or ""
         elif isinstance(book, Book):
-            url = book.thumb.get('fileServer', "")
-            path = book.thumb.get('path', "")
+            thumb = book.thumb or {}
+            url = thumb.get('fileServer', "")
+            path = thumb.get('path', "")
         else:
-            raise
+            raise TypeError(f"Unsupported book type: {type(book).__name__}")
         tick = int(time.time())
-        query = QSqlQuery(self.db)
-        sql = "replace INTO favorite(bookId, title, author, chineseTeam, description, epsCount, pages, finished, categories, tags," \
-        "created_at, updated_at, path, fileServer, tick) " \
-        "VALUES ('{0}', '{1}', '{2}', '{3}', '{4}', {5}, {6}, {7}, '{8}', '{9}', '{10}', '{11}', '{12}', '{13}', {14}); ". \
-            format(book.id,
-                   Converter('zh-hans').convert(book.title).replace("'", "''"),
-                   Converter('zh-hans').convert(book.author).replace("'", "''"),
-                   Converter('zh-hans').convert(book.chineseTeam).replace("'", "''"),
-                   Converter('zh-hans').convert(book.description).replace("'", "''"),
-                   book.epsCount, book.pagesCount,
-                   int(book.finished),
-                   Converter('zh-hans').convert(",".join(book.categories)).replace("'", "''"),
-                   Converter('zh-hans').convert(",".join(book.tags).replace("'", "''")),
-                   book.created_at, book.updated_at,
-                   path, url,
-                   tick)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-        # self.UpdateBookEpsNum(book.baseInfo.bookId, book.epsCount, int(time.time()))
+        conv = Converter('zh-hans')
+        rawCategories = ",".join(book.categories) if isinstance(book.categories, (list, tuple)) else str(book.categories or "")
+        rawTags = ",".join(book.tags) if isinstance(book.tags, (list, tuple)) else str(book.tags or "")
+        sql = (
+            "replace INTO favorite(bookId, title, author, chineseTeam, description, epsCount, pages, finished, "
+            "categories, tags, created_at, updated_at, path, fileServer, tick) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        self._ExecParams(sql, (
+            book.id,
+            conv.convert(str(book.title or "")),
+            conv.convert(str(book.author or "")),
+            conv.convert(str(book.chineseTeam or "")),
+            conv.convert(str(book.description or "")),
+            book.epsCount,
+            book.pagesCount,
+            int(bool(book.finished)),
+            conv.convert(rawCategories),
+            conv.convert(rawTags),
+            book.created_at,
+            book.updated_at,
+            path,
+            url,
+            tick,
+        ))
         return
 
     def AddFavoriteFid(self, name):
-        query = QSqlQuery(self.db)
-        sql = "INSERT INTO favorite_fold(name, tick) " \
-              "VALUES ('{0}', {1})". \
-            format(name.replace("'", "''"), str(int(time.time())))
-
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-            return False
-        return True
+        suc, _ = self._ExecParams(
+            "INSERT INTO favorite_fold(name, tick) VALUES (?, ?)",
+            (name, int(time.time())),
+        )
+        return suc
 
     def DelFavoriteFid(self, fid):
-        query = QSqlQuery(self.db)
-        sql = "delete from favorite_fold where fid={}".format(fid)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-
-        sql = "delete from favorite_fid where fid={}".format(fid)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        self._ExecParams("delete from favorite_fold where fid=?", (fid,))
+        self._ExecParams("delete from favorite_fid where fid=?", (fid,))
         return True
 
     def AddBookFavoriteFid(self, bookId, fid):
-        query = QSqlQuery(self.db)
         self.DelBookFavoriteFid(bookId)
         if fid == 0:
             return True
-        sql = "INSERT INTO favorite_fid(fid, bookId) " \
-              "VALUES ({0}, '{1}')". \
-            format(fid, bookId)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-            return False
-        return True
+        suc, _ = self._ExecParams(
+            "INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)",
+            (fid, bookId),
+        )
+        return suc
 
     def UpdateBookFavoriteFid(self, bookId, fids):
-        query = QSqlQuery(self.db)
-        self.DelBookFavoriteFid(bookId)
-        if fids == [0]:
-            return True
-        for fid in fids:
-            if fid == 0:
-                continue
-
-            sql = "INSERT INTO favorite_fid(fid, bookId) " \
-                  "VALUES ({0}, '{1}')". \
-                format(fid, bookId)
-            suc = query.exec_(sql)
-            if not suc:
-                Log.Warn(query.lastError().text())
+        inTx = self.db.transaction()
+        try:
+            if not self.DelBookFavoriteFid(bookId):
+                if inTx:
+                    self.db.rollback()
                 return False
-        return True
+            if fids != [0]:
+                for fid in fids:
+                    if fid == 0:
+                        continue
+                    suc, _ = self._ExecParams(
+                        "INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)",
+                        (fid, bookId),
+                    )
+                    if not suc:
+                        if inTx:
+                            self.db.rollback()
+                        return False
+            if inTx:
+                self.db.commit()
+            return True
+        except Exception as es:
+            Log.Error(es)
+            if inTx:
+                self.db.rollback()
+            return False
 
     # def UpdateBookEpsNum(self, bookId, epsNum, updateTick):
     #     query = QSqlQuery(self.db)
@@ -194,19 +201,13 @@ class LocalFavoriteDb(object):
     #     return True
 
     def DelBookFavoriteFid(self, book_id):
-        query = QSqlQuery(self.db)
-        sql = "delete from favorite_fid where bookId='{}'".format(book_id)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-            return False
-        return True
+        suc, _ = self._ExecParams("delete from favorite_fid where bookId=?", (book_id,))
+        return suc
 
     def LoadFold(self):
         sql = "select fid, name from favorite_fold where 1"
-        self.db.exec()
         query = QSqlQuery(self.db)
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         data = {}
         if not suc:
             Log.Warn(query.lastError().text())
@@ -219,9 +220,8 @@ class LocalFavoriteDb(object):
 
     def LoadBookFold(self):
         sql = "select fid, bookId from favorite_fid where 1"
-        self.db.exec()
         query = QSqlQuery(self.db)
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         data = {}
         if not suc:
             Log.Warn(query.lastError().text())

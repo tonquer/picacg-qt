@@ -139,6 +139,8 @@ class ReadNewGraphics(QGraphicsView):
         # 由 _download_around_current 统一按距离 + 并发上限调度（不能直接发）。
         self._active_downloads = 0
         self._active_waifu2x = 0
+        self._session_gen = 0
+        self._decode_seq = 0
 
         # 到顶/到底后"再滚 N 下"触发 scrolledPastStart / scrolledPastEnd
         self._edge_scroll_trigger = max(0, int(self.EDGE_SCROLL_TRIGGER))
@@ -347,7 +349,11 @@ class ReadNewGraphics(QGraphicsView):
             self.setViewport(QWidget())        # 换回普通光栅视口
             self.setViewportUpdateMode(QGraphicsView.MinimalViewportUpdate)
 
+        gen = self._session_gen
+
         def restore():
+            if gen != self._session_gen:
+                return
             if not ReadMode.isScroll(self._mode):
                 self._show_page(self._page, 0)     # 页模式：重摆当前页（无滚动位置）
             else:
@@ -1594,6 +1600,7 @@ class ReadNewGraphics(QGraphicsView):
                 self._page -= 1
                 self._page_scroll = self._page_scroll_max(self._page)
                 self._page_pan = QPointF(0.0, 0.0)
+                self._sw_drag_samples = []
                 self._show_page(self._page, 0)
             else:                                 # 首页顶部：停住
                 self._page_scroll = 0.0
@@ -1603,6 +1610,7 @@ class ReadNewGraphics(QGraphicsView):
                 self._page += 1
                 self._page_scroll = 0.0
                 self._page_pan = QPointF(0.0, 0.0)
+                self._sw_drag_samples = []
                 self._show_page(self._page, 0)
             else:                                 # 末页底部：停住
                 self._page_scroll = max_s
@@ -1787,10 +1795,10 @@ class ReadNewGraphics(QGraphicsView):
         """翻 n 页（正=沿阅读方向前进）。带滑动动画；越界不动。"""
         if ReadMode.isScroll(self._mode) or n == 0 or not self._items:
             return
+        self._stop_page_anim()                # 上一场滑动先就地结束，确保 self._page 已提交
         tgt = self._page + n
         if tgt < 0 or tgt > self._max_page():
             return
-        self._stop_page_anim()                # 上一场滑动先就地结束
         if not self._page_anim_enabled:
             # 切页动画关掉：直接切到目标页（_show_page 会复位平移/页内滚动）
             self._show_page(tgt, 0)
@@ -2437,6 +2445,7 @@ class ReadNewGraphics(QGraphicsView):
         if not maxNum:
             return
 
+        self._session_gen += 1
         self._anim_refetch.stop()
         for item in self._items:
             self._release_movie(item, keep_poster=False)
@@ -2786,22 +2795,26 @@ class ReadNewGraphics(QGraphicsView):
 
         toW, toH = 0, 0
         it.update()                          # 立刻显示"解码中…"
+        self._decode_seq += 1
+        decodeSeq = self._decode_seq
+        it._decode_seq = decodeSeq
+        gen = self._session_gen
         if it.isAnima:
             size = self._decode_target_size(it)
             toW, toH = self._get_decode_to_size(size, it.file_data)
             it.decoding_param = QSizeF(toW, toH)
-            it._decoding = self.read_task.AddQImageTask(it._buf, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio, callBack=self._on_loaded, backParam=(it.index, False))
+            it._decoding = self.read_task.AddQImageTask(it._buf, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio, callBack=self._on_loaded, backParam=(it.index, False, gen, decodeSeq))
         elif it.is_need_waifu2x:
             size = self._decode_target_size(it)
             toW, toH = self._get_decode_to_size(size, it.waifu_file_data)
             it.decoding_param = QSizeF(toW, toH)
             it._decoding = self.read_task.AddQImageTask(it.waifu_file_data.data, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio,
-                                         callBack=self._on_loaded, backParam=(it.index, True))
+                                         callBack=self._on_loaded, backParam=(it.index, True, gen, decodeSeq))
         else:
             size = self._decode_target_size(it)
             toW, toH = self._get_decode_to_size(size, it.file_data)
             it.decoding_param = QSizeF(toW, toH)
-            it._decoding = self.read_task.AddQImageTask(it._buf, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio, callBack=self._on_loaded, backParam=(it.index, False))
+            it._decoding = self.read_task.AddQImageTask(it._buf, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio, callBack=self._on_loaded, backParam=(it.index, False, gen, decodeSeq))
 
         Log.Info(f"Start decode, index{it.index}, is_force:{isForce}, is_waifu:{it.is_need_waifu2x}, task:{it._decoding}")
 
@@ -2947,7 +2960,15 @@ class ReadNewGraphics(QGraphicsView):
             item._reply = 0
             self._active_downloads += 1
             item._got_bytes = len(item.file_data.data)
-            QTimer.singleShot(0, partial(self._on_finished, item.file_data, Str.Ok, item.index))
+            gen = self._session_gen
+            fileData = item.file_data
+            idx = item.index
+
+            def _emitCachedFinish():
+                if self._session_gen == gen:
+                    self._on_finished(fileData, Str.Ok, idx)
+
+            QTimer.singleShot(0, _emitCachedFinish)
             return False
         else:
             taskId = self.read_task.AddDownload(item.index,
@@ -3039,11 +3060,11 @@ class ReadNewGraphics(QGraphicsView):
         if reply is None:
             self._download_around_current()      # 腾出名额：按优先级补下一个
             return
-        if st != Str.Ok:
+        if st != Str.Ok or not fileData or not fileData.data:
             item._reply = None
             item._re_download_cnt += 1
             item._progress = None
-            if item._re_download_cnt >= self.MAX_RE_DOWNLOAD :
+            if item._re_download_cnt >= self.MAX_RE_DOWNLOAD:
                 item._failed = True
             item.update()
             self._download_around_current()
@@ -3123,7 +3144,16 @@ class ReadNewGraphics(QGraphicsView):
         self._active_waifu2x += 1
         if item.waifu_file_data:
             item._waifu_reply = 0
-            QTimer.singleShot(0, partial(self._on_waifu_finished, item.waifu_file_data, Status.Ok, item.index, item._waifu_tick))
+            gen = self._session_gen
+            wData = item.waifu_file_data
+            idx = item.index
+            wTick = item._waifu_tick
+
+            def _emitCachedWaifu():
+                if self._session_gen == gen:
+                    self._on_waifu_finished(wData, Status.Ok, idx, wTick)
+
+            QTimer.singleShot(0, _emitCachedWaifu)
             return True
         else:
             item._progress = None  # 请求刚发出、还不知道总大小：先转圈
@@ -3133,7 +3163,13 @@ class ReadNewGraphics(QGraphicsView):
             if not model or item.isAnima:
                 item._waifu2x_state = -1
                 self._active_waifu2x = max(0, self._active_waifu2x - 1)
-                QTimer.singleShot(0, partial(self._maybe_decode, item))
+                gen = self._session_gen
+
+                def _emitFallbackDecode():
+                    if self._session_gen == gen and item.index < len(self._items) and self._items[item.index] is item:
+                        self._maybe_decode(item)
+
+                QTimer.singleShot(0, _emitFallbackDecode)
             else:
                 item._waifu_reply = self.read_task.AddCovertData(item.index, item._buf, model, self._on_waifu_finished)
                 self._spin_timer.start()
@@ -3181,10 +3217,18 @@ class ReadNewGraphics(QGraphicsView):
     @timed
     def _on_loaded(self, img: QImage, v):
         """后台解码完成（主线程槽）：修正布局 + 像素填进固定矩形。"""
-        (index, isWaifu2x) = v
+        if len(v) == 4:
+            index, isWaifu2x, gen, decodeSeq = v
+            if gen != self._session_gen:
+                return
+        else:
+            index, isWaifu2x = v
+            decodeSeq = None
         if index >= len(self._items):
             return
         item = self._items[index]
+        if decodeSeq is not None and getattr(item, "_decode_seq", None) != decodeSeq:
+            return
         if img.isNull():
             if isWaifu2x:
                 item._decoding = None
@@ -3786,8 +3830,14 @@ class ReadNewGraphics(QGraphicsView):
     def change_double_page(self):
         if not ReadMode.isDouble(self._mode):
             return
+        idx = self._first_visible_index()
         self._is_cover_mode = not self._is_cover_mode
-        self.set_mode(self._mode.value, True)
+        if hasattr(self, "qtTool") and self.qtTool is not None and hasattr(self.qtTool, "switchDouble"):
+            self.qtTool.switchDouble.setChecked(self._is_cover_mode)
+        self._page_pan = QPointF(0.0, 0.0)
+        self._cancel_page_gestures()
+        self._show_page(self._page_of_index(max(0, idx)), 0)
+        self._decode_refresh.start()
 
     def _get_item_scroll_len(self):
         if self._cur_idx >= len(self._items) or self._cur_idx < 0:
@@ -3897,6 +3947,7 @@ class ReadNewGraphics(QGraphicsView):
         self.qtTool.OpenNextEps()
 
     def clear_all_item(self):
+        self._session_gen += 1
         self._reset_edge_counts()     # 跳转后重新算"到顶/到底"的连续次数
         self._pending_scroll_s = None
         self._mode_switch_gen += 1

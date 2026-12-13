@@ -113,7 +113,10 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         self.bookList.LoadCallBack = self.LoadNextPage
         self.bookList.BatchDelCallBack = self.BatchDelCallBack
         self.history = {}
-        self.db = QSqlDatabase.addDatabase("QSQLITE", "history")
+        if QSqlDatabase.contains("history"):
+            self.db = QSqlDatabase.database("history")
+        else:
+            self.db = QSqlDatabase.addDatabase("QSQLITE", "history")
         path = os.path.join(Setting.GetStatePath(), "history.db")
         self.db.setDatabaseName(path)
         # self.bookList.InstallDel()
@@ -133,7 +136,7 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
             tick int\
             )\
             """
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         if not suc:
             a = query.lastError().text()
             Log.Warn(a)
@@ -187,8 +190,9 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
 
     def DelHistory(self, bookId):
         query = QSqlQuery(self.db)
-        sql = "delete from history where bookId='{}'".format(bookId)
-        suc = query.exec_(sql)
+        query.prepare("delete from history where bookId=?")
+        query.addBindValue(bookId)
+        suc = query.exec()
         if not suc:
             Log.Warn(query.lastError().text())
         return
@@ -208,19 +212,22 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         info.tick = tick
 
         query = QSqlQuery(self.db)
-
-        sql = "INSERT INTO history(bookId, name, epsId, picIndex, url, path, tick) " \
-              "VALUES ('{0}', '{1}', {2}, {3}, '{4}', '{5}', {6}) " \
-              "ON CONFLICT(bookId) DO UPDATE SET name='{1}', epsId={2}, picIndex={3}, url = '{4}', path='{5}', tick={6}".\
-            format(bookId, name.replace("'", "''"), epsId, index, url, path, tick)
-        suc = query.exec_(sql)
+        sql = (
+            "INSERT INTO history(bookId, name, epsId, picIndex, url, path, tick) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(bookId) DO UPDATE SET name=?, epsId=?, picIndex=?, url=?, path=?, tick=?"
+        )
+        query.prepare(sql)
+        for val in (bookId, name, epsId, index, url, path, tick, name, epsId, index, url, path, tick):
+            query.addBindValue(val)
+        suc = query.exec()
         if not suc:
             Log.Warn(query.lastError().text())
         return
 
     def LoadHistory(self):
         query = QSqlQuery(self.db)
-        query.exec_(
+        query.exec(
             """
             select * from history
             """

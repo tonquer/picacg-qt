@@ -306,8 +306,5 @@ class BookMgr(Singleton):
     #     pass
 
     def SavePicture(self, r, savePath):
-        if not os.path.exists(os.path.dirname(savePath)):
-            os.makedirs(os.path.dirname(savePath))
-        open(savePath, "wb").write(r.data.content)
-        pass
+        ToolUtil._AtomicWriteBytes(savePath, r.data.content)
 

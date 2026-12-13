@@ -449,11 +449,10 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
     def UpdateDownloadEps(self):
         info = QtOwner().downloadView.GetDownloadInfo(self.bookId)
         self.listWidget.clear()
-        if info:
+        if info and info.epsIds:
             from view.download.download_item import DownloadItem
             from view.download.download_item import DownloadEpsItem
             assert isinstance(info, DownloadItem)
-            # downloadIds = QtOwner().owner.downloadForm.GetDownloadCompleteEpsId(self.bookId)
             maxEpsId = max(info.epsIds)
             for i in range(0, maxEpsId+1):
                 epsInfo = info.epsInfo.get(i)
@@ -550,40 +549,44 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
             self.picture.setPixmap(QPixmap())
             self._SetCoverEmptyState(True)
             self.picture.setText(Str.GetStr(Str.LoadingPicture))
-            fileServer = info.thumb.get("fileServer")
-            path = info.thumb.get("path")
-            name = info.thumb.get("originalName")
+            thumb = info.thumb or {}
+            fileServer = thumb.get("fileServer")
+            path = thumb.get("path")
+            name = thumb.get("originalName")
             self.fileServer = fileServer
             self.filePath = path
             dayStr = ToolUtil.GetUpdateStr(info.updated_at)
             self.updateTick.setText(str(dayStr) + Str.GetStr(Str.Update))
 
+            def _fmtIsoTime(rawStr):
+                for fmt in ("%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%d %H:%M:%S"):
+                    try:
+                        dt = datetime.strptime(rawStr, fmt)
+                        if dt.tzinfo is not None:
+                            dt = dt.astimezone()
+                        return f"{dt.year}-{dt.month}-{dt.day} {dt.hour}:{dt.minute}:{dt.second}"
+                    except ValueError:
+                        continue
+                return str(rawStr)
+
             if info.created_at:
-                timeArray = time.strptime(info.created_at, "%Y-%m-%dT%H:%M:%S.%f%z")
-                tick = int(time.mktime(timeArray) - time.timezone)
-                date = datetime.fromtimestamp(tick)
-                self.upTime.setText(f"{date.year}-{date.month}-{date.day} {date.hour}:{date.minute}:{date.second}")
+                self.upTime.setText(_fmtIsoTime(info.created_at))
             if info.updated_at:
-                timeArray = time.strptime(info.updated_at, "%Y-%m-%dT%H:%M:%S.%f%z")
-                tick = int(time.mktime(timeArray) - time.timezone)
-                date = datetime.fromtimestamp(tick)
-                self.lastUpTime.setText(f"{date.year}-{date.month}-{date.day} {date.hour}:{date.minute}:{date.second}")
+                self.lastUpTime.setText(_fmtIsoTime(info.updated_at))
             if config.IsLoadingPicture:
                 url = ToolUtil.GetRealUrl(fileServer, path)
                 self.path = ToolUtil.GetRealPath(self.bookId, "cover")
                 otherParams = {"bookId": self.bookId, "type": "cover"}
-                if QtOwner().isOfflineModel:
-                    self.AddDownloadTask(url, self.path, completeCallBack=self.UpdatePicture, otherParams=otherParams)
-                else:
-                    self.AddDownloadTask(url, self.path, completeCallBack=self.UpdatePicture, otherParams=otherParams)
+                self.AddDownloadTask(url, self.path, completeCallBack=self.UpdatePicture, otherParams=otherParams)
             if not QtOwner().isOfflineModel:
                 self.AddHttpTask(req.GetComicsBookEpsReq(self.bookId), self.GetEpsBack)
             self.startRead.setEnabled(False)
-            if hasattr(info, "_creator"):
-                creator = info._creator
-                self.user_name.setText(creator.get("name"))
-                url2 = creator.get("avatar", {}).get("fileServer")
-                path2 = creator.get("avatar", {}).get("path")
+            creator = getattr(info, "_creator", None) or {}
+            if isinstance(creator, dict) and creator:
+                self.user_name.setText(creator.get("name") or "")
+                avatar = creator.get("avatar") or {}
+                url2 = avatar.get("fileServer")
+                path2 = avatar.get("path")
                 if url2:
                     url2 = ToolUtil.GetRealUrl(url2, path2)
                     path2 = ToolUtil.GetMd5RealPath(url2, "user")
@@ -779,12 +782,18 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
         return
 
     def AddBookLike(self):
+        if not self.bookId:
+            return
         self.AddHttpTask(req.BookLikeReq(self.bookId))
         self.isLike = not self.isLike
+        try:
+            likes = int(self.starButton.text())
+        except (ValueError, TypeError):
+            likes = 0
         if self.isLike:
-            self.starButton.setText(str(int(self.starButton.text()) + 1))
+            self.starButton.setText(str(likes + 1))
         else:
-            self.starButton.setText(str(int(self.starButton.text()) - 1))
+            self.starButton.setText(str(max(0, likes - 1)))
         self.UpdateLikeIcon()
 
     def AddFavorite(self):
@@ -827,20 +836,25 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
                 QtOwner().OpenLocalFavoriteFold(self.bookId)
 
     def ClearCache(self):
-        path = os.path.join(Setting.GetCachePath(), "book/{}".format(self.bookId))
-        waifuPath = os.path.join(Setting.GetCachePath(), "waifu2x/book/{}".format(self.bookId))
-        if BikaMessageDialog.Confirm(self, '清除缓存', "是否清除本书所有缓存\n{}\n{}".format(path, waifuPath)):
-            if not Setting.SavePath.value:
-                return
-            path = os.path.join(Setting.GetCachePath(), "book/{}".format(self.bookId))
-            waifuPath = os.path.join(Setting.GetCachePath(), "waifu2x/book/{}".format(self.bookId))
+        if not self.bookId:
+            return
+        cacheRoot = Setting.GetCachePath()
+        if not cacheRoot:
+            return
+        path = os.path.join(cacheRoot, "book", str(self.bookId))
+        waifuPath = os.path.join(cacheRoot, "waifu2x", "book", str(self.bookId))
+        if BikaMessageDialog.Confirm(
+            self,
+            Str.GetStr(Str.ClearCache),
+            Str.GetStr(Str.ConfirmClearBookCache).format(path, waifuPath),
+        ):
             if os.path.isdir(path):
                 shutil.rmtree(path, True)
             if os.path.isdir(waifuPath):
                 shutil.rmtree(waifuPath, True)
             TaskCache().RemoveCacheDiskByPrefixes([path, waifuPath])
+            TaskCache().ClearMemData(self.bookId)
         self.UpdateFavoriteIcon()
-        TaskCache().ClearMemData(self.bookId)
 
     def OpenReadImg(self, modelIndex):
         index = modelIndex.row()

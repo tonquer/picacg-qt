@@ -178,29 +178,37 @@ class TaskUpload(TaskBase, QtTaskBase):
         srcDirPath = task.srcDir
         fileName = task.desFile
         nasInfo = task.nasInfo
+        tmpZipPath = ""
         try:
             if not os.path.isdir(srcDirPath):
                 return Str.FileError
             cacheZipPath = os.path.dirname(fileName)
-            if not os.path.isdir(cacheZipPath):
-                os.makedirs(cacheZipPath)
+            if cacheZipPath:
+                os.makedirs(cacheZipPath, exist_ok=True)
             zipFileName = fileName
-            with zipfile.ZipFile(zipFileName, "w") as zip_file:
+            tmpZipPath = f"{zipFileName}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with zipfile.ZipFile(tmpZipPath, "w") as zip_file:
                 picNum = 0
-                for item in os.scandir(srcDirPath):
-                    if item.is_dir():
-                        pass
-                    elif item.is_file():
-                        picNum += 1
-                        arcname = os.path.basename(item.path)
-                        zip_file.write(item.path, arcname=arcname, compress_type=zipfile.ZIP_DEFLATED)
+                with os.scandir(srcDirPath) as entries:
+                    for item in entries:
+                        if item.is_file():
+                            picNum += 1
+                            arcname = os.path.basename(item.path)
+                            zip_file.write(item.path, arcname=arcname, compress_type=zipfile.ZIP_DEFLATED)
 
                 if task.bookId and nasInfo.isCbz:
                     bookInfo = BookMgr().GetBook(task.bookId)
                     if bookInfo:
                         xmlData = ToolUtil.GetComicInfoXml(task.epsId, picNum, bookInfo)
                         zip_file.writestr("ComicInfo.xml", xmlData)
+            os.replace(tmpZipPath, zipFileName)
+            tmpZipPath = ""
         except Exception as es:
             Log.Error(es)
+            if tmpZipPath and os.path.exists(tmpZipPath):
+                try:
+                    os.remove(tmpZipPath)
+                except OSError:
+                    pass
             return Str.CvZipError
         return Str.Ok

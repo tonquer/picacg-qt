@@ -124,16 +124,17 @@ class NasStatus(QtTaskBase):
             return
         task.type = 0
         newStatus, (nasInfo, srcDir, desFile, upDirPath) = task.GetNextParams()
+        while newStatus == Str.SpaceEps:
+            task.type = 0
+            nextSt = task.UploadNextEps()
+            if nextSt != task.Uploading:
+                newStatus = nextSt
+                break
+            newStatus, (nasInfo, srcDir, desFile, upDirPath) = task.GetNextParams()
 
         if newStatus == task.Uploading:
             task.type = 1
             task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack, cleanFlag=task.cleanFlag)
-
-        if newStatus == Str.SpaceEps:
-            task.type = 0
-            task.UploadNextEps()
-            self.StartItemDownload(task)
-            return
 
         self.SetNewStatus(task, newStatus)
         self.UpdateTableItem(task)
@@ -176,11 +177,14 @@ class NasStatus(QtTaskBase):
             newStatus = task.UploadSucCallBack()
             if newStatus == task.Uploading:
                 newStatus, (nasInfo, srcDir, desFile, upDirPath) = task.GetNextParams()
+                while newStatus == Str.SpaceEps:
+                    nextSt = task.UploadNextEps()
+                    if nextSt != task.Uploading:
+                        newStatus = nextSt
+                        break
+                    newStatus, (nasInfo, srcDir, desFile, upDirPath) = task.GetNextParams()
                 if newStatus == task.Uploading:
                     task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack, cleanFlag=task.cleanFlag)
-
-                if newStatus == Str.SpaceEps:
-                    task.UploadNextEps()
 
             self.SetNewStatus(task, newStatus)
             self.UpdateTableItem(task)

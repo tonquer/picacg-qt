@@ -491,10 +491,10 @@ class SqlLifecycleTests(unittest.TestCase):
         with patch.dict(sys.modules, {"images_rc": sys.modules.get("images_rc", ModuleType("images_rc"))}):
             from view.help.help_view import HelpView
 
-        view = SimpleNamespace(curSubVersion=7, curUpdateTick=123)
-        owner = Mock()
-        with patch("view.help.help_view.QtOwner", return_value=owner):
-            HelpView.UpdateDbInfoBack(view, None)
+            view = SimpleNamespace(curSubVersion=7, curUpdateTick=123)
+            owner = Mock()
+            with patch("view.help.help_view.QtOwner", return_value=owner):
+                HelpView.UpdateDbInfoBack(view, None)
         self.assertEqual((7, 123), (view.curSubVersion, view.curUpdateTick))
         owner.ShowError.assert_called_once()
 

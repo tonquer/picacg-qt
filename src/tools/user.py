@@ -107,6 +107,9 @@ class User(Singleton):
         return
 
     def SetToken(self, token):
+        if self.token and token != self.token:
+            from qt_owner import QtOwner
+            QtOwner().NewRequestGeneration()
         self.token = token
         self.server.token = token
 
@@ -135,10 +138,17 @@ class User(Singleton):
             return Status.NetError, ""
 
     def Logout(self):
+        self.token = ""
         self.server.token = ""
         self.isLogin = False
         self.userId = ""
         self.passwd = ""
+        self.name = ""
+        self.userInfo = None
+        self.avatar = None
+        self.category.clear()
+        from qt_owner import QtOwner
+        QtOwner().NewRequestGeneration()
         return
 
     def UpdateUserInfoBack(self, backData):
@@ -151,9 +161,10 @@ class User(Singleton):
                 self.created = backData.res.data["user"]["created_at"]
                 self.gender = backData.res.data["user"]["gender"]
                 self.title = backData.res.data["user"]["title"]
-                self.title = backData.res.data["user"]["title"]
                 self.isPunched = backData.res.data["user"]["isPunched"]
                 self.avatar = backData.res.data["user"].get("avatar")
+                return Status.Ok
+            return Status.Error
         except Exception as es:
             Log.Error(es)
             return Status.NetError
@@ -206,7 +217,8 @@ class User(Singleton):
                 Log.Info("收藏夹加载成功, page:{}, pages:{}, num:{}".format(self.page, self.pages, self.total))
                 return Status.Ok, self.page
             else:
-                return Status.Error + backData.res.message, self.page
+                Log.Warn("收藏夹加载失败, code:{}, msg:{}".format(backData.res.code, backData.res.message))
+                return Status.Error, self.page
         except Exception as es:
             Log.Error(es)
             return Status.Error, self.page

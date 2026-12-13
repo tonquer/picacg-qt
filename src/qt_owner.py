@@ -99,29 +99,109 @@ class QtOwner(Singleton):
         self.convertFmtRule = {}
         self.allSupportFmt = set()
 
-        self.globalNewIcon = None
-        self.globalStarIcon = None
-        self.globalShieldImage = None
-        self.globalPlaceholderImage = None
-        self.globalCommentLikeIcon = None
-        self.globalReplyIcon = None
-        self.globalCommentLikedImage = None
-        self.globalCommentLikeImage = None
+        self._iconsInitialized = False
+        self._globalNewIcon = None
+        self._globalStarIcon = None
+        self._globalShieldImage = None
+        self._globalPlaceholderImage = None
+        self._globalCommentLikeIcon = None
+        self._globalReplyIcon = None
+        self._globalCommentLikedImage = None
+        self._globalCommentLikeImage = None
+
+    def _EnsureIcons(self):
+        if not self._iconsInitialized:
+            self.InitIcons()
+
+    @property
+    def globalNewIcon(self):
+        self._EnsureIcons()
+        return self._globalNewIcon
+
+    @globalNewIcon.setter
+    def globalNewIcon(self, val):
+        self._globalNewIcon = val
+
+    @property
+    def globalStarIcon(self):
+        self._EnsureIcons()
+        return self._globalStarIcon
+
+    @globalStarIcon.setter
+    def globalStarIcon(self, val):
+        self._globalStarIcon = val
+
+    @property
+    def globalShieldImage(self):
+        self._EnsureIcons()
+        return self._globalShieldImage
+
+    @globalShieldImage.setter
+    def globalShieldImage(self, val):
+        self._globalShieldImage = val
+
+    @property
+    def globalPlaceholderImage(self):
+        self._EnsureIcons()
+        return self._globalPlaceholderImage
+
+    @globalPlaceholderImage.setter
+    def globalPlaceholderImage(self, val):
+        self._globalPlaceholderImage = val
+
+    @property
+    def globalCommentLikeIcon(self):
+        self._EnsureIcons()
+        return self._globalCommentLikeIcon
+
+    @globalCommentLikeIcon.setter
+    def globalCommentLikeIcon(self, val):
+        self._globalCommentLikeIcon = val
+
+    @property
+    def globalReplyIcon(self):
+        self._EnsureIcons()
+        return self._globalReplyIcon
+
+    @globalReplyIcon.setter
+    def globalReplyIcon(self, val):
+        self._globalReplyIcon = val
+
+    @property
+    def globalCommentLikedImage(self):
+        self._EnsureIcons()
+        return self._globalCommentLikedImage
+
+    @globalCommentLikedImage.setter
+    def globalCommentLikedImage(self, val):
+        self._globalCommentLikedImage = val
+
+    @property
+    def globalCommentLikeImage(self):
+        self._EnsureIcons()
+        return self._globalCommentLikeImage
+
+    @globalCommentLikeImage.setter
+    def globalCommentLikeImage(self, val):
+        self._globalCommentLikeImage = val
 
     def InitIcons(self):
         from PySide6.QtGui import QIcon, QImage
-        self.globalStarIcon = QIcon(":/png/icon/icon_bookmark_on.png")
-        self.globalNewIcon = QIcon(":/png/icon/new.svg")
-        self.globalShieldImage = QImage(":/png/icon/shiled.svg")
-        self.globalShieldImage.setDevicePixelRatio(self.app.devicePixelRatio())
-        self.globalPlaceholderImage = QImage(":/png/icon/placeholder_avatar.png")
-        self.globalPlaceholderImage.setDevicePixelRatio(self.app.devicePixelRatio())
-        self.globalCommentLikeIcon = QIcon(":/png/icon/icon_comment_like.png")
-        self.globalReplyIcon = QIcon(":/png/icon/icon_comment_reply")
-        self.globalCommentLikedImage = QImage(":/png/icon/icon_comment_liked.png")
-        self.globalCommentLikedImage.setDevicePixelRatio(self.app.devicePixelRatio())
-        self.globalCommentLikeImage = QImage(":/png/icon/icon_comment_like.png")
-        self.globalCommentLikeImage.setDevicePixelRatio(self.app.devicePixelRatio())
+        app = self.app or QApplication.instance()
+        dpr = app.devicePixelRatio() if app else 1.0
+        self._globalStarIcon = QIcon(":/png/icon/icon_bookmark_on.png")
+        self._globalNewIcon = QIcon(":/png/icon/new.svg")
+        self._globalShieldImage = QImage(":/png/icon/shiled.svg")
+        self._globalShieldImage.setDevicePixelRatio(dpr)
+        self._globalPlaceholderImage = QImage(":/png/icon/placeholder_avatar.png")
+        self._globalPlaceholderImage.setDevicePixelRatio(dpr)
+        self._globalCommentLikeIcon = QIcon(":/png/icon/icon_comment_like.png")
+        self._globalReplyIcon = QIcon(":/png/icon/icon_comment_reply.png")
+        self._globalCommentLikedImage = QImage(":/png/icon/icon_comment_liked.png")
+        self._globalCommentLikedImage.setDevicePixelRatio(dpr)
+        self._globalCommentLikeImage = QImage(":/png/icon/icon_comment_like.png")
+        self._globalCommentLikeImage.setDevicePixelRatio(dpr)
+        self._iconsInitialized = True
         return
 
 
@@ -267,11 +347,11 @@ class QtOwner(Singleton):
 
     @property
     def owner(self) -> MainView:
-        return self._owner()
+        return self._owner() if self._owner else None
 
     @property
     def app(self) -> QApplication:
-        return self._app()
+        return self._app() if self._app else None
 
     @property
     def loginNewView(self) -> LoginNewView:
@@ -279,7 +359,7 @@ class QtOwner(Singleton):
 
     @property
     def localServer(self) -> QLocalServer:
-        return self._localServer()
+        return self._localServer() if self._localServer else None
 
     @property
     def localFavoriteView(self) -> LocalFavoriteView:
@@ -394,7 +474,8 @@ class QtOwner(Singleton):
 
     def GetFileData(self, fileName):
         f = QFile(fileName)
-        f.open(QFile.ReadOnly)
+        if not f.open(QFile.ReadOnly):
+            return b""
         data = f.readAll()
         f.close()
         return bytes(data)

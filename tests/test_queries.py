@@ -84,7 +84,7 @@ class QueryTests(unittest.TestCase):
         self.assertTrue(all(book.shareId == 0 for book in books))
         metrics = books_by_ids_statement(["a"], metrics_only=True)
         self.assertEqual([column[0] for column in execute_statement(self.conn, metrics).description],
-                         ["id", "totalLikes", "totalViews"])
+                         ["id", "created_at", "updated_at", "epsCount", "pages", "totalLikes", "totalViews"])
         book = books_from_cursor(self.conn.execute("SELECT totalViews, id, totalLikes FROM book WHERE id='a'"))[0]
         self.assertEqual((book.id, book.totalLikes, book.totalViews), ("a", 10, 20))
 

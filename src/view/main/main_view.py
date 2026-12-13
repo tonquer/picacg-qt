@@ -518,24 +518,35 @@ class MainView(Main, QtTaskBase):
         return super(self.__class__, self).nativeEvent(eventType, message)
 
     def Close(self):
-        # TODO 停止所有的定时器以及线程
+        # 停止所有的定时器以及线程（先停生产者，再停异步分发/缓存/数据库消费者）
+        from task.task_download import TaskDownload
+        from task.task_local import TaskLocal
+        from task.task_upload import TaskUpload
         self.loadingDialog.close()
         self.downloadView.Close()
         self.chatView.Stop()
+        self.chatNewView.Stop()
         self.nasView.Close()
         self.readView.Stop()
         self.batchSrView.Stop()
         self.navigationWidget.Stop()
-        TaskAsync().Stop()
-        TaskCache().Stop()
-        TaskWaifu2x().Stop()
-        TaskQImage().Stop()
         Server().Stop()
+        TaskDownload().Stop()
+        TaskWaifu2x().Stop()
+        TaskLocal().Stop()
+        TaskUpload().Stop()
+        TaskAsync().Stop()
+        TaskQImage().Stop()
+        TaskCache().Stop()
         SqlServer().Stop()
-        # QtTask().Stop()
 
     def OnNewConnection(self):
-        socket = QtOwner().localServer.nextPendingConnection()
+        localServer = QtOwner().localServer
+        if not localServer:
+            return
+        socket = localServer.nextPendingConnection()
+        if not socket:
+            return
         socket.readyRead.connect(self.OnReadConnection)
         return
 
@@ -543,7 +554,11 @@ class MainView(Main, QtTaskBase):
         conn = self.sender()
         if not conn:
             return
-        data = conn.readAll()
-        if data == b"restart":
-            self.show()
-            self.showNormal()
+        try:
+            data = conn.readAll()
+            if data == b"restart":
+                self.show()
+                self.showNormal()
+        finally:
+            conn.close()
+            conn.deleteLater()

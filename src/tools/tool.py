@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import threading
 import time
 import uuid
 import ipaddress
@@ -313,6 +314,8 @@ class ToolUtil(object):
     @staticmethod
     def GetLookScaleModel(category, w, h, mat="jpg"):
         data = ToolUtil.GetModelByIndex(Setting.LookModelName.value, Setting.LookScale.value, mat)
+        if not data:
+            return {}
         # 放大倍数不能过大，如果图片超过4k了，QImage无法显示出来，bug
         if min(w, h) > 3000:
             data["scale"] = 1
@@ -517,8 +520,11 @@ class ToolUtil(object):
                 else:
                     mat = img.format.lower()
 
-                exif = img.getexif()
-                orientation = exif.get(274, 1)  # 默认值为 1（正常方向）
+                try:
+                    exif = img.getexif()
+                    orientation = exif.get(274, 1)  # 默认值为 1（正常方向）
+                except Exception:
+                    orientation = 1
                 width, height = img.width, img.height
                 if orientation in (5, 6, 7, 8):
                     width, height = height, width  # 互换宽高
@@ -540,7 +546,7 @@ class ToolUtil(object):
             Log.Error(es)
 
         try:
-            from PIL import Image
+            from PIL import Image, ImageOps
             from io import BytesIO
             with (
                 BytesIO(data) as buffer,
@@ -552,6 +558,7 @@ class ToolUtil(object):
                         if isSuc:
                             return newData
                     toMat = "PNG"
+                    img = ImageOps.exif_transpose(img)
                     newBuffer = BytesIO()
                     img.save(newBuffer, format=toMat)
                     newData = newBuffer.getvalue()
@@ -572,7 +579,7 @@ class ToolUtil(object):
             Log.Error(es)
 
         try:
-            from PIL import Image
+            from PIL import Image, ImageOps
             from io import BytesIO
             with (
                 BytesIO(data) as buffer,
@@ -580,6 +587,7 @@ class ToolUtil(object):
             ):
                 if img.format.lower() in ToolUtil.SrNeedConvertFormat:
                     toMat = "PNG"
+                    img = ImageOps.exif_transpose(img)
                     newBuffer = BytesIO()
                     img.save(newBuffer, format=toMat)
                     newData = newBuffer.getvalue()
@@ -649,10 +657,23 @@ class ToolUtil(object):
             return "AnimaVideoV3"
         return name
 
+    _WIN_RESERVED_NAMES = frozenset({
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    })
+
     @staticmethod
     def GetCanSaveName(name):
-        # 限制文件夹名称为255/3的长度
-        return (str(re.sub('[\\\/:*?"<>|\0\t\r\n]', '', name))[:254 // 3 - 1]).rstrip(".").strip(" ")
+        # 限制文件夹名称为255/3的长度，防止路径穿越与 Windows 保留设备名
+        cleaned = re.sub(r'[\x00-\x1f\\/:*?"<>|]', '', str(name or ''))
+        cleaned = cleaned[:254 // 3 - 1].strip(" .")
+        if not cleaned or cleaned in (".", ".."):
+            return "_"
+        stem = cleaned.split(".", 1)[0].upper()
+        if stem in ToolUtil._WIN_RESERVED_NAMES:
+            cleaned = "_" + cleaned
+        return cleaned
 
     @staticmethod
     def LoadCachePicture(filePath):
@@ -684,20 +705,31 @@ class ToolUtil(object):
         return None
 
     @staticmethod
-    def SavePicture(data, path, format):
-        if path and not os.path.isdir(os.path.dirname(path)):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+    def _AtomicWriteBytes(path, data):
+        parentDir = os.path.dirname(path)
+        if parentDir:
+            os.makedirs(parentDir, exist_ok=True)
+        tmpPath = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            with open(tmpPath, "wb") as f:
+                f.write(data)
+            os.replace(tmpPath, path)
+        except Exception:
+            try:
+                if os.path.exists(tmpPath):
+                    os.remove(tmpPath)
+            except OSError:
+                pass
+            raise
 
+    @staticmethod
+    def SavePicture(data, path, format):
         if path and data:
             path = ToolUtil.GetPictureName(path, format)
-            with open(path, "wb+") as f:
-                f.write(data)
+            ToolUtil._AtomicWriteBytes(path, data)
 
     @staticmethod
     def SaveConvertPicture(data, path, format, isAni=False, rawFormat=""):
-        if path and not os.path.isdir(os.path.dirname(path)):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-
         from qt_owner import QtOwner
         if path and data:
             newFormat = QtOwner().GetConvertFmtRule(rawFormat or format)
@@ -717,14 +749,10 @@ class ToolUtil(object):
             else:
                 newData = data
                 path = ToolUtil.GetPictureName(path, format)
-            with open(path, "wb+") as f:
-                f.write(newData)
+            ToolUtil._AtomicWriteBytes(path, newData)
 
     @staticmethod
     def SaveDownloadPicture(data, path, format, isAni=False):
-        if path and not os.path.isdir(os.path.dirname(path)):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-
         from qt_owner import QtOwner
         if path and data:
             newFormat = QtOwner().GetDownFmtRule(format)
@@ -744,8 +772,7 @@ class ToolUtil(object):
             else:
                 newData = data
                 path = ToolUtil.GetPictureName(path, format)
-            with open(path, "wb+") as f:
-                f.write(newData)
+            ToolUtil._AtomicWriteBytes(path, newData)
 
     @staticmethod
     def ConvertPicture(data, fmt, isAni=False):
@@ -755,7 +782,7 @@ class ToolUtil(object):
         except Exception as es:
             Log.Error(es)
         try:
-            from PIL import Image
+            from PIL import Image, ImageOps
             from io import BytesIO
             with (
                 BytesIO(data) as buffer,
@@ -764,7 +791,8 @@ class ToolUtil(object):
             ):
                 imgFmt = fmt
                 if not isAni:
-                    if fmt.lower() == "jpg" and img.mode in ("RGBA", "P"):
+                    img = ImageOps.exif_transpose(img)
+                    if fmt.lower() == "jpg" and img.mode not in ("RGB", "L"):
                         img = img.convert("RGB")
                     if fmt.lower() == "jpg":
                         imgFmt = "JPEG"
@@ -876,11 +904,8 @@ class ToolUtil(object):
 
     @staticmethod
     def GetPictureFormat(data):
-        import imghdr
-        mat = imghdr.what(None, data)
-        if mat:
-            return mat
-        return "jpg"
+        _, _, mat, _ = ToolUtil.GetPictureSize(data)
+        return mat or "jpg"
 
     @staticmethod
     def GetStrMaxLen(str, maxLen=6):
@@ -927,14 +952,7 @@ class ToolUtil(object):
             return
 
         try:
-            fileDir = os.path.dirname(filePath)
-
-            if not os.path.isdir(fileDir):
-                os.makedirs(fileDir)
-
-            with open(filePath, "wb+") as f:
-                f.write(data)
-
+            ToolUtil._AtomicWriteBytes(filePath, data)
             Log.Debug("add chat cache, cachePath:{}".format(filePath))
 
         except Exception as es:

@@ -69,22 +69,29 @@ class PaginationTests(unittest.TestCase):
     def favorite_db(self, count=225):
         database = LocalFavoriteDb.__new__(LocalFavoriteDb)
         name = "pagination-" + uuid4().hex
+        database._connName = name
         database.db = QSqlDatabase.addDatabase("QSQLITE", name)
         database.db.setDatabaseName(":memory:")
         self.assertTrue(database.db.open())
-        self.addCleanup(database.db.close)
+
+        def _cleanup_db():
+            database.db.close()
+            database.db = None
+            QSqlDatabase.removeDatabase(name)
+
+        self.addCleanup(_cleanup_db)
         query = QSqlQuery(database.db)
-        self.assertTrue(query.exec_("CREATE TABLE favorite (bookId TEXT, title TEXT, author TEXT, chineseTeam TEXT, description TEXT, epsCount INTEGER, pages INTEGER, finished INTEGER, categories TEXT, tags TEXT, created_at INTEGER, updated_at INTEGER, path TEXT, fileServer TEXT, tick INTEGER)"))
-        self.assertTrue(query.exec_("CREATE TABLE favorite_fid (fid INTEGER, bookId TEXT)"))
-        self.assertTrue(query.exec_("CREATE TABLE favorite_fold (fid INTEGER, name TEXT)"))
-        self.assertTrue(query.exec_("INSERT INTO favorite_fold VALUES (1, '文件夹')"))
+        self.assertTrue(query.exec("CREATE TABLE favorite (bookId TEXT, title TEXT, author TEXT, chineseTeam TEXT, description TEXT, epsCount INTEGER, pages INTEGER, finished INTEGER, categories TEXT, tags TEXT, created_at INTEGER, updated_at INTEGER, path TEXT, fileServer TEXT, tick INTEGER)"))
+        self.assertTrue(query.exec("CREATE TABLE favorite_fid (fid INTEGER, bookId TEXT)"))
+        self.assertTrue(query.exec("CREATE TABLE favorite_fold (fid INTEGER, name TEXT)"))
+        self.assertTrue(query.exec("INSERT INTO favorite_fold VALUES (1, '文件夹')"))
         for index in range(count):
             self.assertTrue(query.prepare("INSERT INTO favorite VALUES (?, ?, '', '', '', ?, ?, 0, '全彩', '', ?, ?, '', '', ?)"))
             for value in (f"{index:03}", "匹配" if index < 15 else "其他", index, index * 2, index, index % 2, index):
                 query.addBindValue(value)
-            self.assertTrue(query.exec_())
+            self.assertTrue(query.exec())
             if index < 12:
-                self.assertTrue(query.exec_(f"INSERT INTO favorite_fid VALUES (1, '{index:03}')"))
+                self.assertTrue(query.exec(f"INSERT INTO favorite_fid VALUES (1, '{index:03}')"))
         return database
 
     def favorite_view(self, count=225):
@@ -226,12 +233,14 @@ class PaginationTests(unittest.TestCase):
         self.main.execute("DELETE FROM book WHERE id='224'")
         view.sortKeyCombox.setCurrentIndex(3)
         self.assertEqual(view._shown, [f"{i:03}" for i in range(223, 123, -1)])
-        metric_queries = sum(sql.startswith("SELECT id, totalLikes, totalViews ") for sql in view._queries)
+        metric_prefix = "SELECT book.id, created_at, updated_at, epsCount, pages, totalLikes, totalViews "
+        metric_queries = sum(sql.startswith(metric_prefix) for sql in view._queries)
+        self.assertEqual(metric_queries, 1)
         view.LoadNextPage()
         view.LoadNextPage()
         self.assertEqual(len(view._shown), 225)
         self.assertEqual(view._shown[-1], "224")
-        self.assertEqual(sum(sql.startswith("SELECT id, totalLikes, totalViews ") for sql in view._queries), metric_queries)
+        self.assertEqual(sum(sql.startswith(metric_prefix) for sql in view._queries), metric_queries)
         self.assertEqual(len(set(view._shown)), 225)
         view.sortIdCombox.setCurrentIndex(1)
         self.assertEqual(view._shown[:3], ["000", "001", "002"])

@@ -6,7 +6,7 @@ from config.setting import Setting
 from interface.ui_favorite import Ui_Favorite
 from qt_owner import QtOwner
 from server import req, User, Log
-from server.book_query import BookQuery, SORT_FIELDS, FAVORITE_SORT_FIELDS
+from server.book_query import BookQuery, SORT_FIELDS, FAVORITE_SORT_FIELDS, SqlStatement
 from server.sql_server import SqlServer
 from task.qt_task import QtTaskBase
 from tools.book import BookMgr
@@ -161,8 +161,8 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             if info:
                 info.isFavourite = False
             if self.isLocal:
-                sql = "delete from favorite where id='{}' and user='{}';".format(bookId, Setting.UserId.value)
-                self.AddSqlTask("book", sql, SqlServer.TaskTypeSql)
+                stmt = SqlStatement("delete from favorite where id=? and user=?", (bookId, Setting.UserId.value))
+                self.AddSqlTask("book", stmt, SqlServer.TaskTypeSql)
             if bookId in self.allFavoriteIds:
                 self.allFavoriteIds.pop(bookId)
             self.bookList.DelBookID(bookId)
@@ -202,7 +202,12 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
 
     def RefreshData(self, page=1, replace=False):
         QtOwner().ShowLoading()
-        if self.isLocal :
+        if self.isLocal:
+            if not Setting.UserId.value:
+                self.SetPageLoading(False)
+                QtOwner().CloseLoading()
+                self.bookList.clear()
+                return
             query = self.BuildBookQuery()
             self.AddSqlTask("book", (query, PageRequest(page)), SqlServer.TaskTypeSelectBookPage,
                             self.ReceiveLocalPage, (page, self.searchText, replace))
@@ -340,5 +345,5 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             delBookIds = set(self.allFavoriteIds.keys()) - self.reupdateBookIds
             for bookId in delBookIds:
                 self.allFavoriteIds.pop(bookId)
-                sql = "delete from favorite where id='{}' and user='{}';".format(bookId, Setting.UserId.value)
-                self.AddSqlTask("book", sql, SqlServer.TaskTypeSql)
+                stmt = SqlStatement("delete from favorite where id=? and user=?", (bookId, Setting.UserId.value))
+                self.AddSqlTask("book", stmt, SqlServer.TaskTypeSql)

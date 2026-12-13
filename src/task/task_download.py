@@ -340,7 +340,7 @@ class TaskDownload(TaskBase, QtTaskBase):
                     return
 
                 if task.savePath:
-                    if ToolUtil.IsHaveFile(task.savePath):
+                    if ToolUtil.IsHavePictureFile(task.savePath):
                         self.SetTaskStatus(taskId, backData, task.Cache)
                         return
                 else:
@@ -359,7 +359,7 @@ class TaskDownload(TaskBase, QtTaskBase):
                             imgData = TaskCache().GetMemDataByKey(task.memCacheKey)
                             if imgData:
                                 task.isCacheFetch = True
-                                isReset or self.SetTaskStatus(taskId, backData, task.Cache)
+                                self.SetTaskStatus(taskId, backData, task.Cache)
                                 TaskBase.taskObj.downloadBack.emit(taskId, len(imgData), len(imgData), b"")
                                 TaskBase.taskObj.downloadBack.emit(taskId, 0, len(imgData), imgData)
                                 return
@@ -369,7 +369,7 @@ class TaskDownload(TaskBase, QtTaskBase):
                             task.memCacheKey = TaskCache().GetPathCacheKey(cachePath)
                             imgData = ToolUtil.LoadCachePicture(cachePath)
                             if imgData:
-                                isReset or self.SetTaskStatus(taskId, backData, task.Cache)
+                                self.SetTaskStatus(taskId, backData, task.Cache)
                                 TaskBase.taskObj.downloadBack.emit(taskId, len(imgData), len(imgData), b"")
                                 TaskBase.taskObj.downloadBack.emit(taskId, 0, len(imgData), imgData)
                                 return
@@ -388,7 +388,7 @@ class TaskDownload(TaskBase, QtTaskBase):
                 self.AddDownloadTask(
                     url, "", task.downloadCallBack, task.downloadCompleteBack, task.statusBack,
                     task.backParam, task.loadPath, task.cachePath, task.savePath, task.cleanFlag, resetCnt=resetCnt, completeCallBack2=task.downloadCompleteBack2, otherParams=otherParams)
-                isReset or self.SetTaskStatus(taskId, backData, task.Downloading)
+                self.SetTaskStatus(taskId, backData, task.Downloading)
         except Exception as es:
             Log.Error(es)
             self.SetTaskStatus(taskId, backData, task.Error)

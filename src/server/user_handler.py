@@ -396,6 +396,7 @@ class DownloadDatabaseReqHandler(object):
 
             if task.res.raw.status_code != 200:
                 task.status = Status.Error
+                data["st"] = Status.Error
                 return
 
             rawData = task.res.GetText()
@@ -411,6 +412,7 @@ class DownloadDatabaseReqHandler(object):
             # 出现错误数据
             if len(rawData) > 200 and len(addData) == 0:
                 task.status = Status.ParseError
+                data["st"] = Status.ParseError
 
         except Exception as es:
             Log.Error(es)
@@ -568,12 +570,14 @@ class DnsOverHttpsReqHandler(object):
             if task.status != Status.Ok:
                 return
             if task.res.raw.status_code != 200:
+                data["st"] = Status.Error
                 isReset = True
                 return
             info = json.loads(task.res.raw.content)
             answer = info.get("Answer")
             data['Answer'] = answer
             if not req.DnsOverHttpsReq.ParseAnswerIps(answer):
+                data["st"] = Status.Error
                 isReset = True
         except Exception as es:
             data["st"] = Status.ParseError
@@ -598,22 +602,27 @@ class GetEchConfigReqHandler(object):
                 return
 
             if task.res.raw.status_code != 200:
+                data["st"] = Status.Error
                 isReset = True
+                return
 
             info = task.res.raw.content
-            data['data'] = task.req.parse_dns_response(info)
+            ech = task.req.parse_dns_response(info)
+            data['data'] = ech
+            if not ech:
+                data["st"] = Status.Error
+                isReset = True
         except Exception as es:
             data["st"] = Status.ParseError
+            isReset = True
             Log.Error(es)
         finally:
-            if isReset and task.req.resetCnt >= 0:
-                task.req.ResetToSwitchNextUrl()
+            if isReset and task.req.resetCnt >= 0 and task.req.ResetToSwitchNextUrl():
                 task.req.isReset = True
                 Server().Send(task.req, backParam=task.backParam)
                 return
-            else:
-                if task.backParam:
-                    TaskBase.taskObj.taskBack.emit(task.backParam, pickle.dumps(data))
+            if task.backParam:
+                TaskBase.taskObj.taskBack.emit(task.backParam, pickle.dumps(data))
 
 
 @handler(req.GetProxyIpInfoReq)
@@ -655,21 +664,19 @@ class GetBestCfIpReqHandler(object):
 @handler(req.SpeedTestPing2Req)
 class SpeedTestPingHandler(object):
     def __call__(self, task):
-        data = {"st": task.status, "data": task.res.GetText()}
+        data = {"st": task.status, "data": "0"}
         if hasattr(task.res.raw, "elapsed"):
             if task.res.raw.status_code == 401 or task.res.raw.status_code == 200:
                 ttfb_time = task.res.raw.infos.get(CurlInfo.STARTTRANSFER_TIME)
-                if ttfb_time:
+                if isinstance(ttfb_time, (int, float)) and ttfb_time >= 0:
                     data['data'] = str(int(ttfb_time * 1000))
+                else:
+                    data["st"] = Status.Error
             else:
                 data["st"] = Status.Error
                 data["data"] = "0"
-            if task.backParam:
-                TaskBase.taskObj.taskBack.emit(task.backParam, pickle.dumps(data))
-        else:
-            data["data"] = "0"
-            if task.backParam:
-                TaskBase.taskObj.taskBack.emit(task.backParam, pickle.dumps(data))
+        if task.backParam:
+            TaskBase.taskObj.taskBack.emit(task.backParam, pickle.dumps(data))
 
 
 @handler(req.SpeedTestReq)
@@ -694,10 +701,15 @@ class SpeedTestHandler(object):
                         proxies=request.proxy,
                     )
 
-                fileSize = int(r.headers.get('Content-Length', 0))
+                if getattr(r, "status_code", 200) != 200:
+                    data["st"] = Status.DownloadFail
+                    if backData.backParam:
+                        TaskBase.taskObj.taskBack.emit(backData.backParam, pickle.dumps(data))
+                    return
+
                 getSize = len(r.content)
                 consume = time.time() - now
-                if consume == 0:
+                if consume <= 0:
                     consume = 0.1
                 downloadSize = getSize / consume
                 speed = ToolUtil.GetDownloadSize(downloadSize)
@@ -709,6 +721,6 @@ class SpeedTestHandler(object):
                 raise
             except Exception as es:
                 Log.Error(es)
-                data["st"] = Status.DownloadFail
+                data["st"] = ClassifyRequestError(es, isDownload=True)
                 if backData.backParam:
                     TaskBase.taskObj.taskBack.emit(backData.backParam, pickle.dumps(data))

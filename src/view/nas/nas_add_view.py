@@ -37,7 +37,7 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         self.compressGroup.setId(self.compress2Radio, 1)
 
         self.loadingDialog = GifLabel(self)
-        self.loadingDialog.Init(QtOwner().GetFileData(":/png/icon/loading.gif"), 256)
+        self.loadingDialog.Init(QtOwner().GetFileData(":/png/icon/loading_gif.gif"), 256)
         self.loadingDialog.setAlignment(Qt.AlignCenter)
         self.loadingDialog.close()
         self.dirButton.clicked.connect(self.SelectSavePath)

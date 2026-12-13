@@ -88,8 +88,10 @@ if __name__ == "__main__":
         Log.Warn("server already star")
         sys.exit(1)
 
+    QLocalServer.removeServer(serverName)
     localServer = QLocalServer()  # 没有实例运行，创建服务器
-    localServer.listen(serverName)
+    if not localServer.listen(serverName):
+        Log.Warn("localServer listen failed: {}".format(localServer.errorString()))
 
     Log.Warn("init scene ratio: {}".format(app.devicePixelRatio()))
     try:
@@ -126,6 +128,7 @@ if __name__ == "__main__":
     sts = app.exec()
     sys.excepthook = oldHook
     socket.close()
+    localServer.close()
     main.Close()
     if config.CanWaifu2x:
         sr.stop()

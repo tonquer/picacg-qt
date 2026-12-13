@@ -1,8 +1,9 @@
 import asyncio
 import inspect
+import os
 import pickle
 
-from curl_cffi import CurlInfo
+from curl_cffi import CurlInfo, CurlMime
 
 import server.req as req
 import server.res as res
@@ -311,14 +312,28 @@ class Server(Singleton):
             "headers": request.headers,
             "timeout": task.timeout,
         }
-        if method == "post":
+        mp = None
+        reqFile = getattr(request, "file", None)
+        if method == "post" and isinstance(reqFile, dict) and reqFile:
+            mp = CurlMime()
+            for fieldName, fieldVal in reqFile.items():
+                if fieldName == "medias" and isinstance(fieldVal, str):
+                    mp.addpart(name=fieldName, filename=os.path.basename(fieldVal), local_path=fieldVal)
+                else:
+                    mp.addpart(name=fieldName, data=str(fieldVal).encode("utf-8"))
+            kwargs["multipart"] = mp
+        elif method == "post":
             kwargs["data"] = request.params
         if method in ("get", "post") and request.cookies:
             kwargs["cookies"] = request.cookies
         if request.json is not None:
             kwargs["json"] = request.json
 
-        r = await getattr(task.session, method)(request.url, **kwargs)
+        try:
+            r = await getattr(task.session, method)(request.url, **kwargs)
+        finally:
+            if mp is not None:
+                mp.close()
         task.res = res.BaseRes(r, request.isParseRes)
         return task
 

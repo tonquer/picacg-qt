@@ -205,6 +205,8 @@ class DownloadStatus(QtTaskBase):
             newStatus = task.DownloadSucCallBack()
             self.SetNewStatus(task, newStatus)
             if newStatus == task.Downloading:
+                self.UpdateTableItem(task)
+                self.UpdateTaskDB(task)
                 epsId, index, savePath, isInit = task.GetDownloadPath()
                 task.lastSize = 0
                 self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack, self.DownloadCompleteCallBack, task.bookId, savePath=savePath, cleanFlag=task.cleanFlag, isInit=isInit)

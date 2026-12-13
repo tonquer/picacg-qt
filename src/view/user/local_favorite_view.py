@@ -8,7 +8,7 @@ from interface.ui_local_favorite import Ui_LocalFavorite
 from qt_owner import QtOwner
 from server import req, Log
 from server.sql_server import SqlServer
-from server.book_query import FavoriteQuery, LOCAL_FAVORITE_SORT_FIELDS
+from server.book_query import FavoriteQuery, LOCAL_FAVORITE_SORT_FIELDS, DATE_SORT_FIELDS
 from task.qt_task import QtTaskBase
 from tools.book import Book
 from tools.status import Status
@@ -201,7 +201,18 @@ class LocalFavoriteView(QtWidgets.QWidget, Ui_LocalFavorite, QtTaskBase):
             return
         criteria = key[0]
         field = criteria.sort_field
-        values = {book.id: getattr(book, field) for book in metrics}
+
+        def _norm(val):
+            if val is None:
+                return None
+            if field in DATE_SORT_FIELDS:
+                return str(val)[:19] if val else None
+            try:
+                return int(val)
+            except (TypeError, ValueError):
+                return None
+
+        values = {book.id: _norm(getattr(book, field, None)) for book in metrics}
         known = [book for book in books if values.get(book.id) is not None]
         missing = [book for book in books if values.get(book.id) is None]
         known.sort(key=lambda book: book.id)

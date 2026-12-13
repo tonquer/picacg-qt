@@ -112,12 +112,13 @@ class NasUploadItem(QtTaskBase):
         return Str.CvUpload
 
     def UploadNextEps(self):
+        if self.curPreUpIndex >= 0 and self.curPreUpIndex not in self.epsIds:
+            self.epsIds.append(self.curPreUpIndex)
         st, nexEpsId = self.GetNextEps()
         if st != Str.Ok:
             return st
-        if self.curPreUpIndex >= 0:
-            self.epsIds.append(self.curPreUpIndex)
         self.curPreUpIndex = nexEpsId
+        self.type = 1
         return Str.CvUpload
 
     def GetNextEps(self):
@@ -134,9 +135,6 @@ class NasUploadItem(QtTaskBase):
         # desFile
         # upPath
         params = ("", "", "", "")
-        st = self.CheckIsOk()
-        if st != Str.Ok:
-            return st, params
         downloadInfo = QtOwner().downloadView.downloadDict.get(self.bookId)
         if not downloadInfo:
             return Str.CvWaitDown, params
@@ -147,6 +145,10 @@ class NasUploadItem(QtTaskBase):
                 return st, params
             self.type = 1
             self.curPreUpIndex = epsId
+
+        st = self.CheckIsOk()
+        if st != Str.Ok:
+            return st, params
 
         if self.curPreUpIndex not in downloadInfo.epsInfo:
             return Str.CvWaitDown, params
@@ -185,8 +187,8 @@ class NasUploadItem(QtTaskBase):
             tick = int(time.time())
             day = time.strftime('%Y-%m-%d', time.localtime(tick))
             upPath = nasInfo.path + "/" + day + "/"
-        if self.isCbz:
-            desFile = desFile.replace(".zip", ".cbz")
+        if self.isCbz and desFile.endswith(".zip"):
+            desFile = desFile[:-4] + ".cbz"
 
         return Str.CvUpload, (nasInfo, srcDir, desFile, upPath)
 

@@ -1,18 +1,17 @@
-import json
 import os.path
-
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
 import sqlite3
+import threading
+from contextlib import closing
+
 from config.setting import Setting
 from task.task_local import LocalData
 from tools.log import Log
-from view.download.download_item import DownloadItem, DownloadEpsItem
 
 
 class LocalReadDb(object):
     def __init__(self):
+        self._lock = threading.RLock()
         self.db = sqlite3.connect(os.path.join(Setting.GetStatePath(), "local_read.db"), check_same_thread=False)
-        self.cur = self.db.cursor()
 
         sql = """\
             create table if not exists local_book(\
@@ -34,7 +33,8 @@ class LocalReadDb(object):
             )\
             """
         try:
-            suc = self.db.execute(sql)
+            with self._lock, self.db:
+                self.db.execute(sql)
         except Exception as es:
             Log.Error(es)
 
@@ -42,44 +42,52 @@ class LocalReadDb(object):
             create table if not exists local_category(\
             category varchar,\
             book_id varchar,\
-            unique(category,book_id)
+            unique(category,book_id)\
             )\
             """
-        # sql = "drop table local_category;"
         try:
-            suc = self.db.execute(sql)
+            with self._lock, self.db:
+                self.db.execute(sql)
         except Exception as es:
             Log.Error(es)
 
+    def Close(self):
+        with self._lock:
+            if getattr(self, "db", None) is not None:
+                try:
+                    self.db.close()
+                except Exception as es:
+                    Log.Error(es)
+                self.db = None
+
     def DelCategory(self, category):
-        sql = "delete from local_category where category='{}'".format(self.GetSaveStr(category))
-        suc = self.cur.execute(sql)
-        self.cur.execute("COMMIT")
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                cur.execute("delete from local_category where category=?", (category,))
         return
 
     def DelBookCategory(self, bookID):
-        sql = "delete from local_category where book_id='{}'".format(bookID)
-        suc = self.cur.execute(sql)
-        self.cur.execute("COMMIT")
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                cur.execute("delete from local_category where book_id=?", (bookID,))
 
     def AddCategory(self, category, bookId=""):
         try:
-            sql = "INSERT INTO local_category(category, book_id) values ('{}', '{}')".format(self.GetSaveStr(category), bookId)
-            suc = self.cur.execute(sql)
-            self.cur.execute("COMMIT")
+            with self._lock, self.db:
+                with closing(self.db.cursor()) as cur:
+                    cur.execute("INSERT OR IGNORE INTO local_category(category, book_id) values (?, ?)", (category, bookId))
         except Exception as es:
             Log.Error(es)
         return
 
     def LoadCategory(self):
-        suc = self.cur.execute(
-            """
-            select category, book_id  from local_category
-            """
-        )
+        with self._lock:
+            with closing(self.db.cursor()) as cur:
+                cur.execute("select category, book_id from local_category")
+                rows = cur.fetchall()
         categoryBook = {}
         bookCategory = {}
-        for query in self.cur.fetchall():
+        for query in rows:
             category = query[0]
             book_id = query[1]
             data = bookCategory.setdefault(book_id, [])
@@ -96,50 +104,61 @@ class LocalReadDb(object):
     def AddLoadLocalBook(self, info2):
         info = info2
         assert isinstance(info, LocalData)
-        self.AddLoadLocalBook2(info)
-        for info in info2.eps:
-            self.AddLoadLocalBook2(info)
-        self.cur.execute("COMMIT")
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                self._InsertLocalBook(cur, info)
+                for epsInfo in info2.eps:
+                    self._InsertLocalBook(cur, epsInfo)
         return
 
     def AddLoadLocalEpsBook(self, info2):
         info = info2
         assert isinstance(info, LocalData)
-        self.AddLoadLocalBook2(info)
-        self.cur.execute("COMMIT")
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                self._InsertLocalBook(cur, info)
         return
+
+    def _InsertLocalBook(self, cur, info):
+        assert isinstance(info, LocalData)
+        sql = (
+            "INSERT INTO local_book(id, title, file, path, cover, epsId, isZipFile, lastIndex, lastEpsId, "
+            "addTime, lastReadTime, picCnt, main_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET lastIndex=?, file=?, path=?, lastEpsId=?, addTime=?, "
+            "lastReadTime=?, picCnt=?, cover=?"
+        )
+        cur.execute(sql, (
+            info.id, info.title, info.file, info.path, info.cover, info.epsId, int(info.isZipFile),
+            info.lastIndex, info.lastEpsId, info.addTime, info.lastReadTime, info.picCnt, info.main_id,
+            info.lastIndex, info.file, info.path, info.lastEpsId, info.addTime,
+            info.lastReadTime, info.picCnt, info.cover,
+        ))
 
     def AddLoadLocalBook2(self, info2):
-        info = info2
-        assert isinstance(info, LocalData)
-        sql = "INSERT INTO local_book(id, title, file, path, cover, epsId, isZipFile, lastIndex, lastEpsId, addTime, lastReadTime, picCnt, main_id) " \
-              "VALUES ('{0}', '{1}', '{2}', '{3}', '{4}', {5}, {6}, {7}, {8}, {9}, {10}, {11}, '{12}') " \
-              "ON CONFLICT(id) DO UPDATE SET lastIndex='{7}', file='{2}', path='{3}', lastEpsId={8}, addTime={9}, lastReadTime={10}, picCnt={11}, cover='{4}' ". \
-            format(info.id, self.GetSaveStr(info.title), self.GetSaveStr(info.file), self.GetSaveStr(info.path), self.GetSaveStr(info.cover), info.epsId, int(info.isZipFile), info.lastIndex
-                   , info.lastEpsId, info.addTime, info.lastReadTime, info.picCnt, info.main_id)
-        suc = self.cur.execute(sql)
-        return
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                self._InsertLocalBook(cur, info2)
 
     def DelDownloadDB(self, bookId):
-        sql = "delete from local_book where id='{}'".format(bookId)
-        suc = self.cur.execute(sql)
-        sql = "delete from local_book where main_id='{}'".format(bookId)
-        suc = self.cur.execute(sql)
-        sql = "delete from local_category where book_id='{}'".format(bookId)
-        suc = self.cur.execute(sql)
-        self.cur.execute("COMMIT")
+        with self._lock, self.db:
+            with closing(self.db.cursor()) as cur:
+                cur.execute("delete from local_book where id=?", (bookId,))
+                cur.execute("delete from local_book where main_id=?", (bookId,))
+                cur.execute("delete from local_category where book_id=?", (bookId,))
         return
 
     def LoadLocalBook(self):
-        suc = self.cur.execute(
-            """
-            select id, main_id, title, file, path, cover, epsId, isZipFile, lastIndex, lastEpsId,addTime,lastReadTime,picCnt,pic  from local_book
-            """
-        )
+        with self._lock:
+            with closing(self.db.cursor()) as cur:
+                cur.execute(
+                    "select id, main_id, title, file, path, cover, epsId, isZipFile, lastIndex, lastEpsId, "
+                    "addTime, lastReadTime, picCnt, pic from local_book"
+                )
+                rows = cur.fetchall()
 
         downloads = {}
-        for query in self.cur.fetchall():
-            # bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, savePath, convertPath
+        for query in rows:
             info = LocalData()
             info.id = query[0]
             info.main_id = query[1]
@@ -154,8 +173,6 @@ class LocalReadDb(object):
             info.addTime = query[10]
             info.lastReadTime = query[11]
             info.picCnt = query[12]
-            # info.pic = json.loads(query[13])
-            # info.pic = [i for i in info.pic]
             downloads[info.id] = info
         books = {}
         for v in downloads.values():
@@ -164,20 +181,22 @@ class LocalReadDb(object):
                 if not newV:
                     continue
                 newV.eps.append(v)
-                newV.eps.sort(key=lambda a: a.epsId)
             else:
                 books[v.id] = v
+        for book in books.values():
+            if book.eps:
+                book.eps.sort(key=lambda a: a.epsId)
         return books
 
     def Search(self, searchTxt):
         try:
-            sql = "select  id from local_book  where id = main_id and title like '%{}%'".format(searchTxt.replace("'", "''"))
-            suc = self.cur.execute(sql)
-
-            bookIds = []
-            for query in self.cur.fetchall():
-                bookIds.append(query[0])
-            return bookIds
+            with self._lock:
+                with closing(self.db.cursor()) as cur:
+                    cur.execute(
+                        "select id from local_book where id = main_id and title like ?",
+                        (f"%{searchTxt}%",),
+                    )
+                    return [row[0] for row in cur.fetchall()]
         except Exception as es:
             Log.Error(es)
             return []

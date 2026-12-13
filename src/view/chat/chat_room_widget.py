@@ -366,9 +366,8 @@ class ChatRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         elif taskType == self.Enter:
             self.JoinRoom()
         elif taskType == self.ErrorMsg:
-            QtOwner().CloseLoading()
+            self.loadingDialog.close()
             MsgLabel().ShowErrorEx(self, Str.GetStr(Str.DownError) + "," + data)
-            pass
         elif taskType == self.SendImg:
             self.picButton.setEnabled(True)
             self.picButton.setText(Str.GetStr(Str.Picture))

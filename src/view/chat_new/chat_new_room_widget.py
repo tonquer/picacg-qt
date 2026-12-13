@@ -372,8 +372,9 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         profile = data.get("profile", {})
         if profile and config.IsLoadingPicture:
             url = profile.get("avatarUrl")
-            path = ToolUtil.GetMd5RealPath(url, "chat2/user")
-            self.AddDownloadTask(url, path, completeCallBack=self.LoadingPictureComplete, backParam=self.indexMsgId)
+            if url:
+                path = ToolUtil.GetMd5RealPath(url, "chat2/user")
+                self.AddDownloadTask(url, path, completeCallBack=self.LoadingPictureComplete, backParam=self.indexMsgId)
 
         self.verticalLayout_2.addWidget(info)
         self.msgInfo[self.indexMsgId] = info
@@ -408,8 +409,8 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         info.rawMsg = rawMsg
 
         for at in userMentions:
-            name = at.get("name", "")
-            msg = "<font color=#1661ab>{}</font>".format(name) + "\n" + msg
+            atName = at.get("name", "")
+            msg = "<font color=#1661ab>{}</font>".format(atName) + "\n" + msg
 
         # info.commentLabel.setText("<font color=#130c0e>{}</font>".format(msg))
         info.commentLabel.setText("{}".format(msg.replace("\n", "<br/>")))
@@ -429,15 +430,17 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         info.SetPictureDefault()
         if profile and config.IsLoadingPicture:
             url = profile.get("avatarUrl")
-            path = ToolUtil.GetMd5RealPath(url, "chat2/user")
-            self.AddDownloadTask(url, path, completeCallBack=self.LoadingPictureComplete, backParam=self.indexMsgId)
+            if url:
+                path = ToolUtil.GetMd5RealPath(url, "chat2/user")
+                self.AddDownloadTask(url, path, completeCallBack=self.LoadingPictureComplete, backParam=self.indexMsgId)
 
         medias = data.get("medias", [])
         if medias and config.IsLoadingPicture:
             ## 这里目前只有一张
             url = medias[0]
-            path = ToolUtil.GetMd5RealPath(url, "chat2/img")
-            self.AddDownloadTask(url, path, completeCallBack=self.LoadingMsgImgComplete, backParam=self.indexMsgId)
+            if url:
+                path = ToolUtil.GetMd5RealPath(url, "chat2/img")
+                self.AddDownloadTask(url, path, completeCallBack=self.LoadingMsgImgComplete, backParam=self.indexMsgId)
 
         self.verticalLayout_2.addWidget(info)
         self.msgInfo[self.indexMsgId] = info
@@ -519,9 +522,8 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         elif taskType == self.Enter:
             self.JoinRoom()
         elif taskType == self.ErrorMsg:
-            QtOwner().CloseLoading()
+            self.loadingDialog.close()
             MsgLabel().ShowErrorEx(self, Str.GetStr(Str.DownError) + "," + data)
-            pass
         elif taskType == self.SendImg:
             self.picButton.setEnabled(True)
             self.picButton.setText(Str.GetStr(Str.Picture))

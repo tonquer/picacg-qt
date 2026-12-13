@@ -369,7 +369,11 @@ class ReadNewView(QtWidgets.QWidget):
         return
 
     def AddHistory(self):
+        if self.maxPic <= 0 or self.curIndex < 0:
+            return
         if self.isLocal:
+            if not self.cacheBook:
+                return
             assert isinstance(self.cacheBook, LocalData)
             self.cacheBook.lastIndex = self.curIndex
             self.cacheBook.lastReadTime = int(time.time())
@@ -380,6 +384,8 @@ class ReadNewView(QtWidgets.QWidget):
             else:
                 QtOwner().localReadView.AddDataToDB(self.cacheBook.id)
         else:
+            if not self.bookId:
+                return
             bookName, url, path = self.GetHistoryBookInfo()
             QtOwner().historyView.AddHistory(self.bookId, bookName, self.epsId, self.curIndex, url, path)
         return
@@ -414,6 +420,7 @@ class ReadNewView(QtWidgets.QWidget):
             bookInfo = BookMgr().GetBook(self.bookId)
             downInfo = QtOwner().downloadView.GetDownloadEpsInfo(self.bookId, self.epsId)
             if not bookInfo or not downInfo:
+                QtOwner().CloseLoading()
                 QtOwner().ShowError(Str.GetStr(Str.FileError))
             else:
                 assert isinstance(downInfo, DownloadEpsItem)

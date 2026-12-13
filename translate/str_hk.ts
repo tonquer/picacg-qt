@@ -743,7 +743,9 @@
         <source>是否清除本书所有缓存
 {}
 {}</source>
-        <translation>清除緩存</translation>
+        <translation>是否清除本書所有緩存
+{}
+{}</translation>
     </message>
     <message>
         <location filename="../src/tools/str.py" line="590"/>

@@ -244,23 +244,25 @@ class UserListWidget(BaseListWidget):
         self.setItemWidget(item, iwidget)
 
     def LoadingPictureComplete(self, data, status, index):
+        item = self.item(index)
+        if not item:
+            return
+        widget = self.itemWidget(item)
+        if not widget:
+            return
         if status == Status.Ok:
-            item = self.item(index)
-            widget = self.itemWidget(item)
             widget.SetPicture(data)
-            pass
         else:
-            item = self.item(index)
-            widget = self.itemWidget(item)
             widget.SetPictureErr(status)
         return
 
     def LoadingHeadComplete(self, data, status, index):
         if status == Status.Ok:
             item = self.item(index)
+            if not item:
+                return
             widget = self.itemWidget(item)
+            if not widget:
+                return
             widget.SetHeadData(data)
-            pass
-        else:
-            pass
         return

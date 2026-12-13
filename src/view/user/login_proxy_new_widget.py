@@ -703,9 +703,16 @@ class LoginProxyNewWidget(object):
     #         return names['zh-CN']
     #     return names.get("en", "")
 
+    @staticmethod
+    def _ParseDelayMs(data):
+        try:
+            return float(data)
+        except (ValueError, TypeError):
+            return 0.0
+
     def StartTestIpBack(self, raw, v):
         index = v
-        data = raw["data"]
+        data = raw.get("data", "")
         st = raw["st"]
         item = self.allItems.get(index)
         if not item:
@@ -713,23 +720,21 @@ class LoginProxyNewWidget(object):
 
         self.maxSpeedIpCnt -= 1
         assert isinstance(item, IpItem)
-        if float(data) > 0.0:
-            item.delay = int(float(data))
-            # self.pingBackNumDict[i][backNum] = int(float(data))
-            # label.setText("<font color=#7fb80e>{}</font>".format(str(int(float(data))) + "ms"))
+        delay = self._ParseDelayMs(data)
+        if delay > 0.0:
+            item.delay = int(delay)
         else:
             item.delay = 0
             item.isFail = True
             item.st = st
-            # label.setText("<font color=#d71345>{}</font>".format(Str.GetStr(st)))
         self.UpdateRow(item)
-        if self.maxSpeedIpCnt == 0:
+        if self.maxSpeedIpCnt <= 0:
             self.Sort()
             self.StartTestImgIp()
 
     def StartTestImgBack(self, raw, v):
         index = v
-        data = raw["data"]
+        data = raw.get("data", "")
         st = raw["st"]
         item = self.allItems.get(index)
         if not item:
@@ -737,8 +742,9 @@ class LoginProxyNewWidget(object):
 
         self.maxSpeedImgCnt -= 1
         assert isinstance(item, IpItem)
-        if float(data) > 0.0:
-            item.downloadDelay = int(float(data))
+        delay = self._ParseDelayMs(data)
+        if delay > 0.0:
+            item.downloadDelay = int(delay)
         else:
             item.downloadDelay = 0
             item.downloadFail = True
@@ -961,8 +967,9 @@ class LoginProxyNewWidget(object):
         data = raw.get("data", "")
         st = raw["st"]
         label = getattr(self.owner, "label_api_" + str(i))
-        if float(data) > 0.0:
-            text = "<font color=#7fb80e>{}</font>".format(str(int(float(data))) + "ms")
+        delay = self._ParseDelayMs(data)
+        if delay > 0.0:
+            text = "<font color=#7fb80e>{}</font>".format(str(int(delay)) + "ms")
             label.setText(text)
         else:
             text = "<font color=#d71345>{}</font>".format(Str.GetStr(st))
@@ -970,7 +977,7 @@ class LoginProxyNewWidget(object):
         objectName = "label_api_" + str(i)
         self.lastResult[objectName] = text
         self.speedPingNum -= 1
-        if self.speedPingNum == 0:
+        if self.speedPingNum <= 0:
             self.speedDownNum = 0
             self.StartSpeedTest()
 

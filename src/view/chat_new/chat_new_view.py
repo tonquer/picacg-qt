@@ -29,13 +29,15 @@ class ChatNewView(QWidget, Ui_Chat, QtTaskBase):
     def SwitchCurrent(self, **kwargs):
         if self.listWidget.count() > 0:
             return
-        QtOwner().ShowLoading()
         userId = Setting.UserId.value
         if not (userId and isinstance(userId, str)):
             userId = ""
 
         passwd = Setting.Password.value
-        passwd = base64.b64decode(passwd).decode("utf-8") if passwd else ""
+        try:
+            passwd = base64.b64decode(passwd).decode("utf-8") if passwd else ""
+        except Exception:
+            passwd = ""
         if not (passwd and isinstance(passwd, str)):
             passwd = ""
         QtOwner().ShowLoading()
@@ -46,7 +48,7 @@ class ChatNewView(QWidget, Ui_Chat, QtTaskBase):
             self.AddHttpTask(req.GetNewChatProfileReq(self.token), self.GetNewChatProfileBack)
             return
 
-        self.AddHttpTask(req.GetChatReq(), self.GetChatBack)
+        self.AddHttpTask(req.GetNewChatReq(self.token), self.GetChatBack)
         return
 
     def LoginBack(self, raw):

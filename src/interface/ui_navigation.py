@@ -222,7 +222,7 @@ class Ui_Navigation(object):
         self.myCommentButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.myCommentButton.setStyleSheet(u"")
         icon = QIcon()
-        icon.addFile(u":/icon/theme/svg/user_comment.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon.addFile(u":/icon/theme/svg/user_comment.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.myCommentButton.setIcon(icon)
         self.myCommentButton.setIconSize(QSize(18, 18))
         self.myCommentButton.setCheckable(True)

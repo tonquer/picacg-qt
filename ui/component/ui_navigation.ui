@@ -378,7 +378,7 @@
             </property>
             <property name="icon">
              <iconset>
-              <normaloff>:/icon/theme/svg/user_comment.png</normaloff>:/icon/theme/svg/user_comment.png</iconset>
+              <normaloff>:/icon/theme/svg/user_comment.svg</normaloff>:/icon/theme/svg/user_comment.svg</iconset>
             </property>
             <property name="iconSize">
              <size>

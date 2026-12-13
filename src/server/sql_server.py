@@ -5,6 +5,7 @@ import sqlite3
 import sys
 import threading
 import time
+from contextlib import closing
 from datetime import timezone, timedelta, datetime
 from queue import Queue
 
@@ -47,14 +48,16 @@ class SqlServer(Singleton):
 
     def __init__(self):
         self._inQueue = {}
+        self._threads = []
         self.cacheWord = []
         self.data = []
         for i in self.DbInfos.keys():
             self._inQueue[i] = Queue()
             thread = threading.Thread(target=self._Run, args=(i,))
             thread.name = "DB-" + str(i)
-            # thread.setDaemon(True)
+            thread.daemon = True
             thread.start()
+            self._threads.append(thread)
 
     def AddSqlTask(self, table, taskType, data, taskId):
         self._inQueue[table].put((taskType, data, taskId))
@@ -67,6 +70,9 @@ class SqlServer(Singleton):
         SqlServer.SaveCacheWord()
         for i in self.DbInfos.keys():
             self._inQueue[i].put((self.TaskTypeClose, "", ""))
+        for thread in list(getattr(self, "_threads", [])):
+            if thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=2.0)
 
     def CheckMacOSInitDb(self, bookPath):
         if not sys.platform == "darwin":
@@ -107,59 +113,72 @@ class SqlServer(Singleton):
                 self.__DoCheckHavePicaID(conn)
         except Exception as es:
             Log.Error(es)
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                conn = None
             QtOwner().isUseDb = False
             isInit = False
 
         inQueue = self._inQueue[bookName]
-        while True:
-            taskType, data, backId = inQueue.get(True)
-            try:
-                if taskType == self.TaskTypeClose:
-                    break
-                result = self._SqlFailureResult(taskType)
+        try:
+            while True:
+                taskType, data, backId = inQueue.get(True)
                 try:
-                    if isInit:
-                        if taskType == self.TaskCheck:
-                            conn.execute("select * from system")
-                            result = "1"
-                        elif taskType == self.TaskTypeSql:
-                            with conn:
-                                conn.execute(data)
-                            result = ""
-                        elif taskType == self.TaskTypeSelectBook:
-                            result = self._SelectBook(conn, data, backId)
-                        elif taskType == self.TaskTypeSelectBookPage:
-                            result = self._SelectBookPage(conn, data, backId)
-                        elif taskType == self.TaskTypeSelectWord:
-                            result = self._SelectWord(conn, data, backId)
-                        elif taskType == self.TaskTypeSelectUpdate:
-                            result = self._SelectUpdateInfo(conn, data, backId)
-                        elif taskType == self.TaskTypeSelectFavorite:
-                            result = self._SelectFavoriteIds(conn, data, backId)
-                        elif taskType == self.TaskTypeCacheBook:
-                            result = self._SelectCacheBook(conn, data, backId)
-                        elif taskType == self.TaskTypeCategoryBookNum:
-                            result = self._SelectCategoryBookNum(conn, data, backId)
-                        elif taskType == self.TaskTypeSearchBookNum:
-                            result = self._SelectBookNum(conn, data, backId)
-                        elif taskType == self.TaskTypeUpdateFavorite:
-                            result = self._UpdateFavorite(conn, data, backId)
-                        elif taskType == self.TaskTypeUpdateBook:
-                            result = self._UpdateBookInfo(conn, data, backId)
-                        elif taskType == self.TaskTypeSelectBookAllIds:
-                            result = self._SelectBookAllIds(conn)
-                    response = pickle.dumps(result)
+                    if taskType == self.TaskTypeClose:
+                        break
+                    result = self._SqlFailureResult(taskType)
+                    try:
+                        if isInit:
+                            if taskType == self.TaskCheck:
+                                with closing(conn.execute("select * from system")) as cur:
+                                    cur.fetchone()
+                                result = "1"
+                            elif taskType == self.TaskTypeSql:
+                                with conn:
+                                    with closing(execute_statement(conn, data)):
+                                        pass
+                                result = ""
+                            elif taskType == self.TaskTypeSelectBook:
+                                result = self._SelectBook(conn, data, backId)
+                            elif taskType == self.TaskTypeSelectBookPage:
+                                result = self._SelectBookPage(conn, data, backId)
+                            elif taskType == self.TaskTypeSelectWord:
+                                result = self._SelectWord(conn, data, backId)
+                            elif taskType == self.TaskTypeSelectUpdate:
+                                result = self._SelectUpdateInfo(conn, data, backId)
+                            elif taskType == self.TaskTypeSelectFavorite:
+                                result = self._SelectFavoriteIds(conn, data, backId)
+                            elif taskType == self.TaskTypeCacheBook:
+                                result = self._SelectCacheBook(conn, data, backId)
+                            elif taskType == self.TaskTypeCategoryBookNum:
+                                result = self._SelectCategoryBookNum(conn, data, backId)
+                            elif taskType == self.TaskTypeSearchBookNum:
+                                result = self._SelectBookNum(conn, data, backId)
+                            elif taskType == self.TaskTypeUpdateFavorite:
+                                result = self._UpdateFavorite(conn, data, backId)
+                            elif taskType == self.TaskTypeUpdateBook:
+                                result = self._UpdateBookInfo(conn, data, backId)
+                            elif taskType == self.TaskTypeSelectBookAllIds:
+                                result = self._SelectBookAllIds(conn)
+                        response = pickle.dumps(result)
+                    except Exception as es:
+                        Log.Error(es)
+                        response = pickle.dumps(self._SqlFailureResult(taskType))
+                    # 每个 SQL 任务只有这一处终态通知，写操作在事务提交后才到达这里。
+                    if backId:
+                        TaskSql().taskObj.sqlBack.emit(backId, response)
+                finally:
+                    inQueue.task_done()
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
                 except Exception as es:
                     Log.Error(es)
-                    response = pickle.dumps(self._SqlFailureResult(taskType))
-                # 每个 SQL 任务只有这一处终态通知，写操作在事务提交后才到达这里。
-                if backId:
-                    TaskSql().taskObj.sqlBack.emit(backId, response)
-            finally:
-                inQueue.task_done()
-        if conn:
-            conn.close()
-        Log.Info("db: close conn:{}".format(bookName))
+            Log.Info("db: close conn:{}".format(bookName))
         return
 
     @classmethod
@@ -173,36 +192,35 @@ class SqlServer(Singleton):
         return None
 
     def __DoCheckHavePicaID(self, conn):
-        cur = conn.cursor()
-        sql = "PRAGMA table_info(book);"
-        allName = []
-        cur.execute(sql)
-        for data in cur.fetchall():
-            allName.append(data[1])
-        if "shareId" in allName:
-            QtOwner().isDbHavePicaID = True
-        else:
-            QtOwner().isDbHavePicaID = False
+        with closing(conn.cursor()) as cur:
+            cur.execute("PRAGMA table_info(book);")
+            allName = [data[1] for data in cur.fetchall()]
+        QtOwner().isDbHavePicaID = "shareId" in allName
 
     @staticmethod
     def _HasShareId(conn):
-        return any(column[1] == "shareId" for column in conn.execute("PRAGMA table_info(book)"))
+        with closing(conn.execute("PRAGMA table_info(book)")) as cur:
+            return any(column[1] == "shareId" for column in cur.fetchall())
 
     def _SelectBook(self, conn, sql, backId):
-        return books_from_cursor(execute_statement(conn, sql))
+        with closing(execute_statement(conn, sql)) as cur:
+            return books_from_cursor(cur)
 
     def _SelectBookPage(self, conn, data, backId):
         query, request = data
         hasShareId = self._HasShareId(conn)
         _, _, count = query.statements(has_share_id=hasShareId)
-        total = execute_statement(conn, count).fetchone()[0]
+        with closing(execute_statement(conn, count)) as cur:
+            total = cur.fetchone()[0]
         request = request.clamp(total)
         rows, _, _ = query.statements(request, hasShareId)
-        books = books_from_cursor(execute_statement(conn, rows))
+        with closing(execute_statement(conn, rows)) as cur:
+            books = books_from_cursor(cur)
         return PageResult.from_total(books, request, total)
 
     def _SelectBookNum(self, conn, sql, backId):
-        return execute_statement(conn, sql).fetchone()[0]
+        with closing(execute_statement(conn, sql)) as cur:
+            return cur.fetchone()[0]
 
     def _SelectCategoryBookNum(self, conn, sql, backId):
         from tools.category import CateGoryMgr
@@ -212,52 +230,43 @@ class SqlServer(Singleton):
                 sql.params)
         else:
             statement = "select category, count(*) from category where bookId in ({}) group by category".format(sql)
-        return {CateGoryMgr().indexCategories.get(category): count
-                for category, count in execute_statement(conn, statement)}
+        with closing(execute_statement(conn, statement)) as cur:
+            return {CateGoryMgr().indexCategories.get(category): count
+                    for category, count in cur.fetchall()}
 
     def _SelectWord(self, conn, sql, backId):
-        cur = conn.cursor()
-        cur.execute("select * from words")
-        words = []
-        for data in cur.fetchall():
-            words.append(data[1])
-        return words
+        with closing(conn.cursor()) as cur:
+            cur.execute("select * from words")
+            return [data[1] for data in cur.fetchall()]
 
     def _SelectBookAllIds(self, conn):
-        cur = conn.cursor()
-        cur.execute("select id from book where 1;")
-        allBookIds = set()
-        for data in cur.fetchall():
-            allBookIds.add(data[0])
-        return allBookIds
+        with closing(conn.cursor()) as cur:
+            cur.execute("select id from book where 1;")
+            return {data[0] for data in cur.fetchall()}
 
     def _SelectUpdateInfo(self, conn, sql, backId):
-        cur = conn.cursor()
-        cur.execute("select id, size, time, sub_version from system where 1 order by id desc limit 1")
-        nums = 0
-        time = ""
-        version = 0
-        dbVer = ""
-        for data in cur.fetchall():
-            dbVer = data[0]
-            nums = data[1]
-            time = data[2]
-            version = data[3]
+        with closing(conn.cursor()) as cur:
+            cur.execute("select id, size, time, sub_version from system where 1 order by id desc limit 1")
+            nums = 0
+            time = ""
+            version = 0
+            dbVer = ""
+            for data in cur.fetchall():
+                dbVer = data[0]
+                nums = data[1]
+                time = data[2]
+                version = data[3]
 
-        cur.execute("select count(*) from book")
-        for data in cur.fetchall():
-            nums = data[0]
+            cur.execute("select count(*) from book")
+            for data in cur.fetchall():
+                nums = data[0]
 
-        return dbVer, nums, time, version
+            return dbVer, nums, time, version
 
     def _SelectFavoriteIds(self, conn, sql, backId):
-        cur = conn.cursor()
-        sql = "select id,sortId from favorite where user ='{}'".format(Setting.UserId.value)
-        cur.execute(sql)
-        allFavoriteIds = []
-        for data in cur.fetchall():
-            allFavoriteIds.append((data[0], data[1]))
-        return allFavoriteIds
+        with closing(conn.cursor()) as cur:
+            cur.execute("select id, sortId from favorite where user = ?", (Setting.UserId.value,))
+            return [(data[0], data[1]) for data in cur.fetchall()]
 
     def _SelectCacheBook(self, conn, bookId, backId):
         hasShareId = self._HasShareId(conn)
@@ -271,68 +280,86 @@ class SqlServer(Singleton):
             BookMgr().AddBookByDb(book)
         return {"st": Status.Ok, "bookList": books}
 
+    @staticmethod
+    def _CleanText(val):
+        return val.replace("\0", "") if isinstance(val, str) else val
+
     @time_me
     def _UpdateBookInfo(self, conn, data, backId):
-        cur = conn.cursor()
-
+        from tools.category import CateGoryMgr
         addData, tick, version = data
         with conn:
-
-            for book in addData:
-                if not book:
-                    continue
-                if QtOwner().isDbHavePicaID and book.shareId > 0:
-                    sql = "replace INTO book(id, title, title2, author, chineseTeam, description, epsCount, pages, finished, likesCount, categories, tags," \
-                          "created_at, updated_at, path, fileServer, creator, totalLikes, totalViews, shareId) " \
-                          "VALUES ('{0}', '{1}', '{2}', '{3}', '{4}', '{5}', {6}, {7}, {8}, {9}, '{10}', '{11}', '{12}', '{13}', '{14}', '{15}', '{16}', {17}, {18}, {19}); " \
-                        .format(book.id, book.title, book.title2, book.author, book.chineseTeam, book.description,
-                                book.epsCount, book.pages, int(book.finished), book.likesCount,
-                                book.categories, book.tags, book.created_at, book.updated_at, book.path,
-                                book.fileServer,
-                                book.creator, book.totalLikes, book.totalViews, book.shareId)
-                else:
-                    sql = "replace INTO book(id, title, title2, author, chineseTeam, description, epsCount, pages, finished, likesCount, categories, tags," \
-                          "created_at, updated_at, path, fileServer, creator, totalLikes, totalViews) " \
-                          "VALUES ('{0}', '{1}', '{2}', '{3}', '{4}', '{5}', {6}, {7}, {8}, {9}, '{10}', '{11}', '{12}', '{13}', '{14}', '{15}', '{16}', {17}, {18}); " \
-                        .format(book.id, book.title, book.title2, book.author, book.chineseTeam, book.description,
-                                book.epsCount, book.pages, int(book.finished), book.likesCount,
-                                book.categories, book.tags, book.created_at, book.updated_at, book.path,
-                                book.fileServer,
-                                book.creator, book.totalLikes, book.totalViews)
-
-                sql = sql.replace("\0", "")
-                cur.execute(sql)
-
-                for name in book.categories.split(","):
-                    from tools.category import CateGoryMgr
-                    index = CateGoryMgr().categoriseIndex.get(name)
-                    if not index:
+            with closing(conn.cursor()) as cur:
+                sqlWithShareId = (
+                    "replace INTO book(id, title, title2, author, chineseTeam, description, epsCount, pages, finished, "
+                    "likesCount, categories, tags, created_at, updated_at, path, fileServer, creator, totalLikes, "
+                    "totalViews, shareId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                )
+                sqlNoShareId = (
+                    "replace INTO book(id, title, title2, author, chineseTeam, description, epsCount, pages, finished, "
+                    "likesCount, categories, tags, created_at, updated_at, path, fileServer, creator, totalLikes, "
+                    "totalViews) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                )
+                catIndexMap = CateGoryMgr().categoriseIndex
+                for book in addData:
+                    if not book:
                         continue
-                    sql = "replace INTO category(bookId, category) VALUES ('{0}', {1}); ".format(book.id, index)
-                    sql = sql.replace("\0", "")
-                    cur.execute(sql)
+                    baseParams = (
+                        self._CleanText(book.id),
+                        self._CleanText(book.title),
+                        self._CleanText(book.title2),
+                        self._CleanText(book.author),
+                        self._CleanText(book.chineseTeam),
+                        self._CleanText(book.description),
+                        book.epsCount,
+                        book.pages,
+                        int(book.finished),
+                        book.likesCount,
+                        self._CleanText(book.categories),
+                        self._CleanText(book.tags),
+                        self._CleanText(book.created_at),
+                        self._CleanText(book.updated_at),
+                        self._CleanText(book.path),
+                        self._CleanText(book.fileServer),
+                        self._CleanText(book.creator),
+                        book.totalLikes,
+                        book.totalViews,
+                    )
+                    if QtOwner().isDbHavePicaID and book.shareId > 0:
+                        cur.execute(sqlWithShareId, baseParams + (book.shareId,))
+                    else:
+                        cur.execute(sqlNoShareId, baseParams)
 
-            CHINA_TZ = timezone(timedelta(hours=8))
-            lastUpdateDate = datetime.fromtimestamp(tick, tz=CHINA_TZ)
-            strTime = lastUpdateDate.strftime('%Y-%m-%d %H:%M:%S')
+                    cleanBookId = self._CleanText(book.id)
+                    for name in (book.categories or "").split(","):
+                        index = catIndexMap.get(name)
+                        if not index:
+                            continue
+                        cur.execute("replace INTO category(bookId, category) VALUES (?, ?)", (cleanBookId, index))
 
-            sql = "update system set sub_version={}, time='{}' where id='{}'".format(version, strTime, config.DbVersion)
-            cur.execute(sql)
+                CHINA_TZ = timezone(timedelta(hours=8))
+                lastUpdateDate = datetime.fromtimestamp(tick, tz=CHINA_TZ)
+                strTime = lastUpdateDate.strftime('%Y-%m-%d %H:%M:%S')
 
-            Log.Info("db: update database, len:{}, version:{}, tick:{} ".format(len(addData), tick, version))
+                cur.execute(
+                    "update system set sub_version=?, time=? where id=?",
+                    (version, strTime, config.DbVersion),
+                )
+
+                Log.Info("db: update database, len:{}, version:{}, tick:{} ".format(len(addData), tick, version))
         return {"st": Status.Ok}
 
     def _UpdateFavorite(self, conn, addData, backId):
-        cur = conn.cursor()
+        cleanUser = self._CleanText(Setting.UserId.value)
         with conn:
-            for bookId, sortId in addData:
-                if not bookId:
-                    continue
-                sql = "replace INTO favorite(id, user, sortId) VALUES ('{0}', '{1}', {2});".format(bookId,
-                                                                                                   Setting.UserId.value,
-                                                                                                   sortId)
-                sql = sql.replace("\0", "")
-                cur.execute(sql)
+            with closing(conn.cursor()) as cur:
+                for bookId, sortId in addData:
+                    if not bookId:
+                        continue
+                    cur.execute(
+                        "replace INTO favorite(id, user, sortId) VALUES (?, ?, ?)",
+                        (self._CleanText(bookId), cleanUser, sortId),
+                    )
         return {"st": Status.Ok}
 
     @staticmethod

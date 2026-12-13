@@ -11,7 +11,11 @@ from view.download.download_item import DownloadItem, DownloadEpsItem
 
 class DownloadDb(object):
     def __init__(self):
-        self.db = QSqlDatabase.addDatabase("QSQLITE", "download")
+        self._connName = "download"
+        if QSqlDatabase.contains(self._connName):
+            self.db = QSqlDatabase.database(self._connName)
+        else:
+            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
         path = os.path.join(Setting.GetStatePath(), "download.db")
         self.db.setDatabaseName(path)
         if not self.db.open():
@@ -32,7 +36,7 @@ class DownloadDb(object):
             convertStatus varchar\
             )\
             """
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         if not suc:
             a = query.lastError().text()
             Log.Warn(a)
@@ -53,15 +57,28 @@ class DownloadDb(object):
             primary key (bookId,epsId)\
             )\
             """
-        suc = query.exec_(sql)
+        suc = query.exec(sql)
         if not suc:
             a = query.lastError().text()
             Log.Warn(a)
-        # self.LoadDownload()
+
+    def Close(self):
+        if getattr(self, "db", None) is not None and self.db.isOpen():
+            self.db.close()
+
+    def _ExecParams(self, sql, params=()):
+        query = QSqlQuery(self.db)
+        query.prepare(sql)
+        for value in params:
+            query.addBindValue(value)
+        suc = query.exec()
+        if not suc:
+            Log.Warn(query.lastError().text())
+        return suc
 
     def _EnsureColumns(self, tableName, columns):
         query = QSqlQuery(self.db)
-        if not query.exec_(f"PRAGMA table_info('{tableName}')"):
+        if not query.exec(f"PRAGMA table_info('{tableName}')"):
             Log.Warn(query.lastError().text())
             return
         existing = set()
@@ -71,57 +88,49 @@ class DownloadDb(object):
             if colName.lower() in existing:
                 continue
             alterQuery = QSqlQuery(self.db)
-            if not alterQuery.exec_(sql):
+            if not alterQuery.exec(sql):
                 Log.Warn(alterQuery.lastError().text())
 
     def DelDownloadDB(self, bookId):
-        query = QSqlQuery(self.db)
-        sql = "delete from download where bookId='{}'".format(bookId)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-
-        sql = "delete from download_eps where bookId='{}'".format(bookId)
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        self._ExecParams("delete from download where bookId=?", (bookId,))
+        self._ExecParams("delete from download_eps where bookId=?", (bookId,))
         return
 
     def AddDownloadDB(self, task):
         assert isinstance(task, DownloadItem)
         tick = int(time.time())
-        query = QSqlQuery(self.db)
-        sql = "INSERT INTO download(bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, " \
-              "savePath, convertPath, status, convertStatus, tick) " \
-              "VALUES ('{0}', '{1}', {2}, {3}, '{4}', '{5}', '{6}', '{7}', '{8}', {9}) " \
-              "ON CONFLICT(bookId) DO UPDATE SET downloadEpsIds='{1}', curDownloadEpsId={2}, curConvertEpsId={3}, " \
-              "title = '{4}', savePath = '{5}', convertPath= '{6}', status = '{7}', convertStatus = '{8}'".\
-            format(task.bookId, json.dumps(task.epsIds), task.curDownloadEpsId, task.curConvertEpsId, task.title.replace("'", "''"),
-                   task.savePath.replace("'", "''"), task.convertPath.replace("'", "''"), task.status, task.convertStatus, tick)
-
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        epsJson = json.dumps(task.epsIds)
+        sql = (
+            "INSERT INTO download(bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, "
+            "savePath, convertPath, status, convertStatus, tick) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(bookId) DO UPDATE SET downloadEpsIds=?, curDownloadEpsId=?, curConvertEpsId=?, "
+            "title=?, savePath=?, convertPath=?, status=?, convertStatus=?"
+        )
+        self._ExecParams(sql, (
+            task.bookId, epsJson, task.curDownloadEpsId, task.curConvertEpsId, task.title,
+            task.savePath, task.convertPath, task.status, task.convertStatus, tick,
+            epsJson, task.curDownloadEpsId, task.curConvertEpsId, task.title,
+            task.savePath, task.convertPath, task.status, task.convertStatus,
+        ))
         return
 
     def AddDownloadEpsDB(self, info):
         assert isinstance(info, DownloadEpsItem)
-        query = QSqlQuery(self.db)
-        sql = "INSERT INTO download_eps(bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId) " \
-              "VALUES ('{0}', {1}, '{2}', {3}, {4}, {5}) " \
-              "ON CONFLICT(bookId, epsId) DO UPDATE SET epsTitle='{2}', picCnt={3}, curPreDownloadIndex={4}, " \
-              "curPreConvertId = {5}".\
-            format(info.bookId, info.epsId, info.epsTitle.replace("'", "''"), info.picCnt, info.curPreDownloadIndex,
-                   info.curPreConvertId)
-
-        suc = query.exec_(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        sql = (
+            "INSERT INTO download_eps(bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(bookId, epsId) DO UPDATE SET epsTitle=?, picCnt=?, curPreDownloadIndex=?, curPreConvertId=?"
+        )
+        self._ExecParams(sql, (
+            info.bookId, info.epsId, info.epsTitle, info.picCnt, info.curPreDownloadIndex, info.curPreConvertId,
+            info.epsTitle, info.picCnt, info.curPreDownloadIndex, info.curPreConvertId,
+        ))
         return
 
     def LoadDownload(self, owner):
         query = QSqlQuery(self.db)
-        suc = query.exec_(
+        suc = query.exec(
             """
             select bookId,downloadEpsIds,curDownloadEpsId,curConvertEpsId,title,savePath,convertPath,status,convertStatus,tick  from download
             """
@@ -146,7 +155,7 @@ class DownloadDb(object):
             downloads[info.bookId] = info
 
         query = QSqlQuery(self.db)
-        suc = query.exec_(
+        suc = query.exec(
             """
             select * from download_eps
             """

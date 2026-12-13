@@ -69,19 +69,31 @@ class LocalClient(UpLoadBase):
         return Str.Ok
 
     def Upload(self, localPath, remotePath):
+        tmpPath = ""
         try:
             if not os.path.isfile(localPath):
                 return Str.FileError
-            if not os.path.isdir(remotePath):
-                os.makedirs(remotePath)
+            os.makedirs(remotePath, exist_ok=True)
             fileName = os.path.basename(localPath)
             destPath = os.path.join(remotePath, fileName)
-            if os.path.isfile(destPath):
-                os.remove(destPath)
-            shutil.copy(localPath, destPath)
+            if os.path.exists(destPath):
+                try:
+                    if os.path.samefile(localPath, destPath):
+                        return Str.Ok
+                except OSError:
+                    pass
+            tmpPath = f"{destPath}.{os.getpid()}.tmp"
+            shutil.copy2(localPath, tmpPath)
+            os.replace(tmpPath, destPath)
+            tmpPath = ""
             os.remove(localPath)
         except Exception as es:
             Log.Error(es)
+            if tmpPath and os.path.exists(tmpPath):
+                try:
+                    os.remove(tmpPath)
+                except OSError:
+                    pass
             return Str.Error
         return Str.Ok
 

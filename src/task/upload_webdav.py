@@ -1,4 +1,5 @@
 import os
+import urllib.parse
 
 import requests
 
@@ -69,12 +70,24 @@ class WebdavClient(UpLoadBase):
     def Init(self, nasInfo):
         from view.nas.nas_item import NasInfoItem
         assert isinstance(nasInfo, NasInfoItem)
-        from tools.tool import ToolUtil
+        self.DisConnect()
+        rawAddress = (nasInfo.address or "").strip()
         if nasInfo.port:
-            host = ToolUtil.GetUrlHost(nasInfo.address)
-            self.address = nasInfo.address.replace(host, host + ":" + str(nasInfo.port))
+            parsed = urllib.parse.urlsplit(rawAddress)
+            if parsed.hostname:
+                host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+                auth = ""
+                if parsed.username:
+                    auth = parsed.username
+                    if parsed.password is not None:
+                        auth += f":{parsed.password}"
+                    auth += "@"
+                netloc = f"{auth}{host}:{nasInfo.port}"
+                self.address = urllib.parse.urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))
+            else:
+                self.address = rawAddress
         else:
-            self.address = nasInfo.address
+            self.address = rawAddress
         self.password = nasInfo.passwd
         self.username = nasInfo.user
 
@@ -82,26 +95,43 @@ class WebdavClient(UpLoadBase):
             'webdav_hostname': self.address,
             'webdav_login': self.username,
             'webdav_password': self.password,
-            'webdav_timeout': 5,
+            'webdav_timeout': 10,
             'disable_check': True,   # 有的网盘不支持check功能
         }
         self.client = Client(options)
-        self.client.verify = False
+        self.client.verify = True
+
+    def DisConnect(self):
+        client = getattr(self, "client", None)
+        if client is not None:
+            session = getattr(client, "session", None)
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
+            self.client = None
 
     def Connect(self):
         try:
+            self.client.timeout = 10
             self.client.list()
         except Exception as es:
             Log.Error(es)
             return self.GetExceptionSt(es)
+        finally:
+            self.DisConnect()
         return Str.Ok
 
     def TestConnect(self):
         try:
+            self.client.timeout = 10
             self.client.list()
         except Exception as es:
             Log.Error(es)
             return self.GetExceptionSt(es), ""
+        finally:
+            self.DisConnect()
         return Str.Ok, ""
 
     def Upload(self, localPath, remotePath):
@@ -110,26 +140,43 @@ class WebdavClient(UpLoadBase):
                 return Str.FileError
             cleanRemotePath = "/".join(p for p in remotePath.replace("\\", "/").split("/") if p)
             if cleanRemotePath:
-                self.CheckAndCreateDir(cleanRemotePath)
+                st = self.CheckAndCreateDir(cleanRemotePath)
+                if st != Str.Ok:
+                    return st
             fileName = os.path.basename(localPath)
             remoteFile = f"{cleanRemotePath}/{fileName}" if cleanRemotePath else fileName
+            self.client.timeout = (10, 300)
             self.client.upload(remoteFile, localPath)
             os.remove(localPath)
         except Exception as es:
             Log.Error(es)
             return self.GetExceptionSt(es)
+        finally:
+            self.DisConnect()
         return Str.Ok
 
     def CheckAndCreateDir(self, remotePath):
-        # result = self.client.check(remotePath)
-        try:
-            result = self.client.mkdir(remotePath)
-        except Exception as es:
-            Log.Error(es)
-            return Str.CvMkdirFail
+        parts = [p for p in remotePath.replace("\\", "/").split("/") if p]
+        current = ""
+        for part in parts:
+            current = f"{current}/{part}" if current else part
+            try:
+                self.client.mkdir(current)
+            except WebdavEx.MethodNotSupported:
+                # 多数 WebDAV 服务对已存在目录返回 405 Method Not Allowed
+                continue
+            except WebdavEx.ResponseErrorCode as es:
+                if getattr(es, "code", None) in (301, 302, 405):
+                    continue
+                Log.Error(es)
+                return Str.CvMkdirFail
+            except Exception as es:
+                Log.Error(es)
+                return Str.CvMkdirFail
         return Str.Ok
 
     def GetExceptionSt(self, es):
+        inner = getattr(es, "exception", es)
         if isinstance(es, WebdavEx.NotEnoughSpace):
             return Str.CvNotSpace
         elif isinstance(es, WebdavEx.NoConnection):
@@ -138,18 +185,18 @@ class WebdavClient(UpLoadBase):
             return Str.CvNotSupport
         elif isinstance(es, Unauthorized):
             return Str.CvAuthError
-        elif hasattr(es, "exception") and isinstance(es.exception, requests.exceptions.ConnectTimeout):
+        elif isinstance(inner, requests.exceptions.ConnectTimeout):
             return Status.ConnectErr
-        elif hasattr(es, "exception") and isinstance(es.exception, requests.exceptions.ReadTimeout):
+        elif isinstance(inner, requests.exceptions.ReadTimeout):
             return Status.TimeOut
-        elif hasattr(es, "exception") and isinstance(es.exception, requests.exceptions.SSLError):
-            if "WSAECONNRESET" in es.__repr__():
+        elif isinstance(inner, requests.exceptions.SSLError):
+            if "WSAECONNRESET" in repr(inner) or "WSAECONNRESET" in repr(es):
                 return Status.ResetErr
             else:
                 return Status.SSLErr
-        elif hasattr(es, "exception") and isinstance(es.exception, requests.exceptions.ProxyError):
+        elif isinstance(inner, requests.exceptions.ProxyError):
             return Status.ProxyError
-        elif hasattr(es, "exception") and isinstance(es.exception, ConnectionResetError):
+        elif isinstance(inner, ConnectionResetError):
             return Status.ResetErr
         else:
             return Str.Error

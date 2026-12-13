@@ -346,11 +346,12 @@ class ComicListWidget(BaseListWidget):
         pagesCount = str(v.pagesCount)
         likesCount = str(v.totalLikes) if v.totalLikes else ""
         if isinstance(v.categories, list):
-            categories  = "，".join(v.categories)
+            rawCategories = "，".join(v.categories)
         elif isinstance(v.categories, str):
-            categories = v.categories
+            rawCategories = v.categories
         else:
-            categories = ""
+            rawCategories = ""
+        categories = rawCategories
 
         updated_at = v.updated_at
         isShowToolButton = False
@@ -366,7 +367,7 @@ class ComicListWidget(BaseListWidget):
             tags = v.tags
         else:
             tags = ""
-        isShiled = QtOwner().IsInFilter(categories, tags, title)
+        isShiled = QtOwner().IsInFilter(rawCategories, tags, title)
         self.AddBookItem(_id, title, categories, url, path, likesCount, updated_at, pagesCount, finished, isShowToolButton=isShowToolButton, isShiled=isShiled, tags=tags, rawBook=v)
 
     def AddBookItemByDbBook(self, v, isShowHistory=False, isShowToolButton=False):
@@ -378,8 +379,8 @@ class ComicListWidget(BaseListWidget):
         pagesCount = v.pages
         likesCount = str(v.likesCount) if v.likesCount else ""
         updated_at = v.updated_at
-        categories = v.categories
-        updated_at = v.updated_at
+        rawCategories = v.categories or ""
+        categories = rawCategories
         if isShowHistory:
             info = QtOwner().owner.historyView.GetHistory(_id)
             if info:
@@ -393,7 +394,7 @@ class ComicListWidget(BaseListWidget):
             tags = v.tags
         else:
             tags = ""
-        isShiled = QtOwner().IsInFilter(categories, tags, title)
+        isShiled = QtOwner().IsInFilter(rawCategories, tags, title)
         self.AddBookItem(_id, title, categories, url, path, likesCount, updated_at, pagesCount, finished, isShowToolButton=isShowToolButton, isShiled=isShiled, tags=tags, rawBook=v)
 
     def AddBookItemByHistory(self, v, info=None, title=None):
