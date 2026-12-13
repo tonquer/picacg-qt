@@ -4,7 +4,7 @@ from task.qt_task import QtTaskBase
 from tools.status import Status
 from tools.str import Str
 from tools.tool import ToolUtil
-from view.download.download_db import DownloadDb
+from view.download.download_db import DownloadDb, SnapshotDownloadEps, SnapshotDownloadTask
 from view.download.download_item import DownloadItem
 from tools.log import Log
 
@@ -18,6 +18,8 @@ class DownloadStatus(QtTaskBase):
         self.downloadDict = {}  # bookId ：downloadInfo
         self.convertList = []
         self.convertingList = []
+        self._dirtyTasks = set()
+        self._dbFlushTimer = None
 
     def SetNewStatus(self, task, status, statusMsg=""):
         if status == task.status:
@@ -123,15 +125,47 @@ class DownloadStatus(QtTaskBase):
     def UpdateTableItem(self, task):
         return
 
-    def UpdateTaskDB(self, task):
+    def _CollectDirtySnapshots(self, tasks):
+        taskSnaps = []
+        epsSnaps = []
+        for task in tasks:
+            if not isinstance(task, DownloadItem):
+                continue
+            if task.dirty:
+                task.dirty = False
+                taskSnaps.append(SnapshotDownloadTask(task))
+            for info in task.epsInfo.values():
+                if info.dirty:
+                    info.dirty = False
+                    epsSnaps.append(SnapshotDownloadEps(info))
+        return taskSnaps, epsSnaps
+
+    def FlushDirtyTasksToDB(self):
+        if self._dbFlushTimer is not None and self._dbFlushTimer.isActive():
+            self._dbFlushTimer.stop()
+        if not self._dirtyTasks:
+            return
+        tasks = list(self._dirtyTasks)
+        self._dirtyTasks.clear()
+        taskSnaps, epsSnaps = self._CollectDirtySnapshots(tasks)
+        if taskSnaps or epsSnaps:
+            self.db.SaveBatchSnapshotsAsync(taskSnaps, epsSnaps)
+
+    def UpdateTaskDB(self, task, immediate=False):
         assert isinstance(task, DownloadItem)
-        if task.dirty:
-            task.dirty = False
-            self.db.AddDownloadDB(task)
-        for info in task.epsInfo.values():
-            if info.dirty:
-                info.dirty = False
-                self.db.AddDownloadEpsDB(info)
+        hasDirty = task.dirty or any(info.dirty for info in task.epsInfo.values())
+        if not hasDirty:
+            return
+        isActive = (task.status == task.Downloading) or (task.convertStatus == task.Converting)
+        if immediate or not isActive or self._dbFlushTimer is None:
+            self._dirtyTasks.discard(task)
+            taskSnaps, epsSnaps = self._CollectDirtySnapshots((task,))
+            if taskSnaps or epsSnaps:
+                self.db.SaveBatchSnapshotsAsync(taskSnaps, epsSnaps)
+        else:
+            self._dirtyTasks.add(task)
+            if not self._dbFlushTimer.isActive():
+                self._dbFlushTimer.start()
 
     def TimeOutHandler(self):
         downloadNum = config.DownloadThreadNum
@@ -270,7 +304,7 @@ class DownloadStatus(QtTaskBase):
                 task.lastSize = 0
                 self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack, self.DownloadCompleteCallBack, task.bookId, savePath=savePath, cleanFlag=task.cleanFlag, isInit=isInit)
             self.UpdateTableItem(task)
-            self.UpdateTaskDB(task)
+            self.UpdateTaskDB(task, immediate=(newStatus != task.Downloading))
         else:
             self.SetNewStatus(task, task.Error)
         return
@@ -303,6 +337,6 @@ class DownloadStatus(QtTaskBase):
                 otherParams = {"bookId": task.bookId, "type": "download"}
                 self.AddConvertTaskByPath(loadPath, savePath, self.AddItemConvertBack, task.bookId, cleanFlag=task.cleanFlag, otherParams=otherParams)
             self.UpdateTableItem(task)
-            self.UpdateTaskDB(task)
+            self.UpdateTaskDB(task, immediate=(newState != task.Converting))
         else:
             self.SetNewCovertStatus(task, task.Error, st)

@@ -1,6 +1,6 @@
 import os
 
-from PySide6.QtCore import Signal, QUrl
+from PySide6.QtCore import Signal, QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import QWidget, QMenu, QFileDialog
 from natsort import natsorted
@@ -55,6 +55,8 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         # self.magicList.InitBook()
         self.allBookInfos = {}
         self.isInit = False
+        self._dbLoaded = False
+        self._loadSeq = 0
 
         self.bookList.isDelMenu = True
         self.bookList.DelCallBack = self.DelLocalRead
@@ -64,8 +66,8 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         self.bookList.LoadCallBack = self.LoadNextPage
         self.lastPath = ""
         self.sortKeyCombox.setCurrentIndex(1)
-        self.sortIdCombox.currentIndexChanged.connect(self.Init)
-        self.sortKeyCombox.currentIndexChanged.connect(self.Init)
+        self.sortIdCombox.currentIndexChanged.connect(self._OnSortChanged)
+        self.sortKeyCombox.currentIndexChanged.connect(self._OnSortChanged)
 
         self.setAcceptDrops(True)
         self.categoryBook = {}
@@ -78,12 +80,30 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         self.bookList.BatchMoveCallBack = self.BatchMoveCallBack
         self.bookList.openMenu = True
         self.bookList.OpenDirHandler = self.OpenDirCallBack
-        self.lineEdit.textChanged.connect(self.SearchTextChange)
+        self._searchTimer = QTimer(self)
+        self._searchTimer.setSingleShot(True)
+        self._searchTimer.setInterval(150)
+        self._searchTimer.timeout.connect(self._FlushSearchText)
+        self.lineEdit.textChanged.connect(self._OnSearchTextEdited)
         self.delAll.clicked.connect(self.ShowDelAll)
         self.searchText = ""
 
         self.sortAllBookIds = []
         self.RefreshTheme()
+
+    def _OnSearchTextEdited(self, _text):
+        self._searchTimer.start()
+
+    def _FlushSearchText(self):
+        self.SearchTextChange(self.lineEdit.text())
+
+    def _OnSortChanged(self, *_args):
+        if not self._dbLoaded:
+            self.Init(forceReload=True)
+            return
+        self.bookList.clear()
+        self.ResetSortBookIds()
+        self.ShowPages()
 
     def retranslateUi(self, SettingNew):
         Ui_Local.retranslateUi(self, SettingNew)
@@ -152,16 +172,41 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         )
 
     def SearchTextChange(self, text):
+        if self._searchTimer.isActive():
+            self._searchTimer.stop()
         self.searchText = text
         self.bookList.clear()
-        if not self.allBookInfos:
-            self.InitBook()
+        if not self._dbLoaded and not self.allBookInfos:
+            self.Init(forceReload=True)
             return
         self.ResetSortBookIds()
         self.ShowPages()
 
-    def Init(self):
-        self.categoryBook, self.bookCategory = self.db.LoadCategory()
+    def Init(self, forceReload=False):
+        if not forceReload and self._dbLoaded:
+            self._RefreshViewFromMemory()
+            return
+        self._loadSeq += 1
+        seq = self._loadSeq
+        self.db.LoadAllAsync(lambda data, s=seq: self._OnDbLoaded(data, s))
+
+    def _OnDbLoaded(self, data, seq):
+        if seq != self._loadSeq:
+            return
+        categoryBook, bookCategory, books = data
+        self._dbLoaded = True
+        self.categoryBook = categoryBook
+        self.bookCategory = bookCategory
+        oldDict = dict(self.allBookInfos)
+        self.allBookInfos.clear()
+        for v in books.values():
+            self.allBookInfos[v.id] = v
+            oldV = oldDict.get(v.id)
+            if oldV:
+                v.CopyData(oldV)
+        self._RefreshViewFromMemory()
+
+    def _RefreshViewFromMemory(self):
         self.tagsList.clear()
         allItem = self.tagsList.AddItem(Str.GetStr(Str.All), True)
         if not self.curSelectCategory and not self.isCurRead:
@@ -177,21 +222,12 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
                 item.setSelected(True)
         self.tagsList.AddItem("+")
         self.tagsList.UpdateItemStyles()
-        self.InitBook()
-
-    def InitBook(self):
         self.bookList.clear()
-        books = self.db.LoadLocalBook()
-        oldDict = dict(self.allBookInfos)
-        self.allBookInfos.clear()
-
-        for v in books.values():
-            self.allBookInfos[v.id] = v
-            oldV = oldDict.get(v.id)
-            if oldV:
-                v.CopyData(oldV)
         self.ResetSortBookIds()
         self.ShowPages()
+
+    def InitBook(self):
+        self.Init(forceReload=True)
 
     def ResetSortBookIds(self):
         if self.curSelectCategory:
@@ -266,15 +302,23 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
             self.OpenFavoriteFold()
         elif index == 0:
             self.curSelectCategory = ""
-            self.Init()
+            b1 = self.sortIdCombox.blockSignals(True)
+            b2 = self.sortKeyCombox.blockSignals(True)
             self.sortIdCombox.setCurrentIndex(0)
             self.sortKeyCombox.setCurrentIndex(1)
+            self.sortIdCombox.blockSignals(b1)
+            self.sortKeyCombox.blockSignals(b2)
+            self.Init()
         elif index == 1:
             self.curSelectCategory = ""
             self.isCurRead = True
-            self.Init()
+            b1 = self.sortIdCombox.blockSignals(True)
+            b2 = self.sortKeyCombox.blockSignals(True)
             self.sortIdCombox.setCurrentIndex(0)
             self.sortKeyCombox.setCurrentIndex(0)
+            self.sortIdCombox.blockSignals(b1)
+            self.sortKeyCombox.blockSignals(b2)
+            self.Init()
         else:
             self.curSelectCategory = text
             self.Init()
@@ -334,25 +378,42 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         v = self.allBookInfos[bookId]
         self.AddLocalTaskLoadPicture(v, -1, count, self.bookList.LoadingPictureComplete)
 
-    def DelLocalRead(self, bookId):
+    def _RemoveBookFromCategoriesInMemory(self, bookId):
+        cats = self.bookCategory.pop(bookId, [])
+        for cat in cats:
+            ids = self.categoryBook.get(cat)
+            if ids and bookId in ids:
+                ids.remove(bookId)
+
+    def DelLocalRead(self, bookId, syncDb=True):
         if bookId not in self.allBookInfos:
-            return
+            return False
         del self.allBookInfos[bookId]
-        self.db.DelDownloadDB(bookId)
-        # self.Init()
+        self._RemoveBookFromCategoriesInMemory(bookId)
+        if syncDb:
+            self.db.DelDownloadDBAsync(bookId)
         self.bookList.DelBookID(bookId)
+        return True
 
     def BatchDelCallBack(self, bookIds):
+        delIds = []
         for bookId in bookIds:
-            self.DelLocalRead(bookId)
+            if self.DelLocalRead(bookId, syncDb=False):
+                delIds.append(bookId)
+        if delIds:
+            self.db.DelBooksBatchAsync(delIds)
         return
 
     def DelLocalReadAll(self, bookIds):
+        delIds = []
         for bookId in bookIds:
             if bookId not in self.allBookInfos:
                 continue
             del self.allBookInfos[bookId]
-            self.db.DelDownloadDB(bookId)
+            self._RemoveBookFromCategoriesInMemory(bookId)
+            delIds.append(bookId)
+        if delIds:
+            self.db.DelBooksBatchAsync(delIds)
         self.Init()
 
     def OpenLocalBook(self, bookId):
@@ -385,7 +446,7 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         assert isinstance(v, LocalData)
         newV = books[0]
         v.CopyData(newV)
-        self.db.AddLoadLocalBook(v)
+        self.db.AddLoadLocalBookAsync(v)
         if v.eps != []:
             QtOwner().OpenLocalEpsView(v.id)
             return
@@ -393,7 +454,6 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         if v.picCnt <= 0:
             QtOwner().ShowError(Str.GetStr(Str.NotPictureFile))
             return
-        self.AddDataToDB(bookId)
         QtOwner().OpenLocalReadView(v)
         return
 
@@ -401,7 +461,7 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         if taskId not in self.allBookInfos:
             return
         v = self.allBookInfos[taskId]
-        self.db.AddLoadLocalBook(v)
+        self.db.AddLoadLocalBookAsync(v)
         return
 
     def UpdateLastTick(self, taskId):
@@ -409,7 +469,7 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
             return
         v = self.allBookInfos[taskId]
         v.lastReadTime = int(time.time())
-        self.db.AddLoadLocalBook(v)
+        self.db.AddLoadLocalBookAsync(v)
         return
 
     def AddEpsDataToDB(self, taskId, subId):
@@ -417,7 +477,7 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
             return
         for v in self.allBookInfos[taskId].eps:
             if v.id == subId:
-                self.db.AddLoadLocalEpsBook(v)
+                self.db.AddLoadLocalEpsBookAsync(v)
         return
 
     def AddBookByDir(self):
@@ -443,29 +503,45 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         addNum = 0
         if url:
             self.lastPath = url
+        saveBooks = []
+        categoryLinks = []
         for v in books:
             if v.id in self.allBookInfos:
                 # 已存在则更新
                 alreadyNum += 1
                 self.allBookInfos[v.id].CopyData(v)
-                self.db.AddLoadLocalBook(self.allBookInfos[v.id])
+                saveBooks.append(self.allBookInfos[v.id])
             else:
                 self.allBookInfos[v.id] = v
                 addNum += 1
-                # 忽略
                 if self.curSelectCategory:
                     category = self.curSelectCategory
-                    self.db.AddCategory(self.curSelectCategory, v.id)
-                else:
-                    category = ""
-                self.bookList.AddBookByLocal(v, category)
-                self.AddDataToDB(v.id)
+                    categoryLinks.append((category, v.id))
+                    self.categoryBook.setdefault(category, [])
+                    if v.id not in self.categoryBook[category]:
+                        self.categoryBook[category].append(v.id)
+                    self.bookCategory.setdefault(v.id, [])
+                    if category not in self.bookCategory[v.id]:
+                        self.bookCategory[v.id].append(category)
+                saveBooks.append(v)
+        if saveBooks or categoryLinks:
+            self.db.SaveImportedBooksAsync(saveBooks, categoryLinks)
         QtOwner().ShowMsg("已添加{}本到书架, {}本存在已忽略".format(addNum, alreadyNum))
+        b0 = self.lineEdit.blockSignals(True)
+        b1 = self.sortIdCombox.blockSignals(True)
+        b2 = self.sortKeyCombox.blockSignals(True)
         self.lineEdit.setText("")
+        self.searchText = ""
         self.isCurRead = False
         self.sortIdCombox.setCurrentIndex(0)
         self.sortKeyCombox.setCurrentIndex(1)
-        self.Init()
+        self.lineEdit.blockSignals(b0)
+        self.sortIdCombox.blockSignals(b1)
+        self.sortKeyCombox.blockSignals(b2)
+        if self._dbLoaded:
+            self._RefreshViewFromMemory()
+        else:
+            self.Init(forceReload=True)
         return
 
     # 导入单本Zip
@@ -553,19 +629,29 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         if name in self.categoryBook:
             return
         self.categoryBook[name] = []
-        self.db.AddCategory(name)
+        self.db.AddCategoryAsync(name)
         self.Init()
 
     def DelCategory(self, name):
         if name not in self.categoryBook:
             return
-        self.db.DelCategory(name)
+        removedIds = self.categoryBook.pop(name, [])
+        for bid in removedIds:
+            cats = self.bookCategory.get(bid)
+            if cats and name in cats:
+                cats.remove(name)
+        self.db.DelCategoryAsync(name)
         self.curSelectCategory = ""
         self.Init()
 
     def MoveCategory(self, bookIds, categoryList):
+        cats = list(dict.fromkeys(categoryList))
         for bookId in bookIds:
-            self.db.DelBookCategory(bookId)
-            for v in categoryList:
-                self.db.AddCategory(v, bookId)
+            self._RemoveBookFromCategoriesInMemory(bookId)
+            self.bookCategory[bookId] = list(cats)
+            for cat in cats:
+                self.categoryBook.setdefault(cat, [])
+                if bookId not in self.categoryBook[cat]:
+                    self.categoryBook[cat].append(bookId)
+        self.db.MoveBooksCategoryAsync(bookIds, cats)
         self.Init()

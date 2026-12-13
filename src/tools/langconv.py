@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from copy import deepcopy
+import threading
 
 try:
     import psyco
@@ -231,6 +232,19 @@ def registery(name, mapping):
 registery('zh-hant', zh2Hant)
 registery('zh-hans', zh2Hans)
 del zh2Hant, zh2Hans
+
+_tls_conv = threading.local()
+
+
+def ToZhHans(text):
+    """Thread-safe cached Traditional-to-Simplified converter."""
+    if not text:
+        return ""
+    conv = getattr(_tls_conv, "zh_hans", None)
+    if conv is None:
+        conv = Converter('zh-hans')
+        _tls_conv.zh_hans = conv
+    return conv.convert(text)
 
 
 def run():

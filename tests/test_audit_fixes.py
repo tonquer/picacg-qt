@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from PIL import Image
 import requests
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
 from PySide6.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -286,25 +285,8 @@ class StorageToolAndNasFixTests(unittest.TestCase):
     def test_local_favorite_db_preserves_dbbook_categories_and_mixed_sort(self):
         app = QApplication.instance() or QApplication([])
         _ = app
-        db = LocalFavoriteDb.__new__(LocalFavoriteDb)
-        name = "audit-fav-" + str(id(self))
-        db._connName = name
-        db.db = QSqlDatabase.addDatabase("QSQLITE", name)
-        db.db.setDatabaseName(":memory:")
-        self.assertTrue(db.db.open())
-
-        def _cleanup():
-            db.db.close()
-            db.db = None
-            QSqlDatabase.removeDatabase(name)
-
-        self.addCleanup(_cleanup)
-        q = QSqlQuery(db.db)
-        self.assertTrue(q.exec(
-            "CREATE TABLE favorite (bookId TEXT PRIMARY KEY, title TEXT, author TEXT, chineseTeam TEXT, "
-            "epsCount INT, pages INT, finished INT, created_at TEXT, updated_at TEXT, fileServer TEXT, "
-            "path TEXT, categories TEXT, tags TEXT, description TEXT, tick INT)"
-        ))
+        db = LocalFavoriteDb(":memory:")
+        self.addCleanup(db.Close)
 
         b = DbBook()
         b.id = "bk'1"

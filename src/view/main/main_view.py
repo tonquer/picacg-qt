@@ -26,6 +26,7 @@ from qt_owner import QtOwner
 from server import req
 from server.server import Server
 from server.sql_server import SqlServer
+from server.state_db import StateDbWorker
 from task.qt_task import QtTaskBase
 from task.task_async import TaskAsync
 from task.task_qimage import TaskQImage
@@ -539,6 +540,7 @@ class MainView(Main, QtTaskBase):
         TaskQImage().Stop()
         TaskCache().Stop()
         SqlServer().Stop()
+        StateDbWorker().Stop()
 
     def OnNewConnection(self):
         localServer = QtOwner().localServer

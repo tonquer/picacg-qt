@@ -156,3 +156,5 @@ data/*.db
 logs/
 .codegraph/
 codegraph.json
+*.db-wal
+*.db-shm

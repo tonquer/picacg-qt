@@ -145,6 +145,14 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def WriteBackupTo(self, path):
         """把配置打包写到 path，返回打包的文件数。"""
         import zipfile
+        from server.state_db import StateDbWorker
+        owner = QtOwner().owner
+        if owner is not None and getattr(owner, "downloadView", None) is not None:
+            try:
+                owner.downloadView.FlushDirtyTasksToDB()
+            except Exception as es:
+                Log.Warn(f"flush download db before backup failed: {es}")
+        StateDbWorker().CheckpointAll()
         tmpPath = path + ".tmp"
         count = 0
         try:
@@ -233,6 +241,14 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         """把解压好的文件替换到位；任一步失败，回滚所有已替换的文件"""
         import shutil
         import sqlite3
+        from server.state_db import StateDbWorker
+        owner = QtOwner().owner
+        if owner is not None and getattr(owner, "downloadView", None) is not None:
+            try:
+                owner.downloadView.FlushDirtyTasksToDB()
+            except Exception as es:
+                Log.Warn(f"flush download db before restore failed: {es}")
+        StateDbWorker().PauseAndCloseAll()
         fileMap = self.GetBackupFileMap()
         backups = {}
         created = []
@@ -273,6 +289,14 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
                                 except Exception:
                                     pass
                 else:
+                    if name.endswith(".db"):
+                        for suffix in ("-wal", "-shm"):
+                            sidecar = destPath + suffix
+                            if os.path.isfile(sidecar):
+                                try:
+                                    os.remove(sidecar)
+                                except Exception:
+                                    pass
                     shutil.copyfile(tmpPath, destPath)
         except Exception:
             for destPath in created:

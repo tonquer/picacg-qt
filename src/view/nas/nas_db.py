@@ -1,187 +1,211 @@
 import json
 import os.path
 import time
-
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
+from contextlib import closing
 
 from config.setting import Setting
-from tools.log import Log
-from view.download.download_item import DownloadItem, DownloadEpsItem
+from server.state_db import AsyncSqliteDb
 from view.nas.nas_item import NasUploadItem, NasInfoItem
 
 
-class NasDb(object):
-    def __init__(self):
-        self._connName = "nas"
-        if QSqlDatabase.contains(self._connName):
-            self.db = QSqlDatabase.database(self._connName)
-        else:
-            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
-        path = os.path.join(Setting.GetStatePath(), "nas.db")
-        self.db.setDatabaseName(path)
-        if not self.db.open():
-            Log.Warn(self.db.lastError().text())
+_SQL_UPSERT_UPLOAD = (
+    "INSERT INTO nas_upload(nas_id, book_id, eps_ids, title, curPreUpIndex, tick, status, status_msg) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(nas_id, book_id) DO UPDATE SET eps_ids=?, title=?, curPreUpIndex=?, tick=?, status=?, status_msg=?"
+)
 
-        query = QSqlQuery(self.db)
-        sql = """\
-            create table if not exists nas_info(\
-            nas_id int primary key,\
-            title varchar ,\
-            address varchar,\
-            port int, \
-            type int ,\
-            user varchar ,\
-            passwd varchar ,\
-            compress_index int,\
-            save_index int,\
-            dir_index int,\
-            is_waifu2x int,\
-            path varchar ,\
-            tick int \
-            )\
+_SQL_UPSERT_NAS = (
+    "INSERT INTO nas_info(nas_id, title, address, type, user, passwd, compress_index, save_index, "
+    "dir_index, is_waifu2x, path, port, tick) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(nas_id) DO UPDATE SET title=?, address=?, type=?, user=?, passwd=?, "
+    "compress_index=?, save_index=?, dir_index=?, is_waifu2x=?, path=?, port=?, tick=?"
+)
+
+
+def SnapshotNasUpload(task):
+    assert isinstance(task, NasUploadItem)
+    statusMsg = int(task.statusMsg) if str(task.statusMsg).isdigit() else 0
+    epsJson = json.dumps(list(task.epsIds))
+    return (
+        int(task.nasId), str(task.bookId), epsJson, str(task.title or ""),
+        int(task.curPreUpIndex), int(task.tick), int(task.status), statusMsg,
+        epsJson, str(task.title or ""), int(task.curPreUpIndex), int(task.tick), int(task.status), statusMsg,
+    )
+
+
+def SnapshotNasInfo(task):
+    assert isinstance(task, NasInfoItem)
+    tick = getattr(task, "tick", 0) or int(time.time())
+    return (
+        int(task.nasId), str(task.title or ""), str(task.address or ""), int(task.type),
+        str(task.user or ""), str(task.passwd or ""), int(task.compress_index), int(task.save_index),
+        int(task.dir_index), int(task.is_waifu2x), str(task.path or ""), int(task.port), int(tick),
+        str(task.title or ""), str(task.address or ""), int(task.type),
+        str(task.user or ""), str(task.passwd or ""), int(task.compress_index), int(task.save_index),
+        int(task.dir_index), int(task.is_waifu2x), str(task.path or ""), int(task.port), int(tick),
+    )
+
+
+class NasDb(AsyncSqliteDb):
+    def __init__(self, dbPath=None):
+        if dbPath is None:
+            dbPath = os.path.join(Setting.GetStatePath(), "nas.db")
+        AsyncSqliteDb.__init__(self, dbPath)
+
+    def _InitSchema(self, conn):
+        conn.execute(
             """
-        suc = query.exec(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
-
-        query = QSqlQuery(self.db)
-        sql = """\
-            create table if not exists nas_upload(\
-            book_id varchar ,\
-            title varchar,\
-            nas_id int,\
-            eps_ids varchar, \
-            curPreUpIndex int,\
-            tick int, \
-            status int ,\
-            status_msg int ,\
-            primary key (book_id,nas_id)\
-            )\
+            create table if not exists nas_info(
+            nas_id int primary key,
+            title varchar,
+            address varchar,
+            port int,
+            type int,
+            user varchar,
+            passwd varchar,
+            compress_index int,
+            save_index int,
+            dir_index int,
+            is_waifu2x int,
+            path varchar,
+            tick int
+            )
             """
-        suc = query.exec(sql)
-        if not suc:
-            Log.Warn(query.lastError().text())
+        )
+        conn.execute(
+            """
+            create table if not exists nas_upload(
+            book_id varchar,
+            title varchar,
+            nas_id int,
+            eps_ids varchar,
+            curPreUpIndex int,
+            tick int,
+            status int,
+            status_msg int,
+            primary key (book_id,nas_id)
+            )
+            """
+        )
 
-    def Close(self):
-        if getattr(self, "db", None) is not None and self.db.isOpen():
-            self.db.close()
-
-    def _ExecParams(self, sql, params=()):
-        query = QSqlQuery(self.db)
-        query.prepare(sql)
-        for value in params:
-            query.addBindValue(value)
-        suc = query.exec()
-        if not suc:
-            Log.Warn(query.lastError().text())
-        return suc
+    @staticmethod
+    def _DelUploadsImpl(conn, pairs):
+        with conn:
+            conn.executemany("DELETE FROM nas_upload WHERE nas_id=? AND book_id=?", pairs)
+        return True
 
     def DelUploadDB(self, nas_id, book_id):
-        self._ExecParams("delete from nas_upload where nas_id=? and book_id=?", (nas_id, book_id))
-        return
+        self.RunSync(lambda conn: self._DelUploadsImpl(conn, ((int(nas_id), str(book_id)),)))
+
+    def DelUploadDBAsync(self, nas_id, book_id, callback=None):
+        pair = (int(nas_id), str(book_id))
+        self.Submit(lambda conn: self._DelUploadsImpl(conn, (pair,)), callback=callback)
+
+    def DelUploadsBatchAsync(self, pairs, callback=None):
+        pairTuple = tuple((int(nid), str(bid)) for nid, bid in pairs)
+        if not pairTuple:
+            return
+        self.Submit(lambda conn: self._DelUploadsImpl(conn, pairTuple), callback=callback)
+
+    @staticmethod
+    def _AddUploadImpl(conn, snap):
+        with conn:
+            conn.execute(_SQL_UPSERT_UPLOAD, snap)
+        return True
 
     def AddUploadDB(self, task):
-        assert isinstance(task, NasUploadItem)
-        statusMsg = int(task.statusMsg) if str(task.statusMsg).isdigit() else 0
-        epsJson = json.dumps(task.epsIds)
-        sql = (
-            "INSERT INTO nas_upload(nas_id, book_id, eps_ids, title, curPreUpIndex, tick, status, status_msg) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(nas_id, book_id) DO UPDATE SET eps_ids=?, title=?, curPreUpIndex=?, tick=?, status=?, status_msg=?"
-        )
-        self._ExecParams(sql, (
-            task.nasId, task.bookId, epsJson, task.title, task.curPreUpIndex, task.tick, task.status, statusMsg,
-            epsJson, task.title, task.curPreUpIndex, task.tick, task.status, statusMsg,
-        ))
-        return
+        snap = SnapshotNasUpload(task)
+        self.RunSync(lambda conn: self._AddUploadImpl(conn, snap))
 
-    def LoadUpload(self, owner):
-        query = QSqlQuery(self.db)
-        suc = query.exec(
-            """
-            select eps_ids,nas_id,book_id,title,curPreUpIndex,tick,status,status_msg  from nas_upload
-            """
-        )
-        if not suc:
-            Log.Warn(query.lastError().text())
+    def AddUploadDBAsync(self, task, callback=None):
+        snap = SnapshotNasUpload(task)
+        self.Submit(lambda conn: self._AddUploadImpl(conn, snap), callback=callback)
+
+    @staticmethod
+    def _LoadUploadImpl(conn):
         downloads = {}
-        while query.next():
-            info = NasUploadItem()
-            data = json.loads(query.value(0))
-            info.epsIds = [int(i) for i in data]
-            info.nasId = query.value(1)
-            info.bookId = query.value(2)
-            info.title = query.value(3)
-            info.curPreUpIndex = query.value(4)
-            info.tick = query.value(5)
-            info.status = query.value(6)
-            info.statusMsg = query.value(7)
-            downloads[info.key] = info
-
+        with closing(conn.execute(
+            "select eps_ids,nas_id,book_id,title,curPreUpIndex,tick,status,status_msg from nas_upload"
+        )) as cur:
+            for row in cur:
+                info = NasUploadItem()
+                data = json.loads(row[0]) if row[0] else []
+                info.epsIds = [int(i) for i in data]
+                info.nasId = row[1]
+                info.bookId = row[2]
+                info.title = row[3] or ""
+                info.curPreUpIndex = row[4] or 0
+                info.tick = row[5] or 0
+                info.status = row[6] or 0
+                info.statusMsg = row[7] or 0
+                downloads[info.key] = info
         return downloads
+
+    def LoadUpload(self, owner=None):
+        return self.RunSync(self._LoadUploadImpl)
+
+    @staticmethod
+    def _DelNasImpl(conn, nas_id):
+        with conn:
+            conn.execute("DELETE FROM nas_info WHERE nas_id=?", (nas_id,))
+        return True
 
     def DelNasDB(self, nas_id):
-        self._ExecParams("delete from nas_info where nas_id=?", (nas_id,))
-        return
+        self.RunSync(lambda conn: self._DelNasImpl(conn, int(nas_id)))
+
+    def DelNasDBAsync(self, nas_id, callback=None):
+        nid = int(nas_id)
+        self.Submit(lambda conn: self._DelNasImpl(conn, nid), callback=callback)
+
+    @staticmethod
+    def _AddNasImpl(conn, snap):
+        with conn:
+            conn.execute(_SQL_UPSERT_NAS, snap)
+        return True
 
     def AddNasDB(self, task):
-        assert isinstance(task, NasInfoItem)
-        tick = getattr(task, "tick", 0) or int(time.time())
-        sql = (
-            "INSERT INTO nas_info(nas_id, title, address, type, user, passwd, compress_index, save_index, "
-            "dir_index, is_waifu2x, path, port, tick) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(nas_id) DO UPDATE SET title=?, address=?, type=?, user=?, passwd=?, "
-            "compress_index=?, save_index=?, dir_index=?, is_waifu2x=?, path=?, port=?, tick=?"
-        )
-        self._ExecParams(sql, (
-            task.nasId, task.title, task.address, task.type, task.user, task.passwd,
-            task.compress_index, task.save_index, task.dir_index, task.is_waifu2x, task.path, task.port, tick,
-            task.title, task.address, task.type, task.user, task.passwd,
-            task.compress_index, task.save_index, task.dir_index, task.is_waifu2x, task.path, task.port, tick,
-        ))
-        return
+        snap = SnapshotNasInfo(task)
+        self.RunSync(lambda conn: self._AddNasImpl(conn, snap))
 
-    def LoadNasInfo(self, owner):
-        query = QSqlQuery(self.db)
-        suc = query.exec(
-            """
-            select nas_id,\
-            title  ,\
-            address ,\
-            type  ,\
-            user  ,\
-            passwd ,\
-            compress_index,\
-            save_index ,\
-            dir_index ,\
-            is_waifu2x ,\
-            tick, \
-            path,\
-            port
-            from nas_info
-            """
-        )
-        if not suc:
-            Log.Warn(query.lastError().text())
-        downloads = {}
-        while query.next():
-            # bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, savePath, convertPath
-            info = NasInfoItem()
-            info.nasId = query.value(0)
-            info.title = query.value(1)
-            info.address = query.value(2)
-            info.type = query.value(3)
-            info.user = query.value(4)
-            info.passwd = query.value(5)
-            info.compress_index = query.value(6)
-            info.save_index = query.value(7)
-            info.dir_index = query.value(8)
-            info.is_waifu2x = query.value(9)
-            info.tick = query.value(10)
-            info.path = query.value(11)
-            info.port = query.value(12)
+    def AddNasDBAsync(self, task, callback=None):
+        snap = SnapshotNasInfo(task)
+        self.Submit(lambda conn: self._AddNasImpl(conn, snap), callback=callback)
 
-            downloads[info.nasId] = info
+    @staticmethod
+    def _LoadNasInfoImpl(conn):
+        nasDict = {}
+        with closing(conn.execute(
+            "select nas_id, title, address, type, user, passwd, compress_index, save_index, "
+            "dir_index, is_waifu2x, tick, path, port from nas_info"
+        )) as cur:
+            for row in cur:
+                info = NasInfoItem()
+                info.nasId = row[0]
+                info.title = row[1] or ""
+                info.address = row[2] or ""
+                info.type = row[3] or 0
+                info.user = row[4] or ""
+                info.passwd = row[5] or ""
+                info.compress_index = row[6] or 0
+                info.save_index = row[7] or 0
+                info.dir_index = row[8] or 0
+                info.is_waifu2x = row[9] or 0
+                info.tick = row[10] or 0
+                info.path = row[11] or ""
+                info.port = row[12] or 0
+                nasDict[info.nasId] = info
+        return nasDict
 
-        return downloads
+    def LoadNasInfo(self, owner=None):
+        return self.RunSync(self._LoadNasInfoImpl)
+
+    @classmethod
+    def _LoadAllImpl(cls, conn):
+        return cls._LoadNasInfoImpl(conn), cls._LoadUploadImpl(conn)
+
+    def LoadAll(self):
+        return self.RunSync(self._LoadAllImpl)
+
+    def LoadAllAsync(self, callback, errorCallback=None):
+        self.Submit(self._LoadAllImpl, callback=callback, errorCallback=errorCallback)

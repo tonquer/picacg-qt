@@ -1,38 +1,26 @@
-import os
+from functools import lru_cache
 import time
 from datetime import datetime
 
 from PySide6 import QtWidgets
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
+from PySide6.QtCore import QTimer
 
-from config.setting import Setting
 from interface.ui_history import Ui_History
 from qt_owner import QtOwner
 from server.book_query import SORT_FIELDS
 from server.sql_server import SqlServer
 from task.qt_task import QtTaskBase
-from tools.langconv import Converter
+from tools.langconv import ToZhHans
 from tools.log import Log
 from tools.str import Str
 from tools.pagination import HISTORY_PAGE_SIZE, page_count
 from tools.page_result import PageRequest, PageResult
-
-
-class QtHistoryData(object):
-    def __init__(self):
-        self.bookId = ""         # bookId
-        self.name = ""           # name
-        self.epsId = 0           # 章节Id
-        self.picIndex = 0           # 图片Index
-        self.url = ""
-        self.path = ""
-        self.tick = 0
+from view.user.history_db import HistoryDb, QtHistoryData
 
 
 # 最近阅读 + 与本地搜索相同的书库字段
 HISTORY_SORT_FIELDS = ("tick",) + SORT_FIELDS[:6]
 DATE_SORT_FIELDS = ("updated_at", "created_at")
-_toSimple = None
 
 
 def iso_to_tick(text):
@@ -53,11 +41,9 @@ def history_has_update(history, info):
     return tick is not None and tick > (history.tick or 0)
 
 
+@lru_cache(maxsize=8192)
 def normalize_title(text):
-    global _toSimple
-    if _toSimple is None:
-        _toSimple = Converter('zh-hans')
-    return _toSimple.convert(text or "").replace(" ", "").lower()
+    return ToZhHans(text or "").replace(" ", "").lower()
 
 
 def history_show_title(history, info):
@@ -113,48 +99,48 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         self.bookList.LoadCallBack = self.LoadNextPage
         self.bookList.BatchDelCallBack = self.BatchDelCallBack
         self.history = {}
-        if QSqlDatabase.contains("history"):
-            self.db = QSqlDatabase.database("history")
-        else:
-            self.db = QSqlDatabase.addDatabase("QSQLITE", "history")
-        path = os.path.join(Setting.GetStatePath(), "history.db")
-        self.db.setDatabaseName(path)
-        # self.bookList.InstallDel()
-
-        if not self.db.open():
-            Log.Warn(self.db.lastError().text())
-
-        query = QSqlQuery(self.db)
-        sql = """\
-            create table if not exists history(\
-            bookId varchar primary key,\
-            name varchar,\
-            epsId int, \
-            picIndex int,\
-            url varchar,\
-            path varchar,\
-            tick int\
-            )\
-            """
-        suc = query.exec(sql)
-        if not suc:
-            a = query.lastError().text()
-            Log.Warn(a)
-        self.LoadHistory()
+        self._historyLoaded = False
+        self._needRefreshOnLoad = False
+        self._pendingHistory = {}
+        self._pendingDelHistory = set()
+        self.db = HistoryDb()
+        self.db.LoadHistoryAsync(self._OnHistoryLoaded)
         self.bookList.isDelMenu = True
         self.bookList.DelCallBack = self.DelCallBack
 
         # bookId -> 本地书库中的书，用于排序、筛选，并以书库为准显示标题和封面
         self.bookInfos = {}
         self.updateCheckText = self.updateCheck.text()
+        self._searchTimer = QTimer(self)
+        self._searchTimer.setSingleShot(True)
+        self._searchTimer.setInterval(150)
+        self._searchTimer.timeout.connect(self.ChangeFilter)
         self.sortKey.currentIndexChanged.connect(self.ChangeFilter)
         self.sortId.currentIndexChanged.connect(self.ChangeFilter)
         self.updateCheck.toggled.connect(self.ChangeFilter)
-        self.searchEdit.textChanged.connect(self.ChangeFilter)
+        self.searchEdit.textChanged.connect(self._OnSearchTextEdited)
+
+    def _OnSearchTextEdited(self, _text):
+        self._searchTimer.start()
+
+    def _OnHistoryLoaded(self, loaded):
+        self._historyLoaded = True
+        merged = dict(loaded or {})
+        for bid in self._pendingDelHistory:
+            merged.pop(bid, None)
+        merged.update(self._pendingHistory)
+        self.history = merged
+        self._pendingHistory.clear()
+        self._pendingDelHistory.clear()
+        if self._needRefreshOnLoad:
+            self._needRefreshOnLoad = False
+            self.SwitchCurrent(refresh=True)
 
     def SwitchCurrent(self, **kwargs):
         refresh = kwargs.get("refresh")
         if refresh:
+            if not self._historyLoaded:
+                self._needRefreshOnLoad = True
             self.bookList.clear()
             self.bookList.page = 1
             self.bookList.pages = page_count(len(self.history), self.pageNums)
@@ -189,12 +175,9 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         return self.history.get(bookId)
 
     def DelHistory(self, bookId):
-        query = QSqlQuery(self.db)
-        query.prepare("delete from history where bookId=?")
-        query.addBindValue(bookId)
-        suc = query.exec()
-        if not suc:
-            Log.Warn(query.lastError().text())
+        self._pendingHistory.pop(bookId, None)
+        self._pendingDelHistory.add(bookId)
+        self.db.DelHistoryAsync(bookId)
         return
 
     def AddHistory(self, bookId, name, epsId, index, url, path):
@@ -210,40 +193,16 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         info.url = url
         info.path = path
         info.tick = tick
+        if not self._historyLoaded:
+            self._pendingHistory[bookId] = info
+            self._pendingDelHistory.discard(bookId)
 
-        query = QSqlQuery(self.db)
-        sql = (
-            "INSERT INTO history(bookId, name, epsId, picIndex, url, path, tick) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(bookId) DO UPDATE SET name=?, epsId=?, picIndex=?, url=?, path=?, tick=?"
-        )
-        query.prepare(sql)
-        for val in (bookId, name, epsId, index, url, path, tick, name, epsId, index, url, path, tick):
-            query.addBindValue(val)
-        suc = query.exec()
-        if not suc:
-            Log.Warn(query.lastError().text())
+        self.db.UpsertHistoryAsync(bookId, name, epsId, index, url, path, tick)
         return
 
     def LoadHistory(self):
-        query = QSqlQuery(self.db)
-        query.exec(
-            """
-            select * from history
-            """
-        )
-        while query.next():
-            # bookId, name, epsId, index, url, path
-            info = QtHistoryData()
-            info.bookId = query.value(0)
-            info.name = query.value(1)
-            info.epsId = query.value(2)
-            info.picIndex = query.value(3)
-            info.url = query.value(4)
-            info.path = query.value(5)
-            info.tick = query.value(6)
-            self.history[info.bookId] = info
-        pass
+        self.history = self.db.LoadHistory()
+        self._historyLoaded = True
 
     def JumpPage(self):
         page = self.spinBox.value()
@@ -281,9 +240,14 @@ class HistoryView(QtWidgets.QWidget, Ui_History, QtTaskBase):
         self.pages.setText(Str.GetStr(Str.Page)+"：{}/{}".format(str(self.bookList.page), str(self.bookList.pages)))
 
     def BatchDelCallBack(self, bookIds):
+        ids = []
         for bookId in bookIds:
             self.history.pop(bookId, None)
-            self.DelHistory(bookId)
+            self._pendingHistory.pop(bookId, None)
+            self._pendingDelHistory.add(bookId)
+            ids.append(bookId)
+        if ids:
+            self.db.DelHistoryBatchAsync(ids)
         self.ReloadCurrentPage()
 
     def DelCallBack(self, bookId):

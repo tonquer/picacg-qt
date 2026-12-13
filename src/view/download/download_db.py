@@ -1,181 +1,209 @@
 import json
 import os.path
 import time
-
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
+from contextlib import closing
 
 from config.setting import Setting
+from server.state_db import AsyncSqliteDb
 from tools.log import Log
 from view.download.download_item import DownloadItem, DownloadEpsItem
 
 
-class DownloadDb(object):
-    def __init__(self):
-        self._connName = "download"
-        if QSqlDatabase.contains(self._connName):
-            self.db = QSqlDatabase.database(self._connName)
-        else:
-            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
-        path = os.path.join(Setting.GetStatePath(), "download.db")
-        self.db.setDatabaseName(path)
-        if not self.db.open():
-            Log.Warn(self.db.lastError().text())
+_SQL_UPSERT_DOWNLOAD = (
+    "INSERT INTO download(bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, "
+    "savePath, convertPath, status, convertStatus, tick) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(bookId) DO UPDATE SET downloadEpsIds=?, curDownloadEpsId=?, curConvertEpsId=?, "
+    "title=?, savePath=?, convertPath=?, status=?, convertStatus=?"
+)
 
-        query = QSqlQuery(self.db)
-        sql = """\
-            create table if not exists download(\
-            bookId varchar primary key,\
-            downloadEpsIds varchar,\
-            curDownloadEpsId int,\
-            curConvertEpsId int,\
-            tick int,\
-            title varchar,\
-            savePath varchar,\
-            convertPath varchar,\
-            status varchar,\
-            convertStatus varchar\
-            )\
+_SQL_UPSERT_DOWNLOAD_EPS = (
+    "INSERT INTO download_eps(bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId) "
+    "VALUES (?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(bookId, epsId) DO UPDATE SET epsTitle=?, picCnt=?, curPreDownloadIndex=?, curPreConvertId=?"
+)
+
+
+def SnapshotDownloadTask(task, tick=None):
+    assert isinstance(task, DownloadItem)
+    ts = int(time.time()) if tick is None else int(tick)
+    epsJson = json.dumps(list(task.epsIds))
+    statusStr = str(task.status)
+    convertStatusStr = str(task.convertStatus)
+    return (
+        str(task.bookId), epsJson, int(task.curDownloadEpsId), int(task.curConvertEpsId),
+        str(task.title or ""), str(task.savePath or ""), str(task.convertPath or ""),
+        statusStr, convertStatusStr, ts,
+        epsJson, int(task.curDownloadEpsId), int(task.curConvertEpsId),
+        str(task.title or ""), str(task.savePath or ""), str(task.convertPath or ""),
+        statusStr, convertStatusStr,
+    )
+
+
+def SnapshotDownloadEps(info):
+    assert isinstance(info, DownloadEpsItem)
+    return (
+        str(info.bookId), int(info.epsId), str(info.epsTitle or ""),
+        int(info.picCnt), int(info.curPreDownloadIndex), int(info.curPreConvertId),
+        str(info.epsTitle or ""), int(info.picCnt), int(info.curPreDownloadIndex), int(info.curPreConvertId),
+    )
+
+
+class DownloadDb(AsyncSqliteDb):
+    def __init__(self, dbPath=None):
+        if dbPath is None:
+            dbPath = os.path.join(Setting.GetStatePath(), "download.db")
+        AsyncSqliteDb.__init__(self, dbPath)
+
+    def _InitSchema(self, conn):
+        conn.execute(
             """
-        suc = query.exec(sql)
-        if not suc:
-            a = query.lastError().text()
-            Log.Warn(a)
-
-        self._EnsureColumns("download", [
-            ("tick", """ALTER TABLE 'download' ADD 'tick' int DEFAULT 1683388800;"""),
+            create table if not exists download(
+            bookId varchar primary key,
+            downloadEpsIds varchar,
+            curDownloadEpsId int,
+            curConvertEpsId int,
+            tick int,
+            title varchar,
+            savePath varchar,
+            convertPath varchar,
+            status varchar,
+            convertStatus varchar
+            )
+            """
+        )
+        self._EnsureColumns(conn, "download", [
+            ("tick", "ALTER TABLE 'download' ADD 'tick' int DEFAULT 1683388800;"),
         ])
-
-        query = QSqlQuery(self.db)
-        sql = """\
-            create table if not exists download_eps(\
-            bookId varchar,\
-            epsId int,\
-            epsTitle varchar,\
-            picCnt int,\
-            curPreDownloadIndex int,\
-            curPreConvertId int,\
-            primary key (bookId,epsId)\
-            )\
+        conn.execute(
             """
-        suc = query.exec(sql)
-        if not suc:
-            a = query.lastError().text()
-            Log.Warn(a)
+            create table if not exists download_eps(
+            bookId varchar,
+            epsId int,
+            epsTitle varchar,
+            picCnt int,
+            curPreDownloadIndex int,
+            curPreConvertId int,
+            primary key (bookId,epsId)
+            )
+            """
+        )
+        conn.execute("create index if not exists idx_download_eps_bookId on download_eps(bookId)")
 
-    def Close(self):
-        if getattr(self, "db", None) is not None and self.db.isOpen():
-            self.db.close()
-
-    def _ExecParams(self, sql, params=()):
-        query = QSqlQuery(self.db)
-        query.prepare(sql)
-        for value in params:
-            query.addBindValue(value)
-        suc = query.exec()
-        if not suc:
-            Log.Warn(query.lastError().text())
-        return suc
-
-    def _EnsureColumns(self, tableName, columns):
-        query = QSqlQuery(self.db)
-        if not query.exec(f"PRAGMA table_info('{tableName}')"):
-            Log.Warn(query.lastError().text())
-            return
+    @staticmethod
+    def _EnsureColumns(conn, tableName, columns):
         existing = set()
-        while query.next():
-            existing.add(str(query.value(1)).lower())
+        with closing(conn.execute(f"PRAGMA table_info('{tableName}')")) as cur:
+            for row in cur:
+                existing.add(str(row[1]).lower())
         for colName, sql in columns:
             if colName.lower() in existing:
                 continue
-            alterQuery = QSqlQuery(self.db)
-            if not alterQuery.exec(sql):
-                Log.Warn(alterQuery.lastError().text())
+            try:
+                conn.execute(sql)
+            except Exception as es:
+                Log.Warn(str(es))
+
+    @staticmethod
+    def _DelDownloadsImpl(conn, bookIds):
+        with conn:
+            for bookId in bookIds:
+                conn.execute("DELETE FROM download WHERE bookId=?", (bookId,))
+                conn.execute("DELETE FROM download_eps WHERE bookId=?", (bookId,))
+        return True
 
     def DelDownloadDB(self, bookId):
-        self._ExecParams("delete from download where bookId=?", (bookId,))
-        self._ExecParams("delete from download_eps where bookId=?", (bookId,))
-        return
+        self.RunSync(lambda conn: self._DelDownloadsImpl(conn, (str(bookId),)))
+
+    def DelDownloadDBAsync(self, bookId, callback=None):
+        bid = str(bookId)
+        self.Submit(lambda conn: self._DelDownloadsImpl(conn, (bid,)), callback=callback)
+
+    def DelDownloadsBatch(self, bookIds):
+        ids = tuple(str(b) for b in bookIds)
+        if not ids:
+            return
+        self.RunSync(lambda conn: self._DelDownloadsImpl(conn, ids))
+
+    def DelDownloadsBatchAsync(self, bookIds, callback=None):
+        ids = tuple(str(b) for b in bookIds)
+        if not ids:
+            return
+        self.Submit(lambda conn: self._DelDownloadsImpl(conn, ids), callback=callback)
+
+    @staticmethod
+    def _SaveBatchImpl(conn, taskSnaps, epsSnaps):
+        with conn:
+            if taskSnaps:
+                conn.executemany(_SQL_UPSERT_DOWNLOAD, taskSnaps)
+            if epsSnaps:
+                conn.executemany(_SQL_UPSERT_DOWNLOAD_EPS, epsSnaps)
+        return True
+
+    def SaveBatchSnapshotsAsync(self, taskSnaps, epsSnaps, callback=None):
+        tSnaps = tuple(taskSnaps)
+        eSnaps = tuple(epsSnaps)
+        if not tSnaps and not eSnaps:
+            return
+        self.Submit(lambda conn: self._SaveBatchImpl(conn, tSnaps, eSnaps), callback=callback)
 
     def AddDownloadDB(self, task):
-        assert isinstance(task, DownloadItem)
-        tick = int(time.time())
-        epsJson = json.dumps(task.epsIds)
-        sql = (
-            "INSERT INTO download(bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, "
-            "savePath, convertPath, status, convertStatus, tick) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(bookId) DO UPDATE SET downloadEpsIds=?, curDownloadEpsId=?, curConvertEpsId=?, "
-            "title=?, savePath=?, convertPath=?, status=?, convertStatus=?"
-        )
-        self._ExecParams(sql, (
-            task.bookId, epsJson, task.curDownloadEpsId, task.curConvertEpsId, task.title,
-            task.savePath, task.convertPath, task.status, task.convertStatus, tick,
-            epsJson, task.curDownloadEpsId, task.curConvertEpsId, task.title,
-            task.savePath, task.convertPath, task.status, task.convertStatus,
-        ))
-        return
+        snap = SnapshotDownloadTask(task)
+        self.RunSync(lambda conn: self._SaveBatchImpl(conn, (snap,), ()))
+
+    def AddDownloadDBAsync(self, task, callback=None):
+        snap = SnapshotDownloadTask(task)
+        self.Submit(lambda conn: self._SaveBatchImpl(conn, (snap,), ()), callback=callback)
 
     def AddDownloadEpsDB(self, info):
-        assert isinstance(info, DownloadEpsItem)
-        sql = (
-            "INSERT INTO download_eps(bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId) "
-            "VALUES (?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(bookId, epsId) DO UPDATE SET epsTitle=?, picCnt=?, curPreDownloadIndex=?, curPreConvertId=?"
-        )
-        self._ExecParams(sql, (
-            info.bookId, info.epsId, info.epsTitle, info.picCnt, info.curPreDownloadIndex, info.curPreConvertId,
-            info.epsTitle, info.picCnt, info.curPreDownloadIndex, info.curPreConvertId,
-        ))
-        return
+        snap = SnapshotDownloadEps(info)
+        self.RunSync(lambda conn: self._SaveBatchImpl(conn, (), (snap,)))
 
-    def LoadDownload(self, owner):
-        query = QSqlQuery(self.db)
-        suc = query.exec(
-            """
-            select bookId,downloadEpsIds,curDownloadEpsId,curConvertEpsId,title,savePath,convertPath,status,convertStatus,tick  from download
-            """
-        )
-        if not suc:
-            Log.Warn(query.lastError().text())
+    def AddDownloadEpsDBAsync(self, info, callback=None):
+        snap = SnapshotDownloadEps(info)
+        self.Submit(lambda conn: self._SaveBatchImpl(conn, (), (snap,)), callback=callback)
+
+    @staticmethod
+    def _LoadDownloadImpl(conn):
         downloads = {}
-        while query.next():
-            # bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, savePath, convertPath
-            info = DownloadItem()
-            info.bookId = query.value(0)
-            data = json.loads(query.value(1))
-            info.epsIds = [int(i) for i in data]
-            info.curDownloadEpsId = query.value(2)
-            info.curConvertEpsId = query.value(3)
-            info.title = query.value(4)
-            info.savePath = query.value(5)
-            info.convertPath = query.value(6)
-            info.status = query.value(7)
-            info.convertStatus = query.value(8)
-            info.tick = query.value(9)
-            downloads[info.bookId] = info
+        with closing(conn.execute(
+            "select bookId,downloadEpsIds,curDownloadEpsId,curConvertEpsId,title,savePath,convertPath,status,convertStatus,tick from download"
+        )) as cur:
+            for row in cur:
+                info = DownloadItem()
+                info.bookId = row[0]
+                data = json.loads(row[1]) if row[1] else []
+                info.epsIds = [int(i) for i in data]
+                info.curDownloadEpsId = row[2]
+                info.curConvertEpsId = row[3]
+                info.title = row[4] or ""
+                info.savePath = row[5] or ""
+                info.convertPath = row[6] or ""
+                info.status = str(row[7]) if row[7] is not None else ""
+                info.convertStatus = str(row[8]) if row[8] is not None else ""
+                info.tick = row[9] or 0
+                downloads[info.bookId] = info
 
-        query = QSqlQuery(self.db)
-        suc = query.exec(
-            """
-            select * from download_eps
-            """
-        )
-        if not suc:
-            Log.Warn(query.lastError().text())
-        while query.next():
-            # bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId
-
-            bookId = query.value(0)
-            task = downloads.get(bookId)
-            if not task:
-                continue
-            info = DownloadEpsItem()
-            info.bookId = bookId
-            info.epsId = query.value(1)
-            info.epsTitle = query.value(2)
-            info.picCnt = query.value(3)
-            info.curPreDownloadIndex = query.value(4)
-            info.curPreConvertId = query.value(5)
-            task.epsInfo[info.epsId] = info
-
+        with closing(conn.execute(
+            "select bookId, epsId, epsTitle, picCnt, curPreDownloadIndex, curPreConvertId from download_eps"
+        )) as cur:
+            for row in cur:
+                bookId = row[0]
+                task = downloads.get(bookId)
+                if not task:
+                    continue
+                info = DownloadEpsItem()
+                info.bookId = bookId
+                info.epsId = row[1]
+                info.epsTitle = row[2] or ""
+                info.picCnt = row[3] or 0
+                info.curPreDownloadIndex = row[4] or 0
+                info.curPreConvertId = row[5] or 0
+                task.epsInfo[info.epsId] = info
         return downloads
+
+    def LoadDownload(self, owner=None):
+        return self.RunSync(self._LoadDownloadImpl)
+
+    def LoadDownloadAsync(self, callback, errorCallback=None):
+        self.Submit(self._LoadDownloadImpl, callback=callback, errorCallback=errorCallback)

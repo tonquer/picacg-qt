@@ -13,12 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 # 测试源代码时无需编译图片资源，业务模块保持真实导入。
 sys.modules.setdefault("images_rc", types.ModuleType("images_rc"))
 
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
 from PySide6.QtWidgets import QApplication, QLabel, QSpinBox
 
 from component.list.base_list_widget import BaseListWidget
 from qt_owner import QtOwner
 from server.sql_server import DbBook, SqlServer
+from server.state_db import StateDbWorker
 from tools.pagination import page_count
 from view.search.search_view import SearchView
 from server.book_query import BookQuery
@@ -66,38 +66,35 @@ class PaginationTests(unittest.TestCase):
             books.append(book)
         return books
 
+    def _drain_state_db(self):
+        StateDbWorker().Flush()
+        self.app.processEvents()
+
     def favorite_db(self, count=225):
-        database = LocalFavoriteDb.__new__(LocalFavoriteDb)
-        name = "pagination-" + uuid4().hex
-        database._connName = name
-        database.db = QSqlDatabase.addDatabase("QSQLITE", name)
-        database.db.setDatabaseName(":memory:")
-        self.assertTrue(database.db.open())
+        database = LocalFavoriteDb(":memory:")
+        self.addCleanup(database.Close)
 
-        def _cleanup_db():
-            database.db.close()
-            database.db = None
-            QSqlDatabase.removeDatabase(name)
+        def _seed(conn):
+            with conn:
+                conn.execute("INSERT INTO favorite_fold(fid, name, tick) VALUES (1, '文件夹', 0)")
+                for index in range(count):
+                    conn.execute(
+                        "INSERT INTO favorite(bookId, title, author, chineseTeam, description, epsCount, pages, "
+                        "finished, categories, tags, created_at, updated_at, path, fileServer, tick) "
+                        "VALUES (?, ?, '', '', '', ?, ?, 0, '全彩', '', ?, ?, '', '', ?)",
+                        (f"{index:03}", "匹配" if index < 15 else "其他", index, index * 2, f"{index:03}", str(index % 2), index),
+                    )
+                    if index < 12:
+                        conn.execute("INSERT INTO favorite_fid(fid, bookId) VALUES (1, ?)", (f"{index:03}",))
 
-        self.addCleanup(_cleanup_db)
-        query = QSqlQuery(database.db)
-        self.assertTrue(query.exec("CREATE TABLE favorite (bookId TEXT, title TEXT, author TEXT, chineseTeam TEXT, description TEXT, epsCount INTEGER, pages INTEGER, finished INTEGER, categories TEXT, tags TEXT, created_at INTEGER, updated_at INTEGER, path TEXT, fileServer TEXT, tick INTEGER)"))
-        self.assertTrue(query.exec("CREATE TABLE favorite_fid (fid INTEGER, bookId TEXT)"))
-        self.assertTrue(query.exec("CREATE TABLE favorite_fold (fid INTEGER, name TEXT)"))
-        self.assertTrue(query.exec("INSERT INTO favorite_fold VALUES (1, '文件夹')"))
-        for index in range(count):
-            self.assertTrue(query.prepare("INSERT INTO favorite VALUES (?, ?, '', '', '', ?, ?, 0, '全彩', '', ?, ?, '', '', ?)"))
-            for value in (f"{index:03}", "匹配" if index < 15 else "其他", index, index * 2, index, index % 2, index):
-                query.addBindValue(value)
-            self.assertTrue(query.exec())
-            if index < 12:
-                self.assertTrue(query.exec(f"INSERT INTO favorite_fid VALUES (1, '{index:03}')"))
+        database.RunSync(_seed)
         return database
 
     def favorite_view(self, count=225):
         database = self.favorite_db(count)
         with patch("view.user.local_favorite_view.LocalFavoriteDb", return_value=database):
             view = LocalFavoriteView()
+        self._drain_state_db()
         view._shown = []
         view.bookList.AddBookItemByDbBook = lambda book, **kwargs: view._shown.append(book.id)
         original_clear = view.bookList.clear
@@ -218,13 +215,17 @@ class PaginationTests(unittest.TestCase):
     def test_favorite_filter_count_page_size_and_query_reset(self):
         view = self.favorite_view()
         view.RefreshDataFocus()
+        self._drain_state_db()
         self.assertEqual((len(view._shown), view.bookList.pages), (100, 3))
         view.LoadNextPage()
+        self._drain_state_db()
         self.assertEqual((len(view._shown), view.bookList.page), (200, 2))
         view.SearchTextChange("匹配")
+        self._drain_state_db()
         self.assertEqual((len(view._shown), view.bookList.page, view.bookList.pages), (15, 1, 1))
         view.InitFolder()
         view.folderBox.setCurrentIndex(1)
+        self._drain_state_db()
         self.assertEqual((len(view._shown), view.bookList.pages), (12, 1))
         self.assertEqual(view.spinBox.maximum(), 1)
 
@@ -232,20 +233,25 @@ class PaginationTests(unittest.TestCase):
         view = self.favorite_view()
         self.main.execute("DELETE FROM book WHERE id='224'")
         view.sortKeyCombox.setCurrentIndex(3)
+        self._drain_state_db()
         self.assertEqual(view._shown, [f"{i:03}" for i in range(223, 123, -1)])
         metric_prefix = "SELECT book.id, created_at, updated_at, epsCount, pages, totalLikes, totalViews "
         metric_queries = sum(sql.startswith(metric_prefix) for sql in view._queries)
         self.assertEqual(metric_queries, 1)
         view.LoadNextPage()
+        self._drain_state_db()
         view.LoadNextPage()
+        self._drain_state_db()
         self.assertEqual(len(view._shown), 225)
         self.assertEqual(view._shown[-1], "224")
         self.assertEqual(sum(sql.startswith(metric_prefix) for sql in view._queries), metric_queries)
         self.assertEqual(len(set(view._shown)), 225)
         view.sortIdCombox.setCurrentIndex(1)
+        self._drain_state_db()
         self.assertEqual(view._shown[:3], ["000", "001", "002"])
         self.owner.canUseDb = False
         view.RefreshDataFocus()
+        self._drain_state_db()
         self.assertEqual(view.sortKeyCombox.currentIndex(), 0)
         self.assertFalse(view.sortKeyCombox.model().item(3).isEnabled())
         self.assertFalse(view.sortKeyCombox.model().item(4).isEnabled())

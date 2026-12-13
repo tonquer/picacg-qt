@@ -16,7 +16,7 @@ from interface.ui_download import Ui_Download
 from qt_owner import QtOwner
 from server.sql_server import SqlServer
 from task.qt_task import QtTaskBase
-from tools.langconv import Converter
+from tools.langconv import ToZhHans
 from tools.book import BookMgr, Book
 from tools.log import Log
 from tools.status import Status
@@ -58,6 +58,16 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.failTimer.setInterval(60*1000)
         self.failTimer.timeout.connect(self.CheckFailReDownload)
 
+        self._dbFlushTimer = QTimer(self.tableWidget)
+        self._dbFlushTimer.setSingleShot(True)
+        self._dbFlushTimer.setInterval(500)
+        self._dbFlushTimer.timeout.connect(self.FlushDirtyTasksToDB)
+
+        self._searchTimer = QTimer(self.tableWidget)
+        self._searchTimer.setSingleShot(True)
+        self._searchTimer.setInterval(150)
+        self._searchTimer.timeout.connect(self._FlushSearchText)
+
         # self.settings = QSettings('download.ini', QSettings.IniFormat)
         # self.InitSetting()
 
@@ -70,24 +80,13 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.updateNew.clicked.connect(self.UpdateAllNewBook)
         self.order = {}
         self.radioButton.setChecked(Setting.DownloadAuto.value)
-        datas = self.db.LoadDownload(self)
         self.redownloadRadio.clicked.connect(self.SwitchReDownload)
         self.skipSpaceRadio.clicked.connect(self.SwitchSkipSpace)
         self.skipPic.clicked.connect(self.SwitchSkipPic)
         self.needLoadBookID = []
+        self._dbLoaded = False
+        self._pendingDelIds = set()
         self.tableWidget.setColumnHidden(0, True)
-        for task in datas.values():
-            self.downloadDict[task.bookId] = task
-            if not task.epsIds:
-                Log.Warn("not fond task, epsIds, bookId:{}, title:{}".format(task.bookId, task.title))
-                continue
-            self.needLoadBookID.append(task.bookId)
-
-            rowCont = self.tableWidget.rowCount()
-            task.tableRow = rowCont
-            self.tableWidget.insertRow(rowCont)
-            self.RepairData(task)
-            self.UpdateTableItem(task)
         header = self.tableWidget.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
@@ -102,9 +101,41 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.tableWidget.setColumnWidth(8, 78)
         self.tableWidget.setColumnWidth(9, 78)
         self.comboBox.currentIndexChanged.connect(self.CheckHideItem)
-        self.lineEdit.textChanged.connect(self.SearchTextChange)
+        self.lineEdit.textChanged.connect(self._OnSearchTextEdited)
         self.searchText = ""
         self.formatButton.clicked.connect(self.OpenFormatWidget)
+        self.db.LoadDownloadAsync(self._OnDownloadLoaded)
+
+    def _OnSearchTextEdited(self, _text):
+        self._searchTimer.start()
+
+    def _FlushSearchText(self):
+        self.SearchTextChange(self.lineEdit.text())
+
+    def _OnDownloadLoaded(self, datas):
+        self._dbLoaded = True
+        if not datas:
+            return
+        self.tableWidget.setUpdatesEnabled(False)
+        try:
+            for task in datas.values():
+                if task.bookId in self._pendingDelIds or task.bookId in self.downloadDict:
+                    continue
+                self.downloadDict[task.bookId] = task
+                if not task.epsIds:
+                    Log.Warn("not fond task, epsIds, bookId:{}, title:{}".format(task.bookId, task.title))
+                    continue
+                self.needLoadBookID.append(task.bookId)
+
+                rowCont = self.tableWidget.rowCount()
+                task.tableRow = rowCont
+                self.tableWidget.insertRow(rowCont)
+                self.RepairData(task)
+                self.UpdateTableItem(task)
+        finally:
+            self.tableWidget.setUpdatesEnabled(True)
+        if self.searchText or self.comboBox.currentIndex() != 0:
+            self.CheckHideItem()
 
     def OpenFormatWidget(self):
         widget = DownloadFormatWidget(QtOwner().owner)
@@ -129,18 +160,23 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         return
 
     def GetNewStatus(self, status):
-        if status.isnumeric():
-            return int(status)
+        if isinstance(status, int):
+            return status
+        text = str(status or "")
+        if text.isnumeric():
+            return int(text)
         # 兼容老數據
         infos = [DownloadItem.Success, DownloadItem.Downloading, DownloadItem.Waiting, Str.ReadingPicture, Str.Reading, Str.ReadingEps, Str.NotFound,
          DownloadItem.Pause, DownloadItem.Error, DownloadItem.ConvertSuccess, DownloadItem.Converting]
         for i in infos:
-            if Str.GetStr(i) == status:
+            if Str.GetStr(i) == text:
                 return i
         return DownloadItem.Pause
 
     def Close(self):
         self.timer.stop()
+        self.failTimer.stop()
+        self.FlushDirtyTasksToDB()
 
     def Init(self):
         self.timer.start()
@@ -249,8 +285,10 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
                 else:
                     self.SetNewCovertStatus(task, task.Pause)
 
+        self._pendingDelIds.discard(bookId)
         self.UpdateTableItem(task)
-        self.db.AddDownloadDB(task)
+        task.dirty = False
+        self.db.AddDownloadDBAsync(task)
         return True
 
     def UpdateAllNewBook(self):
@@ -318,10 +356,10 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.tableWidget.setItem(info.tableRow, 5, QTableWidgetItem(info.speedStr))
         return
     
-    def RemoveRecord(self, bookId):
+    def RemoveRecord(self, bookId, syncDb=True):
         task = self.downloadDict.get(bookId)
         if not task:
-            return
+            return False
         assert isinstance(task, DownloadItem)
         from task.task_download import TaskDownload
         from task.task_waifu2x import TaskWaifu2x
@@ -335,10 +373,14 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             self.convertList.remove(task)
         if task in self.convertingList:
             self.convertingList.remove(task)
+        self._dirtyTasks.discard(task)
+        self._pendingDelIds.add(bookId)
         self.downloadDict.pop(bookId)
         if task.tableRow >= 0:
             self.tableWidget.removeRow(task.tableRow)
-        self.db.DelDownloadDB(bookId)
+        if syncDb:
+            self.db.DelDownloadDBAsync(bookId)
+        return True
 
     def UpdateTableRow(self):
         count = self.tableWidget.rowCount()
@@ -594,10 +636,14 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             return
         if not BikaMessageDialog.Confirm(self, '删除', "是否删除记录"):
             return
+        delBookIds = []
         for row in sorted(selectRows, reverse=True):
             col = 0
             bookId = self.tableWidget.item(row, col).text()
-            self.RemoveRecord(bookId)
+            if self.RemoveRecord(bookId, syncDb=False):
+                delBookIds.append(bookId)
+        if delBookIds:
+            self.db.DelDownloadsBatchAsync(delBookIds)
         self.UpdateTableRow()
 
     def DelRecordingAndFile(self):
@@ -609,6 +655,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             selectRows.add(index.row())
         if not selectRows:
             return
+        delBookIds = []
         try:
             saveRoot = os.path.abspath(os.path.join(Setting.SavePath.value, config.SavePathDir)) if Setting.SavePath.value else ""
             for row in sorted(selectRows, reverse=True):
@@ -617,7 +664,8 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
                 bookInfo = self.downloadDict.get(bookId)
                 if not bookInfo:
                     continue
-                self.RemoveRecord(bookId)
+                if self.RemoveRecord(bookId, syncDb=False):
+                    delBookIds.append(bookId)
                 if not bookInfo.savePath or not saveRoot:
                     continue
                 path = os.path.abspath(os.path.dirname(bookInfo.savePath))
@@ -630,6 +678,8 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
 
         except Exception as es:
             Log.Error(es)
+        if delBookIds:
+            self.db.DelDownloadsBatchAsync(delBookIds)
         self.UpdateTableRow()
 
     def OpenBookInfo(self):
@@ -730,7 +780,9 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             self.SetNewStatus(download, DownloadItem.Waiting)
 
     def SearchTextChange(self, text):
-        self.searchText = Converter('zh-hans').convert(text)
+        if self._searchTimer.isActive():
+            self._searchTimer.stop()
+        self.searchText = ToZhHans(text)
         self.CheckHideItem()
 
     def CheckHideItem(self):
@@ -745,9 +797,9 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
                 if self.searchText:
                     if self.searchText in str(info.bookId):
                         isFind = True
-                    if self.searchText in Converter('zh-hans').convert(info.title):
+                    elif self.searchText in ToZhHans(info.title):
                         isFind = True
-                    if self.searchText in Converter('zh-hans').convert(info.author):
+                    elif self.searchText in ToZhHans(info.author):
                         isFind = True
                 else:
                     isFind = True

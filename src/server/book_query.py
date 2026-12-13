@@ -2,7 +2,7 @@ from dataclasses import dataclass, replace
 from typing import Optional, Tuple
 
 from server.book_mapping import book_projection
-from tools.langconv import Converter
+from tools.langconv import Converter, ToZhHans
 from tools.page_result import PageRequest
 
 
@@ -203,7 +203,7 @@ class FavoriteQuery:
     def from_legacy(cls, text="", folder_id=0, sort_key=0, sort_id=0):
         return cls(text, folder_id, LOCAL_FAVORITE_SORT_FIELDS[sort_key], sort_id == 0)
 
-    def statement(self, page: Optional[PageRequest] = None):
+    def _where(self):
         clauses, params = [], []
         if self.folder_id:
             clauses.append("bookId IN (SELECT bookId FROM favorite_fid WHERE fid=?)")
@@ -211,7 +211,15 @@ class FavoriteQuery:
         if self.text:
             columns = ("title", "author", "description", "tags", "bookId", "categories")
             clauses.append("(" + " OR ".join(column + " LIKE ?" for column in columns) + ")")
-            params.extend(["%" + Converter("zh-hans").convert(self.text) + "%"] * len(columns))
+            params.extend(["%" + ToZhHans(self.text) + "%"] * len(columns))
+        return " AND ".join(clauses) or "1", params
+
+    def count_statement(self):
+        where, params = self._where()
+        return SqlStatement("SELECT count(*) FROM favorite WHERE {}".format(where), tuple(params))
+
+    def statement(self, page: Optional[PageRequest] = None):
+        where, params = self._where()
         direction = " DESC" if self.descending else " ASC"
         order = []
         if self.sort_field not in ("totalLikes", "totalViews"):
@@ -220,7 +228,7 @@ class FavoriteQuery:
             order.append("tick" + direction)
         order.append("bookId ASC")
         sql = "SELECT {} FROM favorite WHERE {} ORDER BY {}".format(
-            ", ".join(LOCAL_FAVORITE_COLUMNS), " AND ".join(clauses) or "1", ", ".join(order))
+            ", ".join(LOCAL_FAVORITE_COLUMNS), where, ", ".join(order))
         if page is not None:
             sql += " LIMIT ? OFFSET ?"
             params.extend((page.page_size, page.offset))

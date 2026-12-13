@@ -1,16 +1,17 @@
 import os.path
 import time
-
-from PySide6.QtSql import QSqlDatabase, QSqlQuery
+from contextlib import closing
 
 from config.setting import Setting
 from server.book_mapping import DbBook, book_from_row
 from server.book_query import FavoriteQuery
-from tools.page_result import PageRequest
+from server.state_db import AsyncSqliteDb
 from tools.book import Book
-from tools.langconv import Converter
+from tools.langconv import ToZhHans
 from tools.log import Log
+from tools.page_result import PageRequest, PageResult
 from tools.pagination import FAVORITE_PAGE_SIZE
+
 
 class LocalFavoriteItem(DbBook):
     def __init__(self):
@@ -19,237 +20,369 @@ class LocalFavoriteItem(DbBook):
         self.tick = 0
 
 
-class LocalFavoriteDb(object):
-    def __init__(self):
-        self._connName = "favorite"
-        if QSqlDatabase.contains(self._connName):
-            self.db = QSqlDatabase.database(self._connName)
-        else:
-            self.db = QSqlDatabase.addDatabase("QSQLITE", self._connName)
-        path = os.path.join(Setting.GetStatePath(), "favorite.db")
-        self.db.setDatabaseName(path)
-        if not self.db.open():
-            Log.Warn(self.db.lastError().text())
-        sqlList = ["""\
-            create table if not exists favorite(\
-            bookId varchar primary key,\
-            title varchar,\
-            author varchar,\
-            chineseTeam varchar,\
-            epsCount int,\
-            pages int,\
-            finished int,\
-            created_at varchar,\
-            updated_at varchar,\
-            fileServer varchar,\
-            path varchar,\
-            categories varchar,\
-            tags varchar,\
-            description varchar, \
-            tick int  DEFAULT 0\
-            )\
+def _SnapshotBook(book, tick=None):
+    """Extract immutable raw primitives from DbBook/Book on the calling thread."""
+    if isinstance(book, DbBook):
+        url = str(book.fileServer or "")
+        path = str(book.path or "")
+    elif isinstance(book, Book):
+        thumb = book.thumb or {}
+        url = str(thumb.get("fileServer", "") or "")
+        path = str(thumb.get("path", "") or "")
+    else:
+        raise TypeError(f"Unsupported book type: {type(book).__name__}")
+    rawCategories = ",".join(book.categories) if isinstance(book.categories, (list, tuple)) else str(book.categories or "")
+    rawTags = ",".join(book.tags) if isinstance(book.tags, (list, tuple)) else str(book.tags or "")
+    return (
+        str(book.id),
+        str(book.title or ""),
+        str(book.author or ""),
+        str(book.chineseTeam or ""),
+        str(book.description or ""),
+        book.epsCount,
+        book.pagesCount,
+        int(bool(book.finished)),
+        rawCategories,
+        rawTags,
+        book.created_at,
+        book.updated_at,
+        path,
+        url,
+        int(time.time()) if tick is None else int(tick),
+    )
+
+
+def _ConvertBookRow(raw):
+    (
+        bookId, title, author, chineseTeam, description,
+        epsCount, pagesCount, finished, rawCategories, rawTags,
+        created_at, updated_at, path, url, tick,
+    ) = raw
+    return (
+        bookId,
+        ToZhHans(title),
+        ToZhHans(author),
+        ToZhHans(chineseTeam),
+        ToZhHans(description),
+        epsCount,
+        pagesCount,
+        finished,
+        ToZhHans(rawCategories),
+        ToZhHans(rawTags),
+        created_at,
+        updated_at,
+        path,
+        url,
+        tick,
+    )
+
+
+_SQL_UPSERT_FAVORITE = (
+    "REPLACE INTO favorite(bookId, title, author, chineseTeam, description, epsCount, pages, finished, "
+    "categories, tags, created_at, updated_at, path, fileServer, tick) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+
+
+class LocalFavoriteDb(AsyncSqliteDb):
+    def __init__(self, dbPath=None):
+        if dbPath is None:
+            dbPath = os.path.join(Setting.GetStatePath(), "favorite.db")
+        AsyncSqliteDb.__init__(self, dbPath)
+
+    def _InitSchema(self, conn):
+        sqlList = [
+            """
+            create table if not exists favorite(
+            bookId varchar primary key,
+            title varchar,
+            author varchar,
+            chineseTeam varchar,
+            epsCount int,
+            pages int,
+            finished int,
+            created_at varchar,
+            updated_at varchar,
+            fileServer varchar,
+            path varchar,
+            categories varchar,
+            tags varchar,
+            description varchar,
+            tick int DEFAULT 0
+            )
             """,
-            """\
-                        create table if not exists favorite_fold(\
-                        fid INTEGER primary key autoincrement,\
-                        name varchar,\
-                        tick int,\
-                        UNIQUE(name)\
-                        )\
-                        """,
-            """\
-                        create table if not exists favorite_fid(\
-                        fid int,\
-                        bookId varchar\
-                        )\
-                        """,
+            """
+            create table if not exists favorite_fold(
+            fid INTEGER primary key autoincrement,
+            name varchar,
+            tick int,
+            UNIQUE(name)
+            )
+            """,
+            """
+            create table if not exists favorite_fid(
+            fid int,
+            bookId varchar
+            )
+            """,
             "create index if not exists idx_favorite_fid_bookId on favorite_fid(bookId)",
+            "create index if not exists idx_favorite_fid_fid on favorite_fid(fid)",
+            "create index if not exists idx_favorite_tick on favorite(tick)",
         ]
         for sql in sqlList:
-            query = QSqlQuery(self.db)
-            suc = query.exec(sql)
-            if not suc:
-                Log.Warn(query.lastError().text())
+            conn.execute(sql)
 
-    def Close(self):
-        if getattr(self, "db", None) is not None and self.db.isOpen():
-            self.db.close()
+    @staticmethod
+    def _LoadMetaImpl(conn):
+        allBookIds = set()
+        with closing(conn.execute("SELECT bookId FROM favorite")) as cur:
+            for (bookId,) in cur:
+                if bookId is not None:
+                    allBookIds.add(str(bookId))
 
-    def _ExecParams(self, sql, params=()):
-        query = QSqlQuery(self.db)
-        query.prepare(sql)
-        for value in params:
-            query.addBindValue(value)
-        suc = query.exec()
-        if not suc:
-            Log.Warn(query.lastError().text())
-        return suc, query
+        folderDict = {}
+        with closing(conn.execute("SELECT fid, name FROM favorite_fold")) as cur:
+            for fid, name in cur:
+                folderDict[int(fid)] = name
 
-    def DelFavoriteDB(self, bookId):
-        self._ExecParams("delete from favorite where bookId=?", (bookId,))
-        self._ExecParams("delete from favorite_fid where bookId=?", (bookId,))
-        return
+        fidBookList = {}
+        with closing(conn.execute("SELECT fid, bookId FROM favorite_fid")) as cur:
+            for fid, bookId in cur:
+                fidBookList.setdefault(int(fid), set()).add(str(bookId))
 
-    def AddBookToDB(self, book):
-        if isinstance(book, DbBook):
-            url = book.fileServer or ""
-            path = book.path or ""
-        elif isinstance(book, Book):
-            thumb = book.thumb or {}
-            url = thumb.get('fileServer', "")
-            path = thumb.get('path', "")
-        else:
-            raise TypeError(f"Unsupported book type: {type(book).__name__}")
-        tick = int(time.time())
-        conv = Converter('zh-hans')
-        rawCategories = ",".join(book.categories) if isinstance(book.categories, (list, tuple)) else str(book.categories or "")
-        rawTags = ",".join(book.tags) if isinstance(book.tags, (list, tuple)) else str(book.tags or "")
-        sql = (
-            "replace INTO favorite(bookId, title, author, chineseTeam, description, epsCount, pages, finished, "
-            "categories, tags, created_at, updated_at, path, fileServer, tick) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )
-        self._ExecParams(sql, (
-            book.id,
-            conv.convert(str(book.title or "")),
-            conv.convert(str(book.author or "")),
-            conv.convert(str(book.chineseTeam or "")),
-            conv.convert(str(book.description or "")),
-            book.epsCount,
-            book.pagesCount,
-            int(bool(book.finished)),
-            conv.convert(rawCategories),
-            conv.convert(rawTags),
-            book.created_at,
-            book.updated_at,
-            path,
-            url,
-            tick,
-        ))
-        return
+        maxFid = max(folderDict.keys(), default=0)
+        try:
+            with closing(conn.execute("SELECT seq FROM sqlite_sequence WHERE name='favorite_fold'")) as cur:
+                row = cur.fetchone()
+                if row and row[0] is not None:
+                    maxFid = max(maxFid, int(row[0]))
+        except Exception:
+            pass
+        return allBookIds, folderDict, fidBookList, maxFid + 1
 
-    def AddFavoriteFid(self, name):
-        suc, _ = self._ExecParams(
-            "INSERT INTO favorite_fold(name, tick) VALUES (?, ?)",
-            (name, int(time.time())),
-        )
-        return suc
+    def LoadMeta(self):
+        return self.RunSync(self._LoadMetaImpl)
 
-    def DelFavoriteFid(self, fid):
-        self._ExecParams("delete from favorite_fold where fid=?", (fid,))
-        self._ExecParams("delete from favorite_fid where fid=?", (fid,))
+    def LoadMetaAsync(self, callback, errorCallback=None):
+        self.Submit(self._LoadMetaImpl, callback=callback, errorCallback=errorCallback)
+
+    @staticmethod
+    def _DelFavoritesImpl(conn, bookIds):
+        with conn:
+            for bookId in bookIds:
+                conn.execute("DELETE FROM favorite WHERE bookId=?", (bookId,))
+                conn.execute("DELETE FROM favorite_fid WHERE bookId=?", (bookId,))
         return True
 
-    def AddBookFavoriteFid(self, bookId, fid):
-        self.DelBookFavoriteFid(bookId)
-        if fid == 0:
-            return True
-        suc, _ = self._ExecParams(
-            "INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)",
-            (fid, bookId),
-        )
-        return suc
+    def DelFavoriteDB(self, bookId):
+        self.RunSync(lambda conn: self._DelFavoritesImpl(conn, (str(bookId),)))
 
-    def UpdateBookFavoriteFid(self, bookId, fids):
-        inTx = self.db.transaction()
+    def DelFavoriteDBAsync(self, bookId, callback=None):
+        bid = str(bookId)
+        self.Submit(lambda conn: self._DelFavoritesImpl(conn, (bid,)), callback=callback)
+
+    def DelFavoritesBatch(self, bookIds):
+        ids = tuple(str(b) for b in bookIds)
+        if not ids:
+            return
+        self.RunSync(lambda conn: self._DelFavoritesImpl(conn, ids))
+
+    def DelFavoritesBatchAsync(self, bookIds, callback=None):
+        ids = tuple(str(b) for b in bookIds)
+        if not ids:
+            return
+        self.Submit(lambda conn: self._DelFavoritesImpl(conn, ids), callback=callback)
+
+    @staticmethod
+    def _AddBooksImpl(conn, rawRows):
+        if not rawRows:
+            return True
+        converted = [_ConvertBookRow(raw) for raw in rawRows]
+        with conn:
+            conn.executemany(_SQL_UPSERT_FAVORITE, converted)
+        return True
+
+    def AddBookToDB(self, book):
+        raw = _SnapshotBook(book)
+        self.RunSync(lambda conn: self._AddBooksImpl(conn, (raw,)))
+
+    def AddBookToDBAsync(self, book, callback=None):
+        raw = _SnapshotBook(book)
+        self.Submit(lambda conn: self._AddBooksImpl(conn, (raw,)), callback=callback)
+
+    def AddBooksBatch(self, books):
+        now = int(time.time())
+        raws = tuple(_SnapshotBook(b, now) for b in books)
+        if not raws:
+            return
+        self.RunSync(lambda conn: self._AddBooksImpl(conn, raws))
+
+    def AddBooksBatchAsync(self, books, callback=None):
+        now = int(time.time())
+        raws = tuple(_SnapshotBook(b, now) for b in books)
+        if not raws:
+            return
+        self.Submit(lambda conn: self._AddBooksImpl(conn, raws), callback=callback)
+
+    @staticmethod
+    def _AddFavoriteFidImpl(conn, name, fid, tick):
         try:
-            if not self.DelBookFavoriteFid(bookId):
-                if inTx:
-                    self.db.rollback()
-                return False
-            if fids != [0]:
-                for fid in fids:
-                    if fid == 0:
-                        continue
-                    suc, _ = self._ExecParams(
-                        "INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)",
-                        (fid, bookId),
+            with conn:
+                if fid is not None:
+                    conn.execute(
+                        "INSERT INTO favorite_fold(fid, name, tick) VALUES (?, ?, ?)",
+                        (int(fid), name, tick),
                     )
-                    if not suc:
-                        if inTx:
-                            self.db.rollback()
-                        return False
-            if inTx:
-                self.db.commit()
+                else:
+                    conn.execute(
+                        "INSERT INTO favorite_fold(name, tick) VALUES (?, ?)",
+                        (name, tick),
+                    )
+            return True
+        except Exception as es:
+            Log.Warn(str(es))
+            return False
+
+    def AddFavoriteFid(self, name, fid=None):
+        tick = int(time.time())
+        return self.RunSync(lambda conn: self._AddFavoriteFidImpl(conn, str(name), fid, tick))
+
+    def AddFavoriteFidAsync(self, name, fid=None, callback=None):
+        tick = int(time.time())
+        folderName = str(name)
+        self.Submit(
+            lambda conn: self._AddFavoriteFidImpl(conn, folderName, fid, tick),
+            callback=callback,
+        )
+
+    @staticmethod
+    def _DelFavoriteFidImpl(conn, fid):
+        with conn:
+            conn.execute("DELETE FROM favorite_fold WHERE fid=?", (fid,))
+            conn.execute("DELETE FROM favorite_fid WHERE fid=?", (fid,))
+        return True
+
+    def DelFavoriteFid(self, fid):
+        return self.RunSync(lambda conn: self._DelFavoriteFidImpl(conn, int(fid)))
+
+    def DelFavoriteFidAsync(self, fid, callback=None):
+        targetFid = int(fid)
+        self.Submit(lambda conn: self._DelFavoriteFidImpl(conn, targetFid), callback=callback)
+
+    @staticmethod
+    def _DelBookFavoriteFidImpl(conn, bookId):
+        with conn:
+            conn.execute("DELETE FROM favorite_fid WHERE bookId=?", (bookId,))
+        return True
+
+    def DelBookFavoriteFid(self, book_id):
+        return self.RunSync(lambda conn: self._DelBookFavoriteFidImpl(conn, str(book_id)))
+
+    def AddBookFavoriteFid(self, bookId, fid):
+        bid = str(bookId)
+        targetFid = int(fid)
+
+        def _op(conn):
+            with conn:
+                conn.execute("DELETE FROM favorite_fid WHERE bookId=?", (bid,))
+                if targetFid != 0:
+                    conn.execute("INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)", (targetFid, bid))
+            return True
+
+        return self.RunSync(_op)
+
+    @staticmethod
+    def _UpdateBooksFavoriteFidImpl(conn, bookIds, fids):
+        validFids = [int(f) for f in fids if int(f) != 0]
+        try:
+            with conn:
+                for bookId in bookIds:
+                    conn.execute("DELETE FROM favorite_fid WHERE bookId=?", (bookId,))
+                    if validFids:
+                        conn.executemany(
+                            "INSERT INTO favorite_fid(fid, bookId) VALUES (?, ?)",
+                            [(fid, bookId) for fid in validFids],
+                        )
             return True
         except Exception as es:
             Log.Error(es)
-            if inTx:
-                self.db.rollback()
             return False
 
-    # def UpdateBookEpsNum(self, bookId, epsNum, updateTick):
-    #     query = QSqlQuery(self.db)
-    #     sql = f"UPDATE favorite SET max_eps_num={epsNum}, last_uptick={updateTick} WHERE bookId='{bookId}' and max_eps_num!={epsNum}"
-    #     suc = query.exec_(sql)
-    #     if not suc:
-    #         Log.Warn(query.lastError().text())
-    #         return False
-    #     return True
+    def UpdateBookFavoriteFid(self, bookId, fids):
+        return self.RunSync(
+            lambda conn: self._UpdateBooksFavoriteFidImpl(conn, (str(bookId),), tuple(fids))
+        )
 
-    # def UpdateBookInfo(self, book):
-    #     query = QSqlQuery(self.db)
-    #     tagStr = Converter('zh-hans').convert(",".join(book.baseInfo.tagList).replace("'", "''"))
-    #     author = Converter('zh-hans').convert(",".join(book.baseInfo.authorList).replace("'", "''"))
-    #     coverUrl = book.baseInfo.coverUrl
-    #     des = Converter('zh-hans').convert(book.pageInfo.des).replace("'", "''")
-    #     title = Converter('zh-hans').convert(book.baseInfo.title).replace("'", "''")
-    #     sql = f"UPDATE favorite SET description='{des}', title='{title}', coverUrl='{coverUrl}', author='{author}', tagList='{tagStr}' WHERE bookId='{book.baseInfo.bookId}'"
-    #     suc = query.exec_(sql)
-    #     if not suc:
-    #         Log.Warn(query.lastError().text())
-    #         return False
-    #     return True
+    def UpdateBooksFavoriteFidAsync(self, bookIds, fids, callback=None):
+        ids = tuple(str(b) for b in bookIds)
+        fidTuple = tuple(int(f) for f in fids)
+        if not ids:
+            return
+        self.Submit(
+            lambda conn: self._UpdateBooksFavoriteFidImpl(conn, ids, fidTuple),
+            callback=callback,
+        )
 
-    def DelBookFavoriteFid(self, book_id):
-        suc, _ = self._ExecParams("delete from favorite_fid where bookId=?", (book_id,))
-        return suc
+    @staticmethod
+    def _LoadFoldImpl(conn):
+        data = {}
+        with closing(conn.execute("SELECT fid, name FROM favorite_fold")) as cur:
+            for fid, name in cur:
+                data[int(fid)] = name
+        return data
 
     def LoadFold(self):
-        sql = "select fid, name from favorite_fold where 1"
-        query = QSqlQuery(self.db)
-        suc = query.exec(sql)
+        return self.RunSync(self._LoadFoldImpl)
+
+    @staticmethod
+    def _LoadBookFoldImpl(conn):
         data = {}
-        if not suc:
-            Log.Warn(query.lastError().text())
-            return data
-        while query.next():
-            fid = query.value(0)
-            name = query.value(1)
-            data[int(fid)] = name
+        with closing(conn.execute("SELECT fid, bookId FROM favorite_fid")) as cur:
+            for fid, bookId in cur:
+                data.setdefault(int(fid), set()).add(str(bookId))
         return data
 
     def LoadBookFold(self):
-        sql = "select fid, bookId from favorite_fid where 1"
-        query = QSqlQuery(self.db)
-        suc = query.exec(sql)
-        data = {}
-        if not suc:
-            Log.Warn(query.lastError().text())
-            return data
-        while query.next():
-            fid = query.value(0)
-            bookId = query.value(1)
-            data.setdefault(int(fid), set())
-            data[int(fid)].add(bookId)
-        return data
+        return self.RunSync(self._LoadBookFoldImpl)
+
+    @staticmethod
+    def _QueryFavoritesImpl(conn, criteria, page=None):
+        statement = criteria.statement(page)
+        with closing(conn.execute(statement.sql, statement.params)) as cur:
+            columns = [desc[0] for desc in cur.description]
+            return [book_from_row(columns, row, LocalFavoriteItem) for row in cur]
 
     def QueryFavorites(self, criteria, page=None):
-        statement = criteria.statement(page)
-        query = QSqlQuery(self.db)
-        query.prepare(statement.sql)
-        for value in statement.params:
-            query.addBindValue(value)
-        if not query.exec():
-            Log.Warn(query.lastError().text())
-            return []
-        record = query.record()
-        columns = [record.fieldName(index) for index in range(record.count())]
-        data = []
-        while query.next():
-            row = [query.value(index) for index in range(len(columns))]
-            data.append(book_from_row(columns, row, LocalFavoriteItem))
-        return data
+        return self.RunSync(lambda conn: self._QueryFavoritesImpl(conn, criteria, page))
+
+    def QueryFavoritesAsync(self, criteria, callback, page=None, errorCallback=None):
+        self.Submit(
+            lambda conn: self._QueryFavoritesImpl(conn, criteria, page),
+            callback=callback,
+            errorCallback=errorCallback,
+        )
+
+    @staticmethod
+    def _QueryFavoritePageImpl(conn, criteria, pageRequest):
+        countStmt = criteria.count_statement()
+        with closing(conn.execute(countStmt.sql, countStmt.params)) as cur:
+            row = cur.fetchone()
+            total = int(row[0]) if row and row[0] is not None else 0
+        clamped = pageRequest.clamp(total)
+        if total <= 0:
+            return PageResult.from_total([], clamped, 0)
+        items = LocalFavoriteDb._QueryFavoritesImpl(conn, criteria, clamped)
+        return PageResult.from_total(items, clamped, total)
+
+    def QueryFavoritePage(self, criteria, pageRequest):
+        return self.RunSync(lambda conn: self._QueryFavoritePageImpl(conn, criteria, pageRequest))
+
+    def QueryFavoritePageAsync(self, criteria, pageRequest, callback, errorCallback=None):
+        self.Submit(
+            lambda conn: self._QueryFavoritePageImpl(conn, criteria, pageRequest),
+            callback=callback,
+            errorCallback=errorCallback,
+        )
 
     def SearchFavorite(self, page, sortKey=0, sortId=0, fid=0, searchText=""):
         """兼容旧列表查询入口，负页号表示读取完整匹配集合。"""
