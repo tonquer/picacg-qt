@@ -314,31 +314,40 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
 
     def StartImportDirBack(self, st, fileNames, _):
         if st == Str.Waiting:
-            for path, name in fileNames:
-                item = BatchSrItem()
-                if not self.indexToRow:
-                    index = 1
-                else:
-                    index = max(self.indexToRow.keys())+1
-                item.index = index
-                item.path = path
-                item.fileName = name
-                data = name.split(".")
-                if len(data) < 2:
-                    mat = ""
-                else:
-                    mat = data[-1]
-                item.fmt = mat
-                rowCont = self.tableWidget.rowCount()
-                self.tableWidget.insertRow(rowCont)
-                self.indexToRow[item.index] = rowCont
-                self.allItem[item.index] = item
-                self.db.AddBatchSrItem(item)
-                self.UpdateTableItem(item)
-
+            if not fileNames:
+                return
+            nextIndex = max(self.indexToRow.keys(), default=0)
+            inTx = self.db.db.transaction()
+            self.tableWidget.setUpdatesEnabled(False)
+            try:
+                for path, name in fileNames:
+                    nextIndex += 1
+                    item = BatchSrItem()
+                    item.index = nextIndex
+                    item.path = path
+                    item.fileName = name
+                    data = name.split(".")
+                    item.fmt = data[-1] if len(data) >= 2 else ""
+                    rowCont = self.tableWidget.rowCount()
+                    self.tableWidget.insertRow(rowCont)
+                    self.indexToRow[item.index] = rowCont
+                    self.allItem[item.index] = item
+                    self.db.AddBatchSrItem(item)
+                    self.UpdateTableItem(item)
+                if inTx:
+                    self.db.db.commit()
+            except Exception as es:
+                if inTx:
+                    self.db.db.rollback()
+                Log.Error(es)
+            finally:
+                self.tableWidget.setUpdatesEnabled(True)
             return
         elif st == Str.Ok:
             self.SwitchState(self.AlreadyImport)
+        else:
+            self.SwitchState(self.NotSelect)
+            QtOwner().ShowError(Str.GetStr(st))
         self.UpdateProcessLabel()
         return
 

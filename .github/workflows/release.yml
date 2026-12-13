@@ -72,7 +72,6 @@ jobs:
         python build_universal2.py pillow_avif_plugin
         python build_universal2.py cffi 2.1.1
         python build_universal2.py curl_cffi 0.16.3
-        python build_universal2.py pyyaml 6.0.3
         pip install *.whl
         cd ..
         pip install -r src/requirements_macos.txt
@@ -88,7 +87,7 @@ jobs:
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
             --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
+            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \
@@ -118,7 +117,7 @@ jobs:
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
             --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
+            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \
@@ -176,7 +175,7 @@ jobs:
           cp lib\qavif6.dll $imageformatsPath"\"
           
           Invoke-WebRequest -Uri "https://github.com/upx/upx/releases/download/v5.0.1/upx-5.0.1-win64.zip" -OutFile "upx.zip"
-          Expand-Archive -Path "upx.zip" -DestinationPath "D:\"
+          Expand-Archive -Path "upx.zip" -DestinationPath "$env:RUNNER_TEMP\upx" -Force
           Remove-Item "upx.zip"
       - name: Build_nosr
         run: |
@@ -199,7 +198,7 @@ jobs:
             if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
             $vsBinArgs += @("--add-binary", "$found;.")
           }
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
+          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
           # python -m nuitka `
           #   --onefile `
           #   --onefile-no-compression `
@@ -240,7 +239,7 @@ jobs:
             if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
             $vsBinArgs += @("--add-binary", "$found;.")
           }
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
+          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
           $pkg = "bika"
           Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           New-Item $pkg -ItemType Directory
@@ -294,10 +293,11 @@ jobs:
         cd ..
         
         cd dist
+        rm -rf ubuntu
         cp -r ../../res/ubuntu .
         find start -name "libxkbcommon*" -delete
-        cp -r start/* ubuntu/opt/PicACG/
-        cp -r ../db ubuntu/opt/PicACG/
+        cp -r start/* ubuntu/opt/picacg/
+        cp -r ../db ubuntu/opt/picacg/
         chmod -R 755 ubuntu
         dpkg-deb --root-owner-group  -b ubuntu picacg.deb
         mv picacg.deb ../../${{ env.PACKAGENAME_NOSR }}.deb
@@ -308,10 +308,11 @@ jobs:
         cd src
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
+        rm -rf ubuntu
         cp -r ../../res/ubuntu .
         find start -name "libxkbcommon*" -delete
-        cp -r start/* ubuntu/opt/PicACG/
-        cp -r ../db ubuntu/opt/PicACG/
+        cp -r start/* ubuntu/opt/picacg/
+        cp -r ../db ubuntu/opt/picacg/
         chmod -R 755 ubuntu
         dpkg-deb --root-owner-group  -b ubuntu picacg.deb
         mv picacg.deb ../../${{ env.PACKAGENAME }}.deb
@@ -360,6 +361,7 @@ jobs:
         cd ..
 
         cd dist
+        rm -rf uos
         cp -r ../../res/uos .
         find start -name "libxkbcommon*" -delete
         cp -r start/* uos/opt/apps/org.tonquer.picacg/files/
@@ -374,6 +376,7 @@ jobs:
         cd src
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
+        rm -rf uos
         cp -r ../../res/uos .
         find start -name "libxkbcommon*" -delete
         cp -r start/* uos/opt/apps/org.tonquer.picacg/files/
@@ -426,6 +429,7 @@ jobs:
         cd ..
         
         cd dist
+        rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
         cp -r ../db picacg.AppRun/
         cp -r ../../res/appimage/* picacg.AppRun/
@@ -444,6 +448,7 @@ jobs:
         cd src
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
+        rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
         cp -r ../db picacg.AppRun/
         cp -r ../../res/appimage/* picacg.AppRun/
@@ -479,8 +484,8 @@ jobs:
       image: tonquer/ubuntu-python:24.04
       options: --privileged
     env:
-      PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux-glibc2.39.AppImage
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux_nosr-glibc2.39.AppImage
+      PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux-glibc2.39
+      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux_nosr-glibc2.39
     steps:
     - uses: actions/checkout@v4
     - name: Install dependencies
@@ -500,6 +505,7 @@ jobs:
         cd ..
         
         cd dist
+        rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
         cp -r ../db picacg.AppRun/
         cp -r ../../res/appimage/* picacg.AppRun/
@@ -518,6 +524,7 @@ jobs:
         cd src
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
+        rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
         cp -r ../db picacg.AppRun/
         cp -r ../../res/appimage/* picacg.AppRun/

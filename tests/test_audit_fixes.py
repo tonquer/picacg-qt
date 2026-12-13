@@ -416,5 +416,142 @@ class StorageToolAndNasFixTests(unittest.TestCase):
             self.assertIn("<translation>是否清除本書所有緩存\n{}\n{}</translation>", out)
 
 
+class Phase3OptimizationTests(unittest.TestCase):
+    def test_book_query_empty_text_skips_like_wildcard_scan(self):
+        rows, facets, count = BookQuery("").statements()
+        self.assertNotIn("LIKE", rows.sql)
+        self.assertEqual(rows.params, ())
+
+    def test_is_ip_address_uses_strict_ipaddress_validation(self):
+        self.assertTrue(ToolUtil.IsipAddress("127.0.0.1"))
+        self.assertTrue(ToolUtil.IsipAddress("2001:db8::1"))
+        self.assertTrue(ToolUtil.IsipAddress("[2001:db8::1]"))
+        self.assertTrue(ToolUtil.IsipAddress("fe80::1%eth0"))
+        self.assertFalse(ToolUtil.IsipAddress("999.999.999.999"))
+        self.assertFalse(ToolUtil.IsipAddress("example.com"))
+        self.assertFalse(ToolUtil.IsipAddress(""))
+
+    def test_sql_server_semantic_version_comparison(self):
+        self.assertGreater(
+            SqlServer._ParseVersionTuple("v1.5.10"),
+            SqlServer._ParseVersionTuple("v1.5.9"),
+        )
+        self.assertEqual(
+            SqlServer._ParseVersionTuple("v2.0.1"),
+            SqlServer._ParseVersionTuple("2.0.1"),
+        )
+
+    def test_download_handler_aborts_on_cancel_check_and_filedata_reuses_meta(self):
+        from task.task_download import FileData
+
+        with patch.object(ToolUtil, "GetPictureSize") as probe:
+            fd = FileData(b"fakebytes", meta=(100, 200, "png", False))
+            probe.assert_not_called()
+            self.assertEqual((fd.w, fd.h, fd.fmt, fd.isAnima), (100, 200, "png", False))
+
+        handler = user_handler.DownloadBookHandler()
+        chunks_yielded = 0
+
+        async def multi_chunk():
+            nonlocal chunks_yielded
+            chunks_yielded += 1
+            yield b"part1"
+            chunks_yielded += 1
+            yield b"part2"
+
+        resp = SimpleNamespace(
+            headers={"Content-Length": "10"},
+            infos={},
+            status_code=200,
+            aiter_content=multi_chunk,
+            aclose=AsyncMock(),
+        )
+        req_obj = SimpleNamespace(
+            url="https://example.invalid/a.jpg",
+            headers={},
+            proxy={},
+            timeout=5,
+            isImg=False,
+            savePath="",
+            cachePath="",
+            ResetToSwitchNextUrl=Mock(),
+        )
+        t = Task(req_obj, backParam=99, cancelCheck=lambda: True)
+        t._session = SimpleNamespace(get=AsyncMock(return_value=resp))
+        with patch.object(user_handler, "TaskBase") as base:
+            asyncio.run(handler(t))
+        self.assertEqual(chunks_yielded, 1)
+        base.taskObj.downloadBack.emit.assert_not_called()
+
+    def test_make_zip_uses_stored_for_images_and_deflated_for_xml(self):
+        import zipfile
+        from task.task_upload import TaskUpload, QtUpTask
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src_dir = os.path.join(tmp, "ch1")
+            os.makedirs(src_dir)
+            with open(os.path.join(src_dir, "001.jpg"), "wb") as f:
+                f.write(b"\xff\xd8\xff\xe0" + b"0" * 200)
+            with open(os.path.join(src_dir, "note.txt"), "wb") as f:
+                f.write(b"hello " * 100)
+            out_zip = os.path.join(tmp, "out.cbz")
+            task = QtUpTask(1)
+            task.srcDir = src_dir
+            task.desFile = out_zip
+            task.nasInfo = NasInfoItem()
+            task.nasInfo.compress_index = 1
+            st = TaskUpload.MakeZipFile(task)
+            self.assertEqual(st, Str.Ok)
+            with zipfile.ZipFile(out_zip, "r") as zf:
+                self.assertEqual(zf.getinfo("001.jpg").compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(zf.getinfo("note.txt").compress_type, zipfile.ZIP_DEFLATED)
+
+    def test_log_level_sync_and_qt_owner_format_rule_cache(self):
+        import logging
+        from tools.log import Log
+
+        orig_level = Log.logger.level
+        self.addCleanup(Log.logger.setLevel, orig_level)
+        with patch.object(Setting.LogIndex, "_value", 0):
+            Log.UpdateLoggingLevel()
+            self.assertEqual(Log.logger.level, logging.WARN)
+        with patch.object(Setting.LogIndex, "_value", 2):
+            Log.UpdateLoggingLevel()
+            self.assertEqual(Log.logger.level, logging.DEBUG)
+
+        owner = QtOwner()
+        owner._downFmtLoaded = False
+        with patch.object(Setting.DownloadConvertFmt, "_value", ""):
+            with patch.object(owner, "UpdateDownFmtRule", wraps=owner.UpdateDownFmtRule) as spy:
+                self.assertEqual(owner.GetDownFmtRule("jpg"), "jpg")
+                self.assertEqual(owner.GetDownFmtRule("png"), "png")
+                self.assertEqual(spy.call_count, 1)
+
+    def test_singleton_is_thread_safe(self):
+        import threading
+        from tools.singleton import Singleton
+
+        init_calls = []
+
+        class _TestSingleton(Singleton):
+            def __init__(self):
+                init_calls.append(1)
+
+        barrier = threading.Barrier(6)
+        instances = []
+
+        def worker():
+            barrier.wait()
+            instances.append(_TestSingleton())
+
+        threads = [threading.Thread(target=worker) for _ in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(init_calls), 1)
+        self.assertEqual(len({id(x) for x in instances}), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

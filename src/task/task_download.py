@@ -15,9 +15,12 @@ from tools.tool import ToolUtil
 
 
 class FileData(object):
-    def __init__(self, data):
+    def __init__(self, data, meta=None):
         self.data = data
-        w, h, fmt, isAnima = ToolUtil.GetPictureSize(data)
+        if meta is not None:
+            w, h, fmt, isAnima = meta
+        else:
+            w, h, fmt, isAnima = ToolUtil.GetPictureSize(data)
         self.w = w
         self.h = h
         self.isAnima = isAnima
@@ -67,6 +70,7 @@ class QtDownloadTask(object):
         from qt_owner import QtOwner
         self.isLocal = True
         self.status = self.Waiting
+        self.picMeta = None
 
 
 class TaskDownload(TaskBase, QtTaskBase):
@@ -118,6 +122,11 @@ class TaskDownload(TaskBase, QtTaskBase):
             self._TakeTask(taskId)
             raise
         return taskId
+
+    def SetPicMeta(self, taskId, meta):
+        info = self._GetTask(taskId)
+        if info is not None:
+            info.picMeta = meta
 
     def HandlerTask(self, downloadId, addFileSize, fileSize, data, isCallBack=True):
         isTerminal = addFileSize != -Status.Resetting and ((addFileSize < 0 and data == b"") or addFileSize == -2 or (addFileSize == 0 and data != b""))
@@ -177,10 +186,11 @@ class TaskDownload(TaskBase, QtTaskBase):
                             info.downloadCompleteBack(data, Status.Ok)
 
                     if info.downloadCompleteBack2:
+                        fileData = FileData(data, meta=getattr(info, "picMeta", None))
                         if info.backParam is not None:
-                            info.downloadCompleteBack2(FileData(data), Status.Ok, info.backParam)
+                            info.downloadCompleteBack2(fileData, Status.Ok, info.backParam)
                         else:
-                            info.downloadCompleteBack2(FileData(data), Status.Ok)
+                            info.downloadCompleteBack2(fileData, Status.Ok)
 
                 except Exception as es:
                     Log.Error(es)

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=PicACG
-Exec=/opt/PicACG/AppRun
-Icon=/opt/PicACG/PicACG.png
-Comment=A picacg comic brower
+Exec=/opt/picacg/AppRun
+Icon=/opt/picacg/PicACG.png
+Comment=A picacg comic browser
 Terminal=false

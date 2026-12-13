@@ -40,9 +40,9 @@ try:
     import sr_vulkan_model_waifu2x
     print("import sr_vulkan_model_waifu2x, {}".format(sr_vulkan_model_waifu2x))
     import sr_vulkan_model_realcugan
-    print("import sr_vulkan_model_waifu2x, {}".format(sr_vulkan_model_realcugan))
+    print("import sr_vulkan_model_realcugan, {}".format(sr_vulkan_model_realcugan))
     import sr_vulkan_model_realesrgan
-    print("import sr_vulkan_model_waifu2x, {}".format(sr_vulkan_model_realesrgan))
+    print("import sr_vulkan_model_realesrgan, {}".format(sr_vulkan_model_realesrgan))
 except Exception as es:
     pass
 
@@ -61,7 +61,6 @@ if __name__ == "__main__":
         Setting.InitLoadSetting()
         Log.Init()
         Log.UpdateLoggingLevel()
-        os.environ['QT_IMAGEIO_MAXALLOC'] = "10000000000000000000000000000000000000000000000000000000000000000"
         QtGui.QImageReader.setAllocationLimit(0)
         if Setting.IsUseScaleFactor.value > 0:
             indexV = Setting.ScaleFactor.value
@@ -132,6 +131,6 @@ if __name__ == "__main__":
     main.Close()
     if config.CanWaifu2x:
         sr.stop()
-    time.sleep(2)
+    Log.Stop()
     print(sts)
     sys.exit(sts)

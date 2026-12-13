@@ -1,12 +1,15 @@
+#!/bin/sh
+set -e
 cd src
 pyinstaller --clean --onedir --name PicACG \
-    --hidden-import waifu2x_vulkan --hidden-import PySide6 --hidden-import requests \
-    --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
+    --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
+    --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
     --hidden-import config \
     --hidden-import component \
     --hidden-import server \
     --hidden-import task \
     --hidden-import tools \
     --hidden-import view \
+    --add-data "db:db" \
     --strip --windowed -i Icon.icns \
     start.py

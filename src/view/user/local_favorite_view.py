@@ -266,8 +266,19 @@ class LocalFavoriteView(QtWidgets.QWidget, Ui_LocalFavorite, QtTaskBase):
         pass
 
     def BatchDelCallBack(self, bookIds):
-        for bookId in bookIds:
-            self.DelFavorites(bookId)
+        inTx = self.db.db.transaction()
+        try:
+            for bookId in bookIds:
+                self.db.DelFavoriteDB(bookId)
+                self.allBookIds.discard(str(bookId))
+            if inTx:
+                self.db.db.commit()
+        except Exception as es:
+            if inTx:
+                self.db.db.rollback()
+            Log.Error(es)
+        self._snapshot = None
+        self.fidBookList = self.db.LoadBookFold()
         self.RefreshData()
         pass
 

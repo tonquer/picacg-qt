@@ -74,6 +74,19 @@ class SqlServer(Singleton):
             if thread.is_alive() and thread is not threading.current_thread():
                 thread.join(timeout=2.0)
 
+    @staticmethod
+    def _ParseVersionTuple(ver):
+        parts = []
+        for token in str(ver or "").lstrip("vV").split("."):
+            digits = ""
+            for ch in token:
+                if ch.isdigit():
+                    digits += ch
+                else:
+                    break
+            parts.append(int(digits) if digits else 0)
+        return tuple(parts)
+
     def CheckMacOSInitDb(self, bookPath):
         if not sys.platform == "darwin":
             return
@@ -86,7 +99,7 @@ class SqlServer(Singleton):
             with open(versionFile, "r", encoding="utf8") as f:
                 data = f.read()
                 ver = data.strip("\n").strip("\r").strip(" ")
-            if ver >= config.UpdateVersion:
+            if self._ParseVersionTuple(ver) >= self._ParseVersionTuple(config.UpdateVersion):
                 return
         if not os.path.isfile(srcDbPath):
             return
@@ -174,6 +187,9 @@ class SqlServer(Singleton):
                     inQueue.task_done()
         finally:
             if conn is not None:
+                cache = getattr(self, "_shareIdCache", None)
+                if isinstance(cache, dict):
+                    cache.pop(conn, None)
                 try:
                     conn.close()
                 except Exception as es:
@@ -197,10 +213,17 @@ class SqlServer(Singleton):
             allName = [data[1] for data in cur.fetchall()]
         QtOwner().isDbHavePicaID = "shareId" in allName
 
-    @staticmethod
-    def _HasShareId(conn):
+    def _HasShareId(self, conn):
+        cache = getattr(self, "_shareIdCache", None)
+        if cache is None:
+            cache = {}
+            self._shareIdCache = cache
+        if conn in cache:
+            return cache[conn]
         with closing(conn.execute("PRAGMA table_info(book)")) as cur:
-            return any(column[1] == "shareId" for column in cur.fetchall())
+            result = any(column[1] == "shareId" for column in cur.fetchall())
+        cache[conn] = result
+        return result
 
     def _SelectBook(self, conn, sql, backId):
         with closing(execute_statement(conn, sql)) as cur:

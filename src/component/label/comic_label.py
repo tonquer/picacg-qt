@@ -9,6 +9,7 @@ SelectSvg = """<?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C
 
 
 class ComicLabel(QLabel):
+    _sharedSelectSvg = None
 
     def __init__(self, *args, **kwargs):
         QLabel.__init__(self, *args, **kwargs)
@@ -17,8 +18,9 @@ class ComicLabel(QLabel):
         self._cornerRadius = 8.0
 
     def SetSelect(self, isSelect):
-        if not self.selectSvg:
-            self.selectSvg = QSvgRenderer(SelectSvg.encode())
+        if ComicLabel._sharedSelectSvg is None:
+            ComicLabel._sharedSelectSvg = QSvgRenderer(SelectSvg.encode())
+        self.selectSvg = ComicLabel._sharedSelectSvg
         self.isSelect = isSelect
         self.update()
 

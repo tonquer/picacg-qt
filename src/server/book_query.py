@@ -89,7 +89,7 @@ class BookQuery:
             else:
                 optional.append(word)
         if not required and not excluded:
-            optional = [text]
+            optional = [text] if text else []
 
         columns = [column for field in self.fields for column in SEARCH_FIELDS[field]]
         clauses, params = [], []

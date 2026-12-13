@@ -520,27 +520,26 @@ class TaskLocal(TaskBase, QtTaskBase):
                     else:
                         data = f.read(v.fileName)
                 else:
-                    f = zipfile.ZipFile(v.path, 'r')
                     if v.filePath:
                         fullPath = os.path.join(v.path, os.path.join(v.filePath, v.fileName))
                     else:
                         fullPath = os.path.join(v.path, v.fileName)
 
-                    if self.cacheBookZip:
-                        self.cacheBookZip.close()
-                        self.cacheBookZip = None
+                    # 先查内存缓存，命中时避免打开 ZipFile 和驱逐当前阅读中的句柄
+                    imgData = TaskCache().GetMemDataByKey(TaskCache().GetPathCacheKey(fullPath))
+                    if imgData:
+                        return Status.Ok, imgData
 
+                    f = zipfile.ZipFile(v.path, 'r')
                     if v.index != -1:
+                        if self.cacheBookZip:
+                            self.cacheBookZip.close()
                         self.cacheBookZip = f
                         self.cacheBookId = v.bookId
 
                     try:
-                        imgData = TaskCache().GetMemDataByKey(TaskCache().GetPathCacheKey(fullPath))
-                        if imgData:
-                            return Status.Ok, imgData
-
                         if v.filePath:
-                            data = f.read(v.filePath+"/"+v.fileName)
+                            data = f.read(v.filePath + "/" + v.fileName)
                         else:
                             data = f.read(v.fileName)
                     finally:
@@ -555,9 +554,8 @@ class TaskLocal(TaskBase, QtTaskBase):
 
                 if not os.path.isfile(filePath):
                     return Str.NotFoundPicture, b""
-                f = open(filePath, "rb")
-                data = f.read()
-                f.close()
+                with open(filePath, "rb") as f:
+                    data = f.read()
 
             ## 添加cache缓存
             TaskCache().LoadDataSuc(fullPath, data, v.bookId)
@@ -574,22 +572,27 @@ class TaskLocal(TaskBase, QtTaskBase):
         return Status.Ok, data
 
     def ParseAllPicPath(self, taskId, dirName):
-        path = dirName
         try:
             if not os.path.isdir(dirName):
                 self.taskObj.localBack.emit(taskId, Str.Ok, [])
-                return 
-            
+                return
+
+            batch = []
             for filepath, dirnames, filenames in os.walk(dirName):
+                if not self._GetTask(taskId):
+                    return
+                rel = os.path.relpath(filepath, dirName)
+                subPath = "" if rel == "." else rel
                 for filename in filenames:
-                    data = filename.split(".")
-                    if len(data) < 2:
+                    ext = os.path.splitext(filename)[1].lstrip(".").lower()
+                    if not ext or ext not in ToolUtil.AllFormatStr:
                         continue
-                    mat = data[-1].lower()
-                    if mat not in ToolUtil.AllFormatStr:
-                        continue
-                    subPath = filepath.replace(dirName, "").lstrip("\\").lstrip("/")
-                    self.taskObj.localBack.emit(taskId, Str.Waiting, [(subPath, filename)])
+                    batch.append((subPath, filename))
+                    if len(batch) >= 64:
+                        self.taskObj.localBack.emit(taskId, Str.Waiting, batch)
+                        batch = []
+            if batch:
+                self.taskObj.localBack.emit(taskId, Str.Waiting, batch)
             self.taskObj.localBack.emit(taskId, Str.Ok, [])
         except Exception as es:
             Log.Error(es)

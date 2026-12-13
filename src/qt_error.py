@@ -8,15 +8,16 @@ def showError(message, app):
     # 设置内置错误图标
     app.setWindowIcon(app.style().standardIcon(QStyle.SP_MessageBoxCritical))
     w = QErrorMessage()
-    w.finished.connect(lambda _: app.quit)
+    w.finished.connect(lambda _: app.quit())
     w.resize(600, 400)
     # 去掉右上角?
     w.setWindowFlags(w.windowFlags() & ~Qt.WindowContextHelpButtonHint)
     w.setWindowTitle(w.tr('Error'))
     # 隐藏图标、勾选框、按钮
-    w.findChild(QLabel, '').setVisible(False)
-    w.findChild(QCheckBox, '').setVisible(False)
-    w.findChild(QPushButton, '').setVisible(False)
+    for cls in (QLabel, QCheckBox, QPushButton):
+        child = w.findChild(cls, '')
+        if child:
+            child.setVisible(False)
     w.showMessage(escape(message))
     app.exec()
 
@@ -32,9 +33,10 @@ def showError2(message, app):
     w.setWindowFlags(w.windowFlags() & ~Qt.WindowContextHelpButtonHint)
     w.setWindowTitle(w.tr('Error'))
     # 隐藏图标、勾选框、按钮
-    w.findChild(QLabel, '').setVisible(False)
-    w.findChild(QCheckBox, '').setVisible(False)
-    w.findChild(QPushButton, '').setVisible(False)
+    for cls in (QLabel, QCheckBox, QPushButton):
+        child = w.findChild(cls, '')
+        if child:
+            child.setVisible(False)
     w.showMessage(escape(message))
     w.exec()
 

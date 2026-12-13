@@ -2694,8 +2694,12 @@ class ReadNewGraphics(QGraphicsView):
     @timed
     def _waifu2x_around_current(self):
         """预超分：[_cur_idx - back, _cur_idx + ahead] 之内、还没超分的图。"""
+        if not config.CanWaifu2x:
+            return
         n = len(self._items)
         if n == 0 or self._active_waifu2x >= self.MAX_CONCURRENT_WAIFU2X:
+            return
+        if not Setting.IsOpenWaifu.value and not any(it._waifu2x_state == 1 for it in self._items):
             return
         cur = self._cur_idx if self._cur_idx >= 0 else max(0, self.current_index())
         _prefetch_back = Setting.PicturePrefetchFrontCount.value
@@ -2904,20 +2908,6 @@ class ReadNewGraphics(QGraphicsView):
 
     @timed
     def _try_download_more(self):
-        if not Setting.PrefetchWholeChapter.value:
-            return
-        downloaded = 0
-        downloading = 0
-
-        noDownloadList = []
-        for it in self._items:
-            if it.file_data:
-                downloaded += 1
-                continue
-            if it._reply:
-                downloading += 1
-                continue
-            noDownloadList.append(it)
         return
 
     # def _trim_buffers(self):
@@ -3307,10 +3297,14 @@ class ReadNewGraphics(QGraphicsView):
         item._len = ln
         self._place(item)
 
-        for other in self._items:  # 阅读顺序在后的 item 整体平移
-            if other._s > item._s:
-                other._s = self._snap_px(other._s + delta)
-                self._place(other)
+        idx = item.index
+        if 0 <= idx < len(self._items) and self._items[idx] is item:
+            afterItems = self._items[idx + 1:]
+        else:
+            afterItems = [other for other in self._items if other._s > item._s]
+        for other in afterItems:  # 阅读顺序在后的 item 整体平移
+            other._s = self._snap_px(other._s + delta)
+            self._place(other)
         self._total = self._snap_px(self._total + delta)
 
         # ---- 补偿：视口顶那一行像素原地不动 ----

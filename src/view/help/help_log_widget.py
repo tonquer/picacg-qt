@@ -23,8 +23,10 @@ class HelpLogWidget(QWidget, Ui_HelpLogWidget):
         self.buttonGroup.setId(self.warnButton, logging.WARN)
         self.buttonGroup.setId(self.infoButton, logging.INFO)
         self.buttonGroup.setId(self.debugButton, logging.DEBUG)
+        self.buttonGroup.buttonClicked.connect(lambda *_: Log.UpdateLoggingLevel())
         self.textBrowser.setReadOnly(True)
         self.textBrowser.setOpenExternalLinks(True)
+        self.textBrowser.document().setMaximumBlockCount(2000)
         self.logMsg.connect(self.AddLog)
         Log.InstallFilter(self)
         self.defaultColor = None
@@ -34,7 +36,17 @@ class HelpLogWidget(QWidget, Ui_HelpLogWidget):
         self.runButton.clicked.connect(self.RunCode)
         self.setWindowIcon(self.style().standardIcon(QStyle.SP_MessageBoxInformation))
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        Log.UpdateLoggingLevel()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        Log.UpdateLoggingLevel()
+
     def write(self, levelNo, info):
+        if self.isHidden():
+            return
         self.logMsg.emit(levelNo, info)
 
     def AddLog(self, logLevel, logData):
@@ -54,10 +66,9 @@ class HelpLogWidget(QWidget, Ui_HelpLogWidget):
         self.textBrowser.moveCursor(QTextCursor.Start)
         if not color:
             color = "#ff4081"
-        #     logData = "<font color=#1661ab>{}</font>".format(logData)
-            self.textBrowser.setTextColor(color)
-        else:
             self.textBrowser.setTextColor(self.defaultColor)
+        else:
+            self.textBrowser.setTextColor(QColor(color))
 
         pattern = re.compile(r'http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\(\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+')
         urls = re.findall(pattern, logData)

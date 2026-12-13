@@ -1,4 +1,5 @@
 import os
+import shutil
 import uuid
 
 import smbclient
@@ -141,20 +142,16 @@ class SmbV3Client(UpLoadBase):
             fileName = os.path.basename(localPath)
             remoteFile = self._BuildUncPath(*parts, fileName)
             with open(localPath, "rb") as local_file:
-                data = local_file.read()
+                openKwargs = {
+                    "mode": "wb+",
+                    "username": self.username,
+                    "password": self.password,
+                    "connection_timeout": 5,
+                }
                 if self.port:
-                    with smbclient.open_file(remoteFile,
-                                    mode="wb+",
-                                    port=self.port,
-                                    username=self.username,
-                                    password=self.password, connection_timeout=5) as fd:
-                        fd.write(data)
-                else:
-                    with smbclient.open_file(remoteFile,
-                                             mode="wb+",
-                                             username=self.username,
-                                             password=self.password, connection_timeout=5) as fd:
-                        fd.write(data)
+                    openKwargs["port"] = self.port
+                with smbclient.open_file(remoteFile, **openKwargs) as fd:
+                    shutil.copyfileobj(local_file, fd, length=1024 * 1024)
             os.remove(localPath)
             return Str.Ok
         except Exception as es:

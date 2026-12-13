@@ -11,6 +11,27 @@ on:
 
 jobs:
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+        cache-dependency-path: src/requirements_nosr.txt
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r src/requirements_nosr.txt
+    - name: Compile and run unit tests
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        python -m compileall -q src script tests
+        python -m unittest discover -s tests -v
+
   macos:
     runs-on: macos-latest
     env:
@@ -36,7 +57,6 @@ jobs:
         python build_universal2.py pillow_avif_plugin
         python build_universal2.py cffi 2.1.1
         python build_universal2.py curl_cffi 0.16.3
-        python build_universal2.py pyyaml 6.0.3
         pip install *.whl
         cd ..
 
@@ -53,7 +73,7 @@ jobs:
         cp ../res/icon/Icon.icns ./
         pyinstaller --target-architecture=universal2 --clean --onedir --name PicACG \
             --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
+            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \
@@ -104,7 +124,7 @@ jobs:
         cp lib\qavif6.dll $imageformatsPath"\"
 
         Invoke-WebRequest -Uri "https://github.com/upx/upx/releases/download/v5.0.1/upx-5.0.1-win64.zip" -OutFile "upx.zip"
-        Expand-Archive -Path "upx.zip" -DestinationPath "D:\"
+        Expand-Archive -Path "upx.zip" -DestinationPath "$env:RUNNER_TEMP\upx" -Force
         Remove-Item "upx.zip"
 
     - name: Build
@@ -130,20 +150,18 @@ jobs:
           $vsBinArgs += @("--add-binary", "$found;.")
         }
 
-        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
+        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
         mv dist bika
         Copy-Item -Verbose -Recurse -Path db -Destination bika/
         cp ..\LICENSE bika\
         cp ..\CHANGELOG bika\
+        7z a -r "..\$($Env:PACKAGENAME + '.zip')" "bika"
         cd ..
-        mkdir ${{ env.PACKAGENAME }}
-        mv src\bika ${{ env.PACKAGENAME }}
-        7z a -r "$($Env:PACKAGENAME + '.zip')" "bika"
     - name: Upload
       uses: actions/upload-artifact@v4
       with:
         name: ${{ env.PACKAGENAME }}
-        path: ${{ env.PACKAGENAME }}
+        path: ${{ env.PACKAGENAME }}.zip
         retention-days: 7
 
   ubuntu-appimage:
@@ -172,9 +190,11 @@ jobs:
         cd .. 
         
         cd dist       
+        rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
         cp -r ../../res/appimage/* picacg.AppRun/
         cp -r ../../res/icon/logo_round.png picacg.AppRun/PicACG.png
+        find start -name "libxkbcommon*" -delete
         cp -r start/* picacg.AppRun/usr/bin/
         cp -r ../db  picacg.AppRun/
 

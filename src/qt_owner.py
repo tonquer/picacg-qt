@@ -97,6 +97,8 @@ class QtOwner(Singleton):
 
         self.downFmtRule = {}
         self.convertFmtRule = {}
+        self._downFmtLoaded = False
+        self._convertFmtLoaded = False
         self.allSupportFmt = set()
 
         self._iconsInitialized = False
@@ -215,14 +217,17 @@ class QtOwner(Singleton):
     def UpdateDownFmtRule(self):
         from config.setting import Setting
         self.downFmtRule = {}
+        self._downFmtLoaded = True
         if not Setting.DownloadConvertFmt.value:
-            self.downFmtRule = {}
             return
         for v in Setting.DownloadConvertFmt.value.split(":"):
             v2 = v.split(",")
             if len(v2) < 3:
                 continue
-            indexType = int(v2[0])  # 0=all , 1=down, 2=convert
+            try:
+                indexType = int(v2[0])  # 0=all , 1=down, 2=convert
+            except ValueError:
+                continue
             if indexType == 2:
                 continue
             format1 = v2[1]
@@ -230,7 +235,7 @@ class QtOwner(Singleton):
             self.downFmtRule[format1] = toFormat
 
     def GetDownFmtRule(self, oldFmt):
-        if not self.downFmtRule:
+        if not self._downFmtLoaded:
             self.UpdateDownFmtRule()
 
         if oldFmt in self.downFmtRule:
@@ -242,14 +247,17 @@ class QtOwner(Singleton):
     def UpdateConvertFmtRule(self):
         from config.setting import Setting
         self.convertFmtRule = {}
+        self._convertFmtLoaded = True
         if not Setting.DownloadConvertFmt.value:
-            self.convertFmtRule = {}
             return
         for v in Setting.DownloadConvertFmt.value.split(":"):
             v2 = v.split(",")
             if len(v2) < 3:
                 continue
-            indexType = int(v2[0])  # 0=all , 1=down, 2=convert
+            try:
+                indexType = int(v2[0])  # 0=all , 1=down, 2=convert
+            except ValueError:
+                continue
             if indexType == 1:
                 continue
             format1 = v2[1]
@@ -257,8 +265,7 @@ class QtOwner(Singleton):
             self.convertFmtRule[format1] = toFormat
 
     def GetConvertFmtRule(self, oldFmt):
-        from config.setting import Setting
-        if not self.convertFmtRule:
+        if not self._convertFmtLoaded:
             self.UpdateConvertFmtRule()
         if oldFmt in self.convertFmtRule:
             return self.convertFmtRule.get(oldFmt)
@@ -699,17 +706,17 @@ class QtOwner(Singleton):
             from config.setting import Setting
             from PySide6.QtGui import QFont
             f = QFont()
-            from tools.langconv import Converter
-            if Converter('zh-hans').convert(Setting.FontName.value) == "默认":
+            defaultLabels = ("默认", "默認")
+            if Setting.FontName.value in defaultLabels:
                 Setting.FontName.InitValue("", "FontName")
 
             if not Setting.FontName.value and sys.platform == "win32":
                 Setting.FontName.InitValue("微软雅黑", "FontName")
 
-            if Converter('zh-hans').convert(str(Setting.FontSize.value)) == "默认":
+            if str(Setting.FontSize.value) in defaultLabels:
                 Setting.FontSize.InitValue("", "FontSize")
 
-            if Converter('zh-hans').convert(str(Setting.FontStyle.value)) == "默认":
+            if str(Setting.FontStyle.value) in defaultLabels:
                 Setting.FontStyle.InitValue(0, "FontStyle")
 
             if not Setting.FontName.value and not Setting.FontSize.value and not Setting.FontStyle.value:

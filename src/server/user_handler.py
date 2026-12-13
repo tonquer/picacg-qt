@@ -296,7 +296,12 @@ class DownloadBookHandler(object):
                     buf = bytearray()
                     send = 0
                     now = time.time()
+                    cancelCheck = getattr(task, "cancelCheck", None)
+                    cancelled = False
                     async for chunk in r.aiter_content():
+                        if cancelCheck and cancelCheck():
+                            cancelled = True
+                            break
                         buf.extend(chunk)
                         chunkLen = len(chunk)
                         totalSize += chunkLen
@@ -307,9 +312,13 @@ class DownloadBookHandler(object):
                                 TaskBase.taskObj.downloadBack.emit(backData.backParam, send, expectedSize, b"")
                             send = 0
                             now = cur
+                    if cancelled:
+                        del buf
+                        return
                     streamFinished = True
 
                     data = bytes(buf)
+                    del buf
                     fileSize = len(data)
                     isSpacePic = len(data) == 0
                     if send > 0 and backData.backParam:
@@ -341,8 +350,11 @@ class DownloadBookHandler(object):
                         TaskBase.taskObj.downloadBack.emit(backData.backParam, -backData.status, fileSize, b"")
                     return
 
-            # Log.Info("size:{}, url:{}".format(ToolUtil.GetDownloadSize(fileSize), backData.req.url))
-            _, _, mat, isAni = ToolUtil.GetPictureSize(data)
+            # 在工作线程探测图片尺寸，避免阻塞 AsyncIO 事件循环，并透传给主线程避免重复解码
+            w, h, mat, isAni = await asyncio.to_thread(ToolUtil.GetPictureSize, data)
+            if backData.backParam and not isSpacePic:
+                from task.task_download import TaskDownload
+                TaskDownload().SetPicMeta(backData.backParam, (w, h, mat, isAni))
             if config.IsUseCache and len(data) > 0:
                 try:
                     if backData.req.cachePath:

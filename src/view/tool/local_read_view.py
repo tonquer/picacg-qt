@@ -153,7 +153,12 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
 
     def SearchTextChange(self, text):
         self.searchText = text
-        self.InitBook()
+        self.bookList.clear()
+        if not self.allBookInfos:
+            self.InitBook()
+            return
+        self.ResetSortBookIds()
+        self.ShowPages()
 
     def Init(self):
         self.categoryBook, self.bookCategory = self.db.LoadCategory()
@@ -193,8 +198,11 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
             allBookId = self.categoryBook.get(self.curSelectCategory, [])
         else:
             allBookId = self.allBookInfos.keys()
-        allBookId2 = self.db.Search(self.searchText)
-        showIds = list(set(allBookId) & set(allBookId2))
+        if self.searchText:
+            needle = self.searchText.lower()
+            showIds = {bid for bid in allBookId if bid in self.allBookInfos and needle in (self.allBookInfos[bid].title or "").lower()}
+        else:
+            showIds = set(allBookId)
         self.sortAllBookIds = []
         allBookInfos = []
         for i in showIds:

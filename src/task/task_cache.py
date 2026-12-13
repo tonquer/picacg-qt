@@ -382,8 +382,13 @@ class TaskCache(TaskBase, QtTaskBase):
                 Log.Debug("fetch cache info, taskId:{}, key:{}, path:{}, size:{}".format(taskId, key, data.path, len(file.data)))
                 return
 
-        Server().Download(req.DownloadBookReq(data.url, data.loadPath, data.cachePath, data.savePath, data.isReload,
-                                              resetCnt=resetCnt), backParams=taskId)
+        from task.task_download import TaskDownload
+        Server().Download(
+            req.DownloadBookReq(data.url, data.loadPath, data.cachePath, data.savePath, data.isReload,
+                                resetCnt=resetCnt),
+            backParams=taskId,
+            cancelCheck=lambda tid=taskId: TaskDownload()._GetTask(tid) is None,
+        )
 
     @time_me
     def AddConvertFromCache(self, data):
@@ -567,11 +572,30 @@ class TaskCache(TaskBase, QtTaskBase):
                             file.tick = mtime
                             file.ttl = (file.tick + self.diskSaveSecond) - now
                             if file.ttl <= 0 or file.size > self.diskCache.maxsize:
-                                self._EvictDiskEntry(file.key, file.path)
+                                try:
+                                    if os.path.isfile(file.path):
+                                        os.remove(file.path)
+                                except OSError:
+                                    pass
                                 continue
                             scannedFiles.append(file)
-            scannedFiles.sort(key=lambda f: f.tick)
+            # 先按时间倒序保留在容量上限内的最新文件，直接删除超限旧文件，避免填充 diskCache 时逐条触发 SQLite 删除提交
+            scannedFiles.sort(key=lambda f: f.tick, reverse=True)
+            keptFiles = []
+            accSize = 0
+            maxSize = self.diskCache.maxsize
             for file in scannedFiles:
+                if accSize + file.size <= maxSize:
+                    keptFiles.append(file)
+                    accSize += file.size
+                else:
+                    try:
+                        if os.path.isfile(file.path):
+                            os.remove(file.path)
+                    except OSError:
+                        pass
+            keptFiles.reverse()
+            for file in keptFiles:
                 self.diskCache[file.key] = file
             allFiles = list(self.diskCache.values())
             self.__diskDB.AddAll(allFiles)

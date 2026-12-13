@@ -1,6 +1,14 @@
 import sys
 from functools import partial
 
+if sys.platform == "win32":
+    try:
+        import ctypes.wintypes as _wintypes
+    except Exception:
+        _wintypes = None
+else:
+    _wintypes = None
+
 from PySide6 import QtCore
 from PySide6.QtCore import Qt, QEvent, QPoint, Signal, QTimer, QSize
 from PySide6.QtGui import QIcon, QMouseEvent, QGuiApplication, QFont, QImageReader
@@ -502,16 +510,8 @@ class MainView(Main, QtTaskBase):
     #     return super(self.__class__, self).changeEvent(ev)
 
     def nativeEvent(self, eventType, message):
-        # print(eventType, message)
-        if eventType == "windows_generic_MSG":
-            try:
-                from ctypes.wintypes import POINT
-                import ctypes.wintypes
-            except Exception as es:
-                return super(self.__class__, self).nativeEvent(eventType, message)
-
-            msg = ctypes.wintypes.MSG.from_address(message.__int__())
-            # print(msg.message, self.GetWinSysColor())
+        if eventType == "windows_generic_MSG" and _wintypes is not None:
+            msg = _wintypes.MSG.from_address(message.__int__())
             if msg.message == 26 and Setting.ThemeIndex.value == 0:
                 self.settingView.SetTheme()
 

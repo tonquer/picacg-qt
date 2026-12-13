@@ -224,6 +224,9 @@ class MiniNodeTileFrame(QFrame):
         只更新数据，不触发重绘；界面由 2 秒刷新定时器统一重绘。
         传 None 表示暂无数据（显示 --）。
         """
+        if total_bytes is None:
+            self.traffic_total = None
+            return
         if not self.traffic_total:
             self.traffic_total = 0
         self.traffic_total += max(0, int(total_bytes))
@@ -246,6 +249,20 @@ class MiniNodeTileFrame(QFrame):
         avg = self.average_latency()
         loss_rate = self.loss_rate()
         samples = self.valid_samples()
+        traffic_text = format_traffic(self.traffic_total)
+        ping_text = "--" if not self.history else ("超时" if avg is None else f"{avg:.0f}ms")
+        loss_text = "0% loss" if loss_rate == 0 else f"{loss_rate:.0f}% loss"
+        render_key = (
+            self.current_theme,
+            accent_palette['accent'],
+            ping_text,
+            loss_text,
+            traffic_text,
+            tuple(self.history),
+        )
+        if getattr(self, "_last_render_key", None) == render_key:
+            return
+        self._last_render_key = render_key
 
         # 未开始测试 / 刚清空
         if not self.history:
@@ -263,7 +280,7 @@ class MiniNodeTileFrame(QFrame):
             )
         # 最近 N 条的平均延迟（正常可用区间跟随主题强调色，慢延迟和严重延迟分级提示）
         else:
-            self.lbl_ping.setText(f"{avg:.0f}ms")
+            self.lbl_ping.setText(ping_text)
             if avg < 800:
                 dot_color = accent_palette['accent']
                 text_color = accent_palette['accent_text']
@@ -281,18 +298,18 @@ class MiniNodeTileFrame(QFrame):
 
         # 丢包率（同样按最近 N 条统计）
         if loss_rate == 0:
-            self.lbl_loss.setText("0% loss")
+            self.lbl_loss.setText(loss_text)
             self.lbl_loss.setStyleSheet(
                 f"color: {palette['loss_normal']}; font-size: 9px; font-family: Consolas; background-color: transparent;"
             )
         else:
-            self.lbl_loss.setText(f"{loss_rate:.0f}% loss")
+            self.lbl_loss.setText(loss_text)
             self.lbl_loss.setStyleSheet(
                 f"color: {palette['status_down']}; font-size: 9px; font-weight: bold; font-family: Consolas; background-color: transparent;"
             )
 
         # 总流量（外部注入，单位自适应；只做数据展示，不参与延迟/丢包计算）
-        self.lbl_traffic.setText(format_traffic(self.traffic_total))
+        self.lbl_traffic.setText(traffic_text)
         self.lbl_traffic.setStyleSheet(
             f"color: {palette['ping_default']}; font-size: 8px; font-family: Consolas; background-color: transparent;"
         )

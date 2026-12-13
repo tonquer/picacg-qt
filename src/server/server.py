@@ -32,7 +32,7 @@ def handler(request):
 
 
 class Task(object):
-    def __init__(self, request, backParam="", cacheAndLoadPath="", loadPath=""):
+    def __init__(self, request, backParam="", cacheAndLoadPath="", loadPath="", cancelCheck=None):
         self.req = request
         self.res = None
         self.localParam = None
@@ -42,6 +42,7 @@ class Task(object):
         self.status = Status.Ok
         self.cacheAndLoadPath = cacheAndLoadPath
         self.loadPath = loadPath
+        self.cancelCheck = cancelCheck
         self.index = 0
 
     @property
@@ -166,9 +167,9 @@ class Server(Singleton):
             return self._runner.Enqueue(queueName, task)
         return self._runner.RunSync(self._SendSync(task, index))
 
-    def Download(self, request, token="", backParams="", cacheAndLoadPath="", loadPath="", isASync=True):
+    def Download(self, request, token="", backParams="", cacheAndLoadPath="", loadPath="", isASync=True, cancelCheck=None):
         self._PrepareRequest(request)
-        task = Task(request, backParams, cacheAndLoadPath, loadPath)
+        task = Task(request, backParams, cacheAndLoadPath, loadPath, cancelCheck=cancelCheck)
         if isASync:
             self._runner.Enqueue("download", task)
         else:
@@ -177,7 +178,7 @@ class Server(Singleton):
     def ReDownload(self, task: Task):
         task.localParam = None
         task._session = None
-        newTask = Task(task.req, task.backParam, task.cacheAndLoadPath, task.loadPath)
+        newTask = Task(task.req, task.backParam, task.cacheAndLoadPath, task.loadPath, cancelCheck=task.cancelCheck)
         self._runner.Enqueue("download", newTask)
 
     def TestSpeed(self, request, bakParams=""):
@@ -363,8 +364,12 @@ class Server(Singleton):
     async def _Download(self, task: Task, index: int, sessionPool: AsyncSessionPool):
         entry = None
         try:
+            if task.cancelCheck and task.cancelCheck():
+                return
             task.req.resetCnt -= 1
             if await self._TryLoadCache(task, index):
+                return
+            if task.cancelCheck and task.cancelCheck():
                 return
 
             if QtOwner().isOfflineModel:

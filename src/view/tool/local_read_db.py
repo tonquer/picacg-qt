@@ -48,6 +48,8 @@ class LocalReadDb(object):
         try:
             with self._lock, self.db:
                 self.db.execute(sql)
+                self.db.execute("create index if not exists idx_local_book_main_id on local_book(main_id)")
+                self.db.execute("create index if not exists idx_local_category_book_id on local_category(book_id)")
         except Exception as es:
             Log.Error(es)
 

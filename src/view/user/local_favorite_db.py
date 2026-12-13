@@ -62,7 +62,8 @@ class LocalFavoriteDb(object):
                         fid int,\
                         bookId varchar\
                         )\
-                        """
+                        """,
+            "create index if not exists idx_favorite_fid_bookId on favorite_fid(bookId)",
         ]
         for sql in sqlList:
             query = QSqlQuery(self.db)

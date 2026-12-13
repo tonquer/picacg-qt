@@ -26,6 +26,9 @@ class SwitchButton(QWidget):
         self._ani = QPropertyAnimation(self, b"knobPos", self)
         self._ani.setDuration(150)
         self._ani.setEasingCurve(QEasingCurve.OutCubic)
+        self._labelFont = QFont('Microsoft YaHei UI')
+        self._labelFont.setPixelSize(11)
+        self._labelFont.setWeight(QFont.Weight.DemiBold)
 
     def _getKnobPos(self):
         return self._knobPos
@@ -39,6 +42,8 @@ class SwitchButton(QWidget):
     def mousePressEvent(self, event):
         """鼠标点击事件：用于切换按钮状态"""
         super(SwitchButton, self).mousePressEvent(event)
+        if event.button() != Qt.LeftButton:
+            return
 
         state = not self.state
         self.SetState(state, animate=True)
@@ -69,10 +74,7 @@ class SwitchButton(QWidget):
         isDark = Setting.ThemeIndex.autoValue == 1
         primary = QColor(QtOwner().GetThemeColorList(0))
 
-        font = QFont('Microsoft YaHei UI')
-        font.setPixelSize(11)
-        font.setWeight(QFont.Weight.DemiBold)
-        painter.setFont(font)
+        painter.setFont(self._labelFont)
 
         # 背景轨道
         if self.state:

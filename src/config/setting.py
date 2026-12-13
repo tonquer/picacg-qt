@@ -265,24 +265,34 @@ class Setting:
             Setting.SavePath.SetValue(Setting.GetDataPath())
         return
 
+    _qsettings = None
+    _qsettingsPath = None
+
+    @staticmethod
+    def _GetQSettings():
+        path = os.path.join(Setting.GetConfigPath(), "config.ini")
+        if Setting._qsettings is None or Setting._qsettingsPath != path:
+            from PySide6.QtCore import QSettings
+            Setting._qsettings = QSettings(path, QSettings.IniFormat)
+            Setting._qsettingsPath = path
+        return Setting._qsettings
+
     @staticmethod
     def SaveSetting():
-        path = os.path.join(Setting.GetConfigPath(), "config.ini")
-        from PySide6.QtCore import QSettings
-        settings = QSettings(path, QSettings.IniFormat)
+        settings = Setting._GetQSettings()
         for name in dir(Setting):
             setItem = getattr(Setting, name)
             if isinstance(setItem, SettingValue):
                 settings.setValue(setItem.tag + "/" + name, setItem.setV)
+        settings.sync()
         return
 
     @staticmethod
     def SaveSettingV(setItem):
-        path = os.path.join(Setting.GetConfigPath(), "config.ini")
-        from PySide6.QtCore import QSettings
-        settings = QSettings(path, QSettings.IniFormat)
         if isinstance(setItem, SettingValue) and setItem.name:
+            settings = Setting._GetQSettings()
             settings.setValue(setItem.tag + "/" + setItem.name, setItem.setV)
+            settings.sync()
 
     @staticmethod
     def Init():
@@ -304,7 +314,7 @@ class Setting:
     def _xdgDir(envName, default, *subdirs):
         if sys.platform == "win32":
             return "data"
-        base = os.environ.get(envName, os.path.join(os.path.expanduser("~"), default))
+        base = os.environ.get(envName) or os.path.join(os.path.expanduser("~"), default)
         return os.path.join(base, "picacg-qt", *subdirs)
 
     @staticmethod

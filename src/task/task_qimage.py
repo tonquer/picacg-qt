@@ -40,11 +40,16 @@ def _decode_bytes_to_qimage(data: bytes, tw: int = 0, th: int = 0) -> QImage:
                 im.mode in ("RGBA", "LA", "PA")
                 or (im.mode == "P" and "transparency" in im.info)
             )
+            if not has_alpha:
+                im_rgb = im.convert("RGB") if im.mode != "RGB" else im
+                w, h = im_rgb.width, im_rgb.height
+                raw = im_rgb.tobytes("raw", "RGB")
+                return QImage(raw, w, h, w * 3, QImage.Format_RGB888).copy()
             im_rgba = im.convert("RGBA") if im.mode != "RGBA" else im
             w, h = im_rgba.width, im_rgba.height
             if sys.byteorder == "little":
                 raw = im_rgba.tobytes("raw", "BGRA")
-                fmt = QImage.Format_ARGB32 if has_alpha else QImage.Format_RGB32
+                fmt = QImage.Format_ARGB32
             else:
                 raw = im_rgba.tobytes("raw", "RGBA")
                 fmt = QImage.Format_RGBA8888
@@ -78,7 +83,7 @@ class TaskQImage(TaskBase):
         self.taskObj.imageBack.connect(self.HandlerTask)
         self.threadNum = 4
         self.threadList = []
-        for i in range(self.threadNum+1):
+        for i in range(self.threadNum):
             thread = threading.Thread(target=self.Run)
             thread.name = "Task-" + str(self.__class__.__name__)+str(i)
             thread.daemon = True
@@ -86,7 +91,7 @@ class TaskQImage(TaskBase):
             self.threadList.append(thread)
 
     def Stop(self):
-        for i in range(self.threadNum+1):
+        for i in range(self.threadNum):
             self._inQueue.put("")
         return
 
@@ -127,6 +132,7 @@ class TaskQImage(TaskBase):
             except Exception as es:
                 Log.Error(es)
             finally:
+                info.data = b""
                 self.taskObj.imageBack.emit(taskId, newQ)
 
     def AddQImageTask(self, data, radio, toW, toH, model, callBack=None, backParam=None, cleanFlag=None):

@@ -1,9 +1,8 @@
 import re
 
-from PySide6.QtCore import QStringListModel, QPoint
+from PySide6.QtCore import QStringListModel, QPoint, QTimer
 from PySide6.QtGui import Qt
-from PySide6.QtWidgets import QLineEdit, QLabel, QWidget, \
-    QHBoxLayout
+from PySide6.QtWidgets import QLineEdit, QWidget
 
 from interface.ui_line_edit_help_widget import Ui_LineEditHelp
 from qt_owner import QtOwner
@@ -35,14 +34,15 @@ class SearchLineEdit(QLineEdit):
         # self.setFocusPolicy(proxy)
         # self.widget.setFocusPolicy(Qt.NoFocus)
         self.widget.setWindowFlags(Qt.ToolTip)
-        self.qLabel = QLabel("asdasdasdasd")
-        self.hLayout = QHBoxLayout(self.widget)
-        self.hLayout.addWidget(self.qLabel)
 
-        # self.model = QWidgetListModel(self)
-        # self.listView.setWindowFlags(Qt.ToolTip)
         self.words = []
         self.cacheWords = []
+        self._zhHansConv = None
+        self._pendingCompleterText = ""
+        self._completerTimer = QTimer(self)
+        self._completerTimer.setSingleShot(True)
+        self._completerTimer.setInterval(120)
+        self._completerTimer.timeout.connect(self._applyCompleter)
         self.model = QStringListModel(self)
         self.listView.setModel(self.model)
         self.textChanged.connect(self.setCompleter)
@@ -119,36 +119,46 @@ class SearchLineEdit(QLineEdit):
 
     def setCompleter(self, strings):
         if not strings:
+            self._completerTimer.stop()
             # 显示搜索历史
             self.model.setStringList(self.cacheWords)
             return
 
         if self.isNotReload:
             return
+        self._pendingCompleterText = strings
+        self._completerTimer.start()
+
+    def _applyCompleter(self):
+        strings = self._pendingCompleterText
+        if not strings or self.isNotReload:
+            return
         strings = strings.upper()
 
-        strings2 = re.split('&|\|', strings)
+        strings2 = re.split(r'&|\|', strings)
         strings = strings2.pop() if len(strings2) > 0 else ""
+        if not strings:
+            self.model.setStringList(self.cacheWords)
+            return
         isSelf = False
-        strings = Converter('zh-hans').convert(strings)
+        if self._zhHansConv is None:
+            self._zhHansConv = Converter('zh-hans')
+        strings = self._zhHansConv.convert(strings)
         matchIndex = {}
         for data in self.words:
-            assert isinstance(data, str)
             if strings == data:
                 isSelf = True
-
             else:
                 index = data.find(strings)
                 if index < 0:
                     continue
                 matchIndex[data] = index
-        datas = list(matchIndex.keys())
-        datas.sort(key=matchIndex.get)
+        datas = sorted(matchIndex.keys(), key=matchIndex.get)[:80]
 
         if isSelf:
             datas.insert(0, strings)
         if strings.isdigit():
-            datas.insert(0, "pica"+strings)
+            datas.insert(0, "pica" + strings)
         self.model.setStringList(datas)
 
     def keyReleaseEvent(self, ev):

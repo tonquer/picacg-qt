@@ -189,12 +189,15 @@ class TaskUpload(TaskBase, QtTaskBase):
             tmpZipPath = f"{zipFileName}.{os.getpid()}.{threading.get_ident()}.tmp"
             with zipfile.ZipFile(tmpZipPath, "w") as zip_file:
                 picNum = 0
+                compressedExts = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".gif", ".apng"}
                 with os.scandir(srcDirPath) as entries:
                     for item in entries:
                         if item.is_file():
                             picNum += 1
                             arcname = os.path.basename(item.path)
-                            zip_file.write(item.path, arcname=arcname, compress_type=zipfile.ZIP_DEFLATED)
+                            ext = os.path.splitext(arcname)[1].lower()
+                            cType = zipfile.ZIP_STORED if ext in compressedExts else zipfile.ZIP_DEFLATED
+                            zip_file.write(item.path, arcname=arcname, compress_type=cType)
 
                 if task.bookId and nasInfo.isCbz:
                     bookInfo = BookMgr().GetBook(task.bookId)

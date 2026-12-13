@@ -1053,39 +1053,23 @@ class ToolUtil(object):
     @staticmethod
     def IsipAddress(hostname) -> bool:
         if isinstance(hostname, bytes):
-            # IDN A-label bytes are ASCII compatible.
-            hostname = hostname.decode("ascii")
-        _IPV4_PAT = r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}"
-        _IPV4_RE = re.compile("^" + _IPV4_PAT + "$")
-        _HEX_PAT = "[0-9A-Fa-f]{1,4}"
-        _LS32_PAT = "(?:{hex}:{hex}|{ipv4})".format(hex=_HEX_PAT, ipv4=_IPV4_PAT)
-        _subs = {"hex": _HEX_PAT, "ls32": _LS32_PAT}
-        _variations = [
-            #                            6( h16 ":" ) ls32
-            "(?:%(hex)s:){6}%(ls32)s",
-            #                       "::" 5( h16 ":" ) ls32
-            "::(?:%(hex)s:){5}%(ls32)s",
-            # [               h16 ] "::" 4( h16 ":" ) ls32
-            "(?:%(hex)s)?::(?:%(hex)s:){4}%(ls32)s",
-            # [ *1( h16 ":" ) h16 ] "::" 3( h16 ":" ) ls32
-            "(?:(?:%(hex)s:)?%(hex)s)?::(?:%(hex)s:){3}%(ls32)s",
-            # [ *2( h16 ":" ) h16 ] "::" 2( h16 ":" ) ls32
-            "(?:(?:%(hex)s:){0,2}%(hex)s)?::(?:%(hex)s:){2}%(ls32)s",
-            # [ *3( h16 ":" ) h16 ] "::"    h16 ":"   ls32
-            "(?:(?:%(hex)s:){0,3}%(hex)s)?::%(hex)s:%(ls32)s",
-            # [ *4( h16 ":" ) h16 ] "::"              ls32
-            "(?:(?:%(hex)s:){0,4}%(hex)s)?::%(ls32)s",
-            # [ *5( h16 ":" ) h16 ] "::"              h16
-            "(?:(?:%(hex)s:){0,5}%(hex)s)?::%(hex)s",
-            # [ *6( h16 ":" ) h16 ] "::"
-            "(?:(?:%(hex)s:){0,6}%(hex)s)?::",
-        ]
-        _IPV6_PAT = "(?:" + "|".join([x % _subs for x in _variations]) + ")"
-        _UNRESERVED_PAT = r"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._\-~"
-        _ZONE_ID_PAT = "(?:%25|%)(?:[" + _UNRESERVED_PAT + "]|%[a-fA-F0-9]{2})+"
-        _IPV6_ADDRZ_PAT = r"\[" + _IPV6_PAT + r"(?:" + _ZONE_ID_PAT + r")?\]"
-        _BRACELESS_IPV6_ADDRZ_RE = re.compile("^" + _IPV6_ADDRZ_PAT[2:-2] + "$")
-        return bool(_IPV4_RE.match(hostname) or _BRACELESS_IPV6_ADDRZ_RE.match(hostname))
+            try:
+                hostname = hostname.decode("ascii")
+            except UnicodeDecodeError:
+                return False
+        if not isinstance(hostname, str) or not hostname:
+            return False
+        candidate = hostname.strip()
+        if candidate.startswith("[") and candidate.endswith("]"):
+            candidate = candidate[1:-1]
+        # 兼容 IPv6 zone id（如 fe80::1%eth0 或 fe80::1%25eth0）
+        if "%" in candidate:
+            candidate = candidate.split("%", 1)[0]
+        try:
+            ipaddress.ip_address(candidate)
+            return True
+        except ValueError:
+            return False
 
     @staticmethod
     def HasIpv6() -> bool:

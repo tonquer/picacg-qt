@@ -252,20 +252,26 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         return
 
     def IsInFilter(self, categoryList, tagList, title):
-        categoryList2 = Converter('zh-hans').convert(categoryList)
-        tagList2 = Converter('zh-hans').convert(tagList)
-        title2 = Converter('zh-hans').convert(title)
-        if Setting.IsForbidCategory.value:
+        if not self.allFilterStr:
+            return False
+        conv = getattr(self, "_zhHansConv", None)
+        if conv is None:
+            conv = Converter('zh-hans')
+            self._zhHansConv = conv
+        if Setting.IsForbidCategory.value and categoryList:
+            categoryList2 = conv.convert(categoryList)
             for v in re.split(r"[,，]", categoryList2):
                 if v in self.allFilterStr:
                     return True
 
-        if Setting.IsForbidTag.value:
+        if Setting.IsForbidTag.value and tagList:
+            tagList2 = conv.convert(tagList)
             for v in re.split(r"[,，]", tagList2):
                 if v in self.allFilterStr:
                     return True
 
-        if Setting.IsForbidTitle.value:
+        if Setting.IsForbidTitle.value and title:
+            title2 = conv.convert(title)
             for v in self.allFilterStr:
                 if v in title2:
                     return True

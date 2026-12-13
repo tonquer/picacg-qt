@@ -152,3 +152,7 @@ data/batch_sr_tool.db
 data/favorite.db
 data/local_read.db
 data/nas.db
+data/*.db
+logs/
+.codegraph/
+codegraph.json
