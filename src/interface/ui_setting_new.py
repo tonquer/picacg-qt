@@ -15,10 +15,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QCommandLinkButton,
-    QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QRadioButton, QSizePolicy, QSpacerItem,
-    QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
+    QCommandLinkButton, QFrame, QHBoxLayout, QLabel,
+    QLineEdit, QPushButton, QRadioButton, QSizePolicy,
+    QSpacerItem, QToolButton, QVBoxLayout, QWidget)
 
 from component.box.wheel_combo_box import WheelComboBox
 from component.box.wheel_double_spin_box import WheelDoubleSpinBox
@@ -177,6 +177,29 @@ class Ui_SettingNew(object):
         self.themeButton1.setObjectName(u"themeButton1")
 
         self.verticalLayout_5.addWidget(self.themeButton1)
+
+        self.label_theme_color = QLabel(self.frame_2)
+        self.label_theme_color.setObjectName(u"label_theme_color")
+        self.label_theme_color.setMaximumSize(QSize(16777215, 21))
+        self.label_theme_color.setFont(font1)
+
+        self.verticalLayout_5.addWidget(self.label_theme_color)
+
+        self.horizontalLayout_theme_color = QHBoxLayout()
+        self.horizontalLayout_theme_color.setObjectName(u"horizontalLayout_theme_color")
+        self.colorBox = QComboBox(self.frame_2)
+        self.colorBox.addItem("")
+        self.colorBox.addItem("")
+        self.colorBox.setObjectName(u"colorBox")
+
+        self.horizontalLayout_theme_color.addWidget(self.colorBox)
+
+        self.horizontalSpacer_theme_color = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_theme_color.addItem(self.horizontalSpacer_theme_color)
+
+
+        self.verticalLayout_5.addLayout(self.horizontalLayout_theme_color)
 
 
         self.verticalLayout_4.addWidget(self.frame_2)
@@ -1649,6 +1672,10 @@ class Ui_SettingNew(object):
         self.themeButton0.setText(QCoreApplication.translate("SettingNew", u"\u8ddf\u968f\u7cfb\u7edf", None))
         self.themeButton2.setText(QCoreApplication.translate("SettingNew", u"\u767d", None))
         self.themeButton1.setText(QCoreApplication.translate("SettingNew", u"\u9ed1", None))
+        self.label_theme_color.setText(QCoreApplication.translate("SettingNew", u"\u989c\u8272", None))
+        self.colorBox.setItemText(0, QCoreApplication.translate("SettingNew", u"\u6a59\u8272", None))
+        self.colorBox.setItemText(1, QCoreApplication.translate("SettingNew", u"\u7c89\u8272", None))
+
         self.label_lang.setText(QCoreApplication.translate("SettingNew", u"\u8bed\u8a00\uff1a", None))
         self.languageButton0.setText(QCoreApplication.translate("SettingNew", u"\u6839\u636e\u7cfb\u7edf", None))
         self.languageButton1.setText(QCoreApplication.translate("SettingNew", u"\u7b80\u4f53\u4e2d\u6587", None))

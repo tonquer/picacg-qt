@@ -43,6 +43,10 @@ class Ui_LoginNew(object):
         self.verticalLayout_3.setSpacing(12)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
         self.verticalLayout_3.setContentsMargins(-1, 9, 9, 9)
+        self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.verticalLayout_3.addItem(self.verticalSpacer)
+
         self.horizontalLayout = QHBoxLayout()
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.horizontalSpacer_2 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
@@ -52,11 +56,9 @@ class Ui_LoginNew(object):
         self.widget = QWidget(self.tab)
         self.widget.setObjectName(u"widget")
         self.verticalLayout = QVBoxLayout(self.widget)
+        self.verticalLayout.setSpacing(12)
         self.verticalLayout.setObjectName(u"verticalLayout")
-        self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-
-        self.verticalLayout.addItem(self.verticalSpacer)
-
+        self.verticalLayout.setContentsMargins(28, 28, 28, 28)
         self.label_5 = QLabel(self.widget)
         self.label_5.setObjectName(u"label_5")
 
@@ -103,10 +105,6 @@ class Ui_LoginNew(object):
 
         self.verticalLayout.addWidget(self.loginButton)
 
-        self.verticalSpacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-
-        self.verticalLayout.addItem(self.verticalSpacer_2)
-
 
         self.horizontalLayout.addWidget(self.widget)
 
@@ -116,6 +114,10 @@ class Ui_LoginNew(object):
 
 
         self.verticalLayout_3.addLayout(self.horizontalLayout)
+
+        self.verticalSpacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.verticalLayout_3.addItem(self.verticalSpacer_2)
 
         self.tabWidget.addTab(self.tab, "")
         self.tab_2 = QWidget()
@@ -652,6 +654,12 @@ class Ui_LoginNew(object):
 
         self.horizontalLayout_23 = QHBoxLayout()
         self.horizontalLayout_23.setObjectName(u"horizontalLayout_23")
+        self.dohBox = QCheckBox(self.scrollAreaWidgetContents_3)
+        self.dohBox.setObjectName(u"dohBox")
+        self.dohBox.setChecked(True)
+
+        self.horizontalLayout_23.addWidget(self.dohBox)
+
 
         self.verticalLayout_10.addLayout(self.horizontalLayout_23)
 
@@ -1034,7 +1042,8 @@ class Ui_LoginNew(object):
         QWidget.setTabOrder(self.proxy_3, self.apiTimeout)
         QWidget.setTabOrder(self.apiTimeout, self.imgTimeout)
         QWidget.setTabOrder(self.imgTimeout, self.echBox)
-        QWidget.setTabOrder(self.echBox, self.dohLine)
+        QWidget.setTabOrder(self.echBox, self.dohBox)
+        QWidget.setTabOrder(self.dohBox, self.dohLine)
         QWidget.setTabOrder(self.dohLine, self.dohTool)
         QWidget.setTabOrder(self.dohTool, self.testSpeedButton)
         QWidget.setTabOrder(self.testSpeedButton, self.radioButton_3)
@@ -1123,6 +1132,7 @@ class Ui_LoginNew(object):
 
         self.echBox.setText(QCoreApplication.translate("LoginNew", u"\u542f\u7528ECH\uff08Encrypted Client Hello\uff09", None))
         self.echTick.setText("")
+        self.dohBox.setText(QCoreApplication.translate("LoginNew", u"\u5206\u6d41\u4f7f\u7528DOH\u67e5\u8be2DNS", None))
         self.label_17.setText(QCoreApplication.translate("LoginNew", u"DOH\u5730\u5740\uff1a", None))
         self.dohTool.setText("")
         self.testSpeedButton.setText(QCoreApplication.translate("LoginNew", u"\u6d4b\u901f", None))

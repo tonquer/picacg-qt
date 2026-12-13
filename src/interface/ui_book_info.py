@@ -35,35 +35,6 @@ class Ui_BookInfo(object):
         if not BookInfo.objectName():
             BookInfo.setObjectName(u"BookInfo")
         BookInfo.resize(826, 719)
-        BookInfo.setStyleSheet(u"QToolButton\n"
-"{\n"
-"background-color:transparent;\n"
-"  border: 0px;\n"
-"  height: 0px;\n"
-"  margin: 0px;\n"
-"  padding: 0px;\n"
-"  border-right: 0px;\n"
-"  border-left: 0px;\n"
-"}\n"
-"QToolButton:hover  {\n"
-"background-color:transparent;\n"
-"  border-right: 0px;\n"
-"  border-left: 0px;\n"
-"}\n"
-"\n"
-"QToolButton:pressed  {\n"
-"background-color:transparent;\n"
-"  border-right: 0px;\n"
-"  border-left: 0px;\n"
-"}\n"
-"\n"
-"QToolButton:checked  {\n"
-"background-color:transparent;\n"
-"  border-right: 0px;\n"
-"  border-left: 0px;\n"
-"}\n"
-"QListWidget {background-color:transparent;}\n"
-"QScrollArea {background-color:transparent;}")
         self.gridLayout_2 = QGridLayout(BookInfo)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
         self.scrollArea = SmoothScrollArea(BookInfo)
@@ -77,10 +48,13 @@ class Ui_BookInfo(object):
         self.gridLayout_3 = QGridLayout()
         self.gridLayout_3.setObjectName(u"gridLayout_3")
         self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setSpacing(20)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.picture = QLabel(self.scrollAreaWidgetContents)
         self.picture.setObjectName(u"picture")
-        self.picture.setMinimumSize(QSize(300, 400))
+        self.picture.setMinimumSize(QSize(270, 360))
+        self.picture.setMaximumSize(QSize(300, 400))
+        self.picture.setAlignment(Qt.AlignCenter)
 
         self.horizontalLayout.addWidget(self.picture)
 
@@ -200,11 +174,10 @@ class Ui_BookInfo(object):
         self.autorList = TagListWidget(self.scrollAreaWidgetContents)
         self.autorList.setObjectName(u"autorList")
         self.autorList.setMaximumSize(QSize(16777215, 60))
-        self.autorList.setStyleSheet(u"background-color:transparent;")
         self.autorList.setFrameShape(QFrame.NoFrame)
         self.autorList.setProperty(u"showDropIndicator", True)
         self.autorList.setFlow(QListView.LeftToRight)
-        self.autorList.setSpacing(10)
+        self.autorList.setSpacing(0)
 
         self.horizontalLayout_11.addWidget(self.autorList)
 
@@ -225,7 +198,7 @@ class Ui_BookInfo(object):
 
         self.description = QPlainTextEdit(self.scrollAreaWidgetContents)
         self.description.setObjectName(u"description")
-        self.description.setStyleSheet(u"QPlainTextEdit {background-color:transparent;}")
+        self.description.setMaximumSize(QSize(16777215, 110))
         self.description.setReadOnly(True)
 
         self.horizontalLayout_5.addWidget(self.description)
@@ -244,24 +217,8 @@ class Ui_BookInfo(object):
         self.categoriesList = TagListWidget(self.scrollAreaWidgetContents)
         self.categoriesList.setObjectName(u"categoriesList")
         self.categoriesList.setMaximumSize(QSize(16777215, 60))
-        self.categoriesList.setStyleSheet(u"QListWidget {background-color:transparent;}\n"
-"QListWidget::item {\n"
-"    background-color:rgb(251, 239, 243);\n"
-"    color: rgb(196, 95, 125);\n"
-"	border:2px solid red;\n"
-"    border-radius: 10px;\n"
-"	border-color:rgb(196, 95, 125);\n"
-"}\n"
-"/* \u9f20\u6807\u5728\u6309\u94ae\u4e0a\u65f6\uff0c\u6309\u94ae\u989c\u8272 */\n"
-" QListWidget::item:hover \n"
-"{\n"
-"    background-color:rgb(21, 85, 154);\n"
-"    border-radius: 10px;\n"
-"    color: rgb(0, 0, 0);\n"
-"}\n"
-"")
         self.categoriesList.setFrameShape(QFrame.NoFrame)
-        self.categoriesList.setSpacing(6)
+        self.categoriesList.setSpacing(0)
 
         self.horizontalLayout_6.addWidget(self.categoriesList)
 
@@ -278,21 +235,6 @@ class Ui_BookInfo(object):
 
         self.tagList = QWidget(self.scrollAreaWidgetContents)
         self.tagList.setObjectName(u"tagList")
-        self.tagList.setStyleSheet(u"QPushButton {\n"
-"    background-color:rgb(251, 239, 243);\n"
-"    color: rgb(196, 95, 125);\n"
-"	border:2px solid red;\n"
-"    border-radius: 10px;\n"
-"	border-color:rgb(196, 95, 125);\n"
-"}\n"
-"/* \u9f20\u6807\u5728\u6309\u94ae\u4e0a\u65f6\uff0c\u6309\u94ae\u989c\u8272 */\n"
-"QPushButton:hover \n"
-"{\n"
-"    background-color:rgb(21, 85, 154);\n"
-"    border-radius: 10px;\n"
-"    color: rgb(0, 0, 0);\n"
-"}\n"
-"")
 
         self.horizontalLayout_7.addWidget(self.tagList)
 
@@ -375,7 +317,7 @@ class Ui_BookInfo(object):
         icon.addFile(u":/png/icon/icon_bookmark_off.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         icon.addFile(u":/png/icon/icon_bookmark_on.png", QSize(), QIcon.Mode.Selected, QIcon.State.On)
         self.starButton.setIcon(icon)
-        self.starButton.setIconSize(QSize(50, 50))
+        self.starButton.setIconSize(QSize(20, 20))
         self.starButton.setCheckable(False)
         self.starButton.setChecked(False)
         self.starButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -386,12 +328,11 @@ class Ui_BookInfo(object):
         self.favoriteButton.setObjectName(u"favoriteButton")
         self.favoriteButton.setMinimumSize(QSize(40, 40))
         self.favoriteButton.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.favoriteButton.setStyleSheet(u"background-color:transparent;")
         icon1 = QIcon()
         icon1.addFile(u":/png/icon/icon_like_off.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         icon1.addFile(u":/png/icon/icon_bookmark_on.png", QSize(), QIcon.Mode.Selected, QIcon.State.On)
         self.favoriteButton.setIcon(icon1)
-        self.favoriteButton.setIconSize(QSize(50, 50))
+        self.favoriteButton.setIconSize(QSize(20, 20))
         self.favoriteButton.setCheckable(False)
         self.favoriteButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
@@ -403,7 +344,7 @@ class Ui_BookInfo(object):
         icon2 = QIcon()
         icon2.addFile(u":/png/icon/icon_like_off.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.localButton.setIcon(icon2)
-        self.localButton.setIconSize(QSize(50, 50))
+        self.localButton.setIconSize(QSize(20, 20))
         self.localButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
         self.horizontalLayout_2.addWidget(self.localButton)
@@ -412,11 +353,10 @@ class Ui_BookInfo(object):
         self.commentButton.setObjectName(u"commentButton")
         self.commentButton.setMinimumSize(QSize(40, 40))
         self.commentButton.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.commentButton.setStyleSheet(u"background-color:transparent;")
         icon3 = QIcon()
         icon3.addFile(u":/png/icon/icon_comment.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.commentButton.setIcon(icon3)
-        self.commentButton.setIconSize(QSize(50, 50))
+        self.commentButton.setIconSize(QSize(20, 20))
         self.commentButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
         self.horizontalLayout_2.addWidget(self.commentButton)
@@ -425,11 +365,10 @@ class Ui_BookInfo(object):
         self.downloadButton.setObjectName(u"downloadButton")
         self.downloadButton.setMinimumSize(QSize(40, 40))
         self.downloadButton.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.downloadButton.setStyleSheet(u"background-color:transparent;")
         icon4 = QIcon()
         icon4.addFile(u":/png/icon/ic_get_app_black_36dp.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.downloadButton.setIcon(icon4)
-        self.downloadButton.setIconSize(QSize(50, 50))
+        self.downloadButton.setIconSize(QSize(20, 20))
         self.downloadButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
         self.horizontalLayout_2.addWidget(self.downloadButton)
@@ -440,7 +379,7 @@ class Ui_BookInfo(object):
         icon5 = QIcon()
         icon5.addFile(u":/png/icon/upload.svg", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.uploadButton.setIcon(icon5)
-        self.uploadButton.setIconSize(QSize(50, 50))
+        self.uploadButton.setIconSize(QSize(20, 20))
         self.uploadButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
         self.horizontalLayout_2.addWidget(self.uploadButton)
@@ -451,7 +390,7 @@ class Ui_BookInfo(object):
         icon6 = QIcon()
         icon6.addFile(u":/png/icon/clear_off.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.clearButton.setIcon(icon6)
-        self.clearButton.setIconSize(QSize(50, 50))
+        self.clearButton.setIconSize(QSize(20, 20))
         self.clearButton.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
         self.horizontalLayout_2.addWidget(self.clearButton)
@@ -486,22 +425,6 @@ class Ui_BookInfo(object):
 
         self.epsListWidget = EpsListWidget(self.tab)
         self.epsListWidget.setObjectName(u"epsListWidget")
-        self.epsListWidget.setStyleSheet(u"QListWidget {background-color:transparent;}\n"
-"QListWidget::item {\n"
-"    background-color:rgb(251, 239, 243);\n"
-"    color: rgb(196, 95, 125);\n"
-"	border:2px solid red;\n"
-"    border-radius: 10px;\n"
-"	border-color:rgb(196, 95, 125);\n"
-"}\n"
-"/* \u9f20\u6807\u5728\u6309\u94ae\u4e0a\u65f6\uff0c\u6309\u94ae\u989c\u8272 */\n"
-" QListWidget::item:hover \n"
-"{\n"
-"    background-color:rgb(21, 85, 154);\n"
-"    border-radius: 10px;\n"
-"    color: rgb(0, 0, 0);\n"
-"}\n"
-"")
         self.epsListWidget.setTextElideMode(Qt.ElideRight)
         self.epsListWidget.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.epsListWidget.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
@@ -541,22 +464,6 @@ class Ui_BookInfo(object):
 
         self.listWidget = EpsListWidget(self.tab_3)
         self.listWidget.setObjectName(u"listWidget")
-        self.listWidget.setStyleSheet(u"QListWidget {background-color:transparent;}\n"
-"QListWidget::item {\n"
-"    background-color:rgb(251, 239, 243);\n"
-"    color: rgb(196, 95, 125);\n"
-"	border:2px solid red;\n"
-"    border-radius: 10px;\n"
-"	border-color:rgb(196, 95, 125);\n"
-"}\n"
-"/* \u9f20\u6807\u5728\u6309\u94ae\u4e0a\u65f6\uff0c\u6309\u94ae\u989c\u8272 */\n"
-" QListWidget::item:hover \n"
-"{\n"
-"    background-color:rgb(21, 85, 154);\n"
-"    border-radius: 10px;\n"
-"    color: rgb(0, 0, 0);\n"
-"}\n"
-"")
         self.listWidget.setSpacing(6)
 
         self.verticalLayout_6.addWidget(self.listWidget)
@@ -588,7 +495,7 @@ class Ui_BookInfo(object):
 
     def retranslateUi(self, BookInfo):
         BookInfo.setWindowTitle(QCoreApplication.translate("BookInfo", u"\u6f2b\u753b\u8be6\u60c5", None))
-        self.picture.setText(QCoreApplication.translate("BookInfo", u"TextLabel", None))
+        self.picture.setText("")
         self.label.setText(QCoreApplication.translate("BookInfo", u"\u6807\u9898\uff1a", None))
         self.title.setText(QCoreApplication.translate("BookInfo", u"\u6807\u9898", None))
         self.label_6.setText(QCoreApplication.translate("BookInfo", u"id:", None))

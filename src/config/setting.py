@@ -40,20 +40,39 @@ class SettingValue:
 
     @staticmethod
     def GetSettingV(v, defV=None):
-        if v is None:
-            return defV
         try:
-            if isinstance(defV, (bool, int)):
-                if isinstance(v, str) and v.lower() in ("true", "false"):
-                    value = int(v.lower() == "true")
+            if v is not None:
+                if isinstance(defV, bool):
+                    if isinstance(v, bool):
+                        return v
+                    if isinstance(v, str):
+                        low = v.strip().lower()
+                        if low in ("true", "1"):
+                            return True
+                        if low in ("false", "0"):
+                            return False
+                        return defV
+                    return bool(v)
+                elif isinstance(defV, int):
+                    if isinstance(v, bool):
+                        return 1 if v else 0
+                    if isinstance(v, str):
+                        if v == "":
+                            return defV
+                        if v == "true" or v == "True":
+                            return 1
+                        elif v == "false" or v == "False":
+                            return 0
+                    return int(v)
+                elif isinstance(defV, float):
+                    if v == "":
+                        return defV
+                    return float(v)
+                elif isinstance(defV, list) and isinstance(v, str):
+                    return [v] if v else defV
                 else:
-                    value = int(v)
-                return bool(value) if isinstance(defV, bool) else value
-            if isinstance(defV, float):
-                return float(v)
-            if isinstance(defV, list) and isinstance(v, str):
-                return [v] if v else []
-            return v
+                    return v
+            return defV
         except Exception as es:
             from tools.log import Log
             Log.Error(es)
@@ -82,6 +101,7 @@ class Setting:
     IsUpdate = SettingValue("GeneraSetting", 1, False)
     Language = SettingValue("GeneraSetting", 0, False, ["Auto", "zh", "hk", "en"])  # ch-zh ch-hk eu
     ThemeIndex = SettingValue("GeneraSetting", 0, False, ["Auto", "dark", "light"])  #
+    ThemeColorIndex = SettingValue("GeneraSetting", 1, False)  # 0:橙色, 1:粉色(默认)
     LogIndex = SettingValue("GeneraSetting", 0, False, ["warn", "info", "debug"])  # Warn Info Debug
 
     LogDirPath = SettingValue("GeneraSetting", "", False)
@@ -131,6 +151,7 @@ class Setting:
 
     IsOpenDoh = SettingValue("ProxySetting", 0, False)
     DohAddress = SettingValue("ProxySetting", "https://parse.jpacg.cc/parse", False)
+    EnableDoh = SettingValue("ProxySetting", 1, False)
     EnableEch = SettingValue("ProxySetting", 1, False)
     # EchValue = SettingValue("ProxySetting", "", False)
     # IsOpenHTTP3 = SettingValue("ProxySetting", 0, False)

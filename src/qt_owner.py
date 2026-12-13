@@ -92,6 +92,8 @@ class QtOwner(Singleton):
         self.closeType = 1  # 1普通， 2关闭弹窗触发， 3任务栏触发
         self.isMaxSize = 0
         self.echConfig = ""
+        self.dohIpDict = {}
+        self.requestGeneration = 0
 
         self.downFmtRule = {}
         self.convertFmtRule = {}
@@ -125,6 +127,10 @@ class QtOwner(Singleton):
 
     def IsCanUseDb(self):
         return self.isUseDb and self.canUseDb
+
+    def NewRequestGeneration(self):
+        self.requestGeneration += 1
+        return self.requestGeneration
 
     def UpdateDownFmtRule(self):
         from config.setting import Setting
@@ -593,6 +599,17 @@ class QtOwner(Singleton):
 
     def SetDirty(self):
         pass
+
+    def GetThemeColorList(self, index):
+        from config.setting import Setting
+        isDark = Setting.ThemeIndex.autoValue == 1
+        if Setting.ThemeColorIndex.value == 0:
+            if isDark:
+                return ["#FF8A1F", "rgba(255, 138, 31, 0.14)", "#FF9E44"][index]
+            return ["#F97316", "#FFF7ED", "#EA580C"][index]
+        if isDark:
+            return ["#F45B93", "rgba(244, 91, 147, 0.14)", "#F777A6"][index]
+        return ["#EC4899", "#FDF2F8", "#DB2777"][index]
 
     @staticmethod
     def SetFont():

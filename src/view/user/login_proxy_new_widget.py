@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import re
 import urllib
@@ -103,11 +104,16 @@ class LoginProxyNewWidget(object):
         self.owner.radioProxyGroup.setId(self.owner.proxy_2, 2)
         self.owner.radioProxyGroup.setId(self.owner.proxy_3, 3)
 
+        self.maxNum = 7
+        self.cdnIndex = 4
+        self.apiRouteBaseText = {}
+        self.imgRouteBaseText = {}
+
         self.LoadSetting()
+        self.RefreshRouteBaseTexts()
 
         # self.UpdateServer()
         self.owner.cdnLinkButton.clicked.connect(self.OpenUrl)
-        self.maxNum = 7
         # self.loginProxy.hide()
         # self.uaRandom.clicked.connect(self.RandomUa)
         self.lastResult = {}
@@ -116,6 +122,9 @@ class LoginProxyNewWidget(object):
         self.allApiUrl = []
         self.checkDohUrl = ""
         self.checkResult = None
+        self.dohQueryGen = 0
+        self.lastDohQueryUrl = ""
+        self.pendingDohHosts = set()
         self.owner.dohLine.editingFinished.connect(self.CheckDohReq)
 
         # self.flowLayout = FlowLayout(self.owner.ipWidget)
@@ -137,19 +146,20 @@ class LoginProxyNewWidget(object):
         self.owner.tableWidget.resizeRowsToContents()
 
         self.proxyIpGroup = QButtonGroup(self.owner)
-        self.proxyIpGroup.setExclusive(True)
-        self.otherProxyIps = Setting.ProxyIpLastList.value.split(",")
+        self.proxyIpGroup.setExclusive(False)
+        self.maxSelectIp = 2
+        self.selectedIps = self.GetSelectedProxyIps()
+        self.otherProxyIps = [ip.strip() for ip in Setting.ProxyIpLastList.value.split(",") if ip.strip()]
         if not self.otherProxyIps:
             self.otherProxyIps = GlobalConfig.ProxyIpList.value[:]
 
-        self.otherCDNIps = Setting.BestCfIpLastList.value.split(",")
+        self.otherCDNIps = [ip.strip() for ip in Setting.BestCfIpLastList.value.split(",") if ip.strip()]
         if not self.otherCDNIps:
             self.otherCDNIps = GlobalConfig.BestCfIpList.value[:]
 
         self.ShowAllItem()
         self.LoadHistory()
         self.Sort()
-        self.cdnIndex = 4
         self.owner.proxyIpEdit.SetWordData(["JP", "US", "HK", "SG", "KR", "GB", "FR", "NL"])
         pass
 
@@ -182,8 +192,7 @@ class LoginProxyNewWidget(object):
         self.owner.radio_img_6.setEnabled(enabled)
         # self.owner.radio_img_7.setEnabled(enabled)
         self.owner.echBox.setEnabled(enabled)
-        # self.owner.http3Box.setEnabled(enabled)
-        # self.owner.dohBox.setEnabled(enabled)
+        self.owner.dohBox.setEnabled(enabled)
         self.owner.dohLine.setEnabled(enabled)
         # self.radioButton_5.setEnabled(enabled)
 
@@ -200,14 +209,17 @@ class LoginProxyNewWidget(object):
             partial(QtOwner().settingView.LineEditEvent, Setting.Sock5Proxy, self.owner.sockEdit))
         self.owner.echBox.clicked.connect(
             partial(QtOwner().settingView.CheckButtonEvent, Setting.EnableEch, self.owner.echBox))
-        # self.owner.http3Box.clicked.connect(
-        #     partial(QtOwner().settingView.CheckButtonEvent, Setting.IsOpenHTTP3, self.owner.http3Box))
+        self.owner.dohBox.clicked.connect(self.SwitchDohBox)
         self.owner.ipListEdit.editingFinished.connect(
             partial(QtOwner().settingView.LineEditEvent, Setting.PreferCDNList, self.owner.ipListEdit))
         self.owner.proxyIpEdit.editingFinished.connect(
             partial(QtOwner().settingView.LineEditEvent, Setting.ProxyIpCountry, self.owner.proxyIpEdit))
         self.owner.dohLine.editingFinished.connect(
             partial(QtOwner().settingView.LineEditEvent, Setting.DohAddress, self.owner.dohLine))
+        self.owner.apiTimeout.currentIndexChanged.connect(
+            lambda idx: Setting.ApiTimeOut.SetValue(int(idx)))
+        self.owner.imgTimeout.currentIndexChanged.connect(
+            lambda idx: Setting.ImgTimeOut.SetValue(int(idx)))
 
         self.proxyIpGroup.buttonClicked.connect(self.SaveProxyIp)
         self.owner.radioApiGroup.buttonClicked.connect(QtOwner().UpdateProxyName)
@@ -284,11 +296,12 @@ class LoginProxyNewWidget(object):
         # self.owner.host_api_domain.setText(Setting.HostApiDomain.value)
         # self.owner.host_img_domain.setText(Setting.HostImgDomain.value)
         self.owner.echBox.setChecked(bool(Setting.EnableEch.value))
-        # self.owner.dohBox.setChecked(bool(Setting.IsOpenDoh.value))
+        self.owner.dohBox.setChecked(bool(Setting.EnableDoh.value))
         self.owner.dohLine.setText(Setting.DohAddress.value)
-        # self.owner.http3Box.setChecked(bool(Setting.IsOpenHTTP3.value))
         self.owner.ipListEdit.setText(Setting.PreferCDNList.value)
         self.owner.proxyIpEdit.setText(Setting.ProxyIpCountry.value)
+        if self.apiRouteBaseText or self.imgRouteBaseText:
+            self.UpdateRouteDohText()
 
     def SaveSetting(self):
         Setting.IsHttpProxy.SetValue(int(self.owner.radioProxyGroup.checkedId()))
@@ -304,8 +317,8 @@ class LoginProxyNewWidget(object):
         # Setting.UerAgent.SetValue(self.uaEdit.text())
         Setting.ApiTimeOut.SetValue(self.owner.apiTimeout.currentIndex())
         Setting.ImgTimeOut.SetValue(self.owner.imgTimeout.currentIndex())
-        # Setting.IsOpenDoh.SetValue(bool(self.owner.dohBox.isChecked()))
         Setting.EnableEch.SetValue(bool(self.owner.echBox.isChecked()))
+        Setting.EnableDoh.SetValue(int(self.owner.dohBox.isChecked()))
         Setting.DohAddress.SetValue((self.owner.dohLine.text()))
         # Setting.IsOpenHTTP3.SetValue(bool(self.owner.http3Box.isChecked()))
         # Setting.DohAddress.SetValue(self.dohEdit.text())
@@ -330,13 +343,173 @@ class LoginProxyNewWidget(object):
     #     # QtOwner().settingView.SetSock5Proxy()
     #     Log.Warn("update proxy, ver:{}, setId:{}:{}, address:{}, img:{}".format(config.UpdateVersion, Setting.ProxySelectIndex.value, Setting.ProxyImgSelectIndex.value, address, imageServer))
 
+    def SwitchDohBox(self):
+        QtOwner().settingView.CheckButtonEvent(Setting.EnableDoh, self.owner.dohBox)
+        if Setting.EnableDoh.value:
+            self.UpdateRouteDohText()
+            self.InitDohDns(force=False, dohAddress=self.owner.dohLine.text().strip())
+        else:
+            self.dohQueryGen += 1
+            self.pendingDohHosts.clear()
+            self.UpdateRouteDohText()
+
+    def RefreshRouteBaseTexts(self):
+        self.apiRouteBaseText = {}
+        self.imgRouteBaseText = {}
+        for i in range(1, self.maxNum):
+            if i == self.cdnIndex:
+                continue
+            apiBtn = getattr(self.owner, f"radioButton_{i}", None)
+            if apiBtn:
+                self.apiRouteBaseText[i] = apiBtn.text()
+            imgBtn = getattr(self.owner, f"radio_img_{i}", None)
+            if imgBtn:
+                self.imgRouteBaseText[i] = imgBtn.text()
+        self.UpdateRouteDohText()
+
+    @staticmethod
+    def GetRouteHost(isApi, index):
+        if index == 1:
+            url = GlobalConfig.CdnApiUrl.value if isApi else GlobalConfig.CdnImgUrl.value
+        elif index == 5:
+            url = GlobalConfig.ProxyApiDomain.value if isApi else GlobalConfig.ProxyImgDomain.value
+        elif index == 6:
+            url = GlobalConfig.ProxyApiDomain2.value if isApi else GlobalConfig.ProxyImgDomain2.value
+        else:
+            return ""
+        return ToolUtil.GetUrlHost(url)
+
+    def UpdateRouteDohText(self):
+        enableDoh = bool(Setting.EnableDoh.value)
+        dohIpDict = QtOwner().dohIpDict
+        for i in range(1, self.maxNum):
+            if i == self.cdnIndex:
+                continue
+            apiBtn = getattr(self.owner, f"radioButton_{i}", None)
+            if apiBtn:
+                baseText = self.apiRouteBaseText.get(i, apiBtn.text())
+                host = self.GetRouteHost(True, i)
+                ips = dohIpDict.get(host) if (enableDoh and host) else None
+                if ips:
+                    ipText = ", ".join(ips)
+                    apiBtn.setText(f"{baseText} ({ipText})")
+                    apiBtn.setToolTip(f"{host}: {ipText}")
+                else:
+                    apiBtn.setText(baseText)
+                    apiBtn.setToolTip("")
+
+            imgBtn = getattr(self.owner, f"radio_img_{i}", None)
+            if imgBtn:
+                baseText = self.imgRouteBaseText.get(i, imgBtn.text())
+                host = self.GetRouteHost(False, i)
+                ips = dohIpDict.get(host) if (enableDoh and host) else None
+                if ips:
+                    ipText = ", ".join(ips)
+                    imgBtn.setText(f"{baseText} ({ipText})")
+                    imgBtn.setToolTip(f"{host}: {ipText}")
+                else:
+                    imgBtn.setText(baseText)
+                    imgBtn.setToolTip("")
+
+    @staticmethod
+    def GetDohDomains():
+        rawUrls = []
+        rawUrls.extend(GlobalConfig.AllApiDomain.value)
+        rawUrls.extend(GlobalConfig.ImageServerList.value)
+        rawUrls.extend(GlobalConfig.ImageJumList.value)
+        rawUrls.extend(["storage1.diwodiwo.xyz", "storage.tipatipa.xyz"])
+        rawUrls.append(GlobalConfig.CdnApiUrl.value)
+        rawUrls.append(GlobalConfig.CdnImgUrl.value)
+        rawUrls.append(GlobalConfig.ProxyApiDomain.value)
+        rawUrls.append(GlobalConfig.ProxyImgDomain.value)
+        rawUrls.append(GlobalConfig.ProxyApiDomain2.value)
+        rawUrls.append(GlobalConfig.ProxyImgDomain2.value)
+        domains = []
+        for rawUrl in rawUrls:
+            if not rawUrl:
+                continue
+            host = ToolUtil.GetUrlHost(str(rawUrl).strip())
+            if not host or host in domains:
+                continue
+            try:
+                ipaddress.ip_address(host)
+                continue
+            except ValueError:
+                pass
+            domains.append(host)
+        return domains
+
+    @staticmethod
+    def GetDohUrlList(dohAddress=None):
+        dohList = []
+        firstDoh = dohAddress if dohAddress is not None else Setting.DohAddress.value
+        firstDoh = str(firstDoh).strip() if firstDoh else ""
+        if firstDoh:
+            dohList.append(firstDoh)
+        for addr in GlobalConfig.DohUrlList.value:
+            addr = str(addr).strip()
+            if addr and addr not in dohList:
+                dohList.append(addr)
+        return dohList
+
+    def InitDohDns(self, force=False, dohAddress=None):
+        if not Setting.EnableDoh.value:
+            return
+        dohList = self.GetDohUrlList(dohAddress)
+        if not dohList:
+            return
+        curDoh = dohList[0]
+        dohChanged = bool(self.lastDohQueryUrl and curDoh != self.lastDohQueryUrl)
+        if dohChanged:
+            QtOwner().dohIpDict = {}
+            self.UpdateRouteDohText()
+            force = True
+        self.lastDohQueryUrl = curDoh
+
+        domains = self.GetDohDomains()
+        if force:
+            self.dohQueryGen += 1
+            self.pendingDohHosts.clear()
+            targetDomains = domains
+        else:
+            targetDomains = [
+                h for h in domains
+                if not QtOwner().dohIpDict.get(h) and h not in self.pendingDohHosts
+            ]
+        if not targetDomains:
+            return
+
+        gen = self.dohQueryGen
+        Log.Info(f"start doh dns query, gen:{gen}, doh:{curDoh}, count:{len(targetDomains)}")
+        for host in targetDomains:
+            self.pendingDohHosts.add(host)
+            request = req.DnsOverHttpsReq(host, dohList)
+            self.owner.AddHttpTask(request, self.InitDohDnsBack, backParam=(gen, host))
+
+    def InitDohDnsBack(self, raw, backParam):
+        gen, host = backParam
+        if gen != self.dohQueryGen or not Setting.EnableDoh.value:
+            return
+        self.pendingDohHosts.discard(host)
+        st = raw.get("st")
+        if st == Str.Ok:
+            ips = req.DnsOverHttpsReq.ParseAnswerIps(raw.get("Answer"))
+            if ips:
+                QtOwner().dohIpDict[host] = ips[:self.maxSelectIp]
+                self.UpdateRouteDohText()
+                Log.Info(f"update doh ip, host:{host}, ips:{ips}")
+                return
+        Log.Warn(f"doh dns query fail, host:{host}, st:{st}")
+
     def CheckDohReq(self):
         self.checkResult = None
-        self.checkDohUrl = self.owner.dohLine.text()
+        self.checkDohUrl = self.owner.dohLine.text().strip()
         self.SetDohIcon()
         url = GlobalConfig.AllApiDomain.value[0]
         request = req.DnsOverHttpsReq(url, self.checkDohUrl)
         self.owner.AddHttpTask(request, self.CheckDohBack, self.checkDohUrl)
+        if Setting.EnableDoh.value:
+            self.InitDohDns(force=(self.checkDohUrl != self.lastDohQueryUrl), dohAddress=self.checkDohUrl)
 
     def CheckDohBack(self, raw, url):
         data = raw["data"]
@@ -422,13 +595,13 @@ class LoginProxyNewWidget(object):
 
     def StartTestIp2(self):
         self.ShowAllItem()
-        # url = GlobalConfig.CdnApiUrl.value
+        self.owner.testIpButton.setEnabled(False)
         self.maxSpeedIpCnt = len(self.allItems)
         for item in self.allItems.values():
             request = req.SpeedTestPingReq()
             request.SetProxy(0, "", "")
             request.SetIndex(0, 0, GlobalConfig.CdnImgUrl.value)
-            request.SetCurlOpt(self.owner.echBox.isChecked, QtOwner().echConfig, item.ip)
+            request.SetCurlOpt(self.owner.echBox.isChecked(), QtOwner().echConfig, item.ip)
             self.owner.AddHttpTask(request, self.StartTestIpBack, backParam=item.index)
 
             if not item.country or not item.asn:
@@ -437,26 +610,41 @@ class LoginProxyNewWidget(object):
                 request.SetIndex(0, 0)
                 request.SetCurlOpt(False, "")
                 self.owner.AddHttpTask(request, self.GetIpInfo, backParam=item.index)
+        if self.maxSpeedIpCnt <= 0:
+            self.owner.testIpButton.setEnabled(True)
+            self.CheckSelectBox()
         return
+
+    def GetSelectedProxyIps(self):
+        ips = []
+        raw = Setting.ProxyIpValue.value
+        if raw:
+            for ip in str(raw).split(","):
+                ip = ip.strip()
+                if ip and ip not in ips:
+                    ips.append(ip)
+        return ips[:self.maxSelectIp]
 
     def CheckSelectBox(self):
         if not self.allItems:
             return
-        isHave = False
-        selectIp = Setting.ProxyIpValue.value
+        selectedIps = self.GetSelectedProxyIps()
+        ipToItem = {item.ip: item for item in self.allItems.values()}
+        validIps = []
+        for ip in selectedIps:
+            if ip in ipToItem and len(validIps) < self.maxSelectIp:
+                validIps.append(ip)
         for item in self.allItems.values():
             assert isinstance(item, IpItem)
-            if item.ip == selectIp:
-                isHave = True
-                item.isSelect = True
-            else:
-                item.isSelect = False
+            item.isSelect = item.ip in validIps
             self.UpdateRow(item)
-        if not isHave:
+        if not validIps:
             firstItem = sorted(self.allItems.values())[0]
             firstItem.isSelect = True
-            Setting.ProxyIpValue.SetValue(firstItem.ip)
+            validIps = [firstItem.ip]
             self.UpdateRow(firstItem)
+        self.selectedIps = validIps
+        Setting.ProxyIpValue.SetValue(",".join(validIps))
 
     def StartTestImgIp(self):
         url = GlobalConfig.CdnImgUrl.value
@@ -467,9 +655,12 @@ class LoginProxyNewWidget(object):
             self.maxSpeedImgCnt += 1
             request = req.SpeedTestPing2Req(url)
             request.SetProxy(0, "", "")
-            request.SetIndex(0, 0,  GlobalConfig.CdnImgUrl.value)
-            request.SetCurlOpt(self.owner.echBox.isChecked, QtOwner().echConfig, item.ip)
+            request.SetIndex(0, 0, GlobalConfig.CdnImgUrl.value)
+            request.SetCurlOpt(self.owner.echBox.isChecked(), QtOwner().echConfig, item.ip)
             self.owner.AddHttpTask(request, self.StartTestImgBack, backParam=item.index)
+        if self.maxSpeedImgCnt <= 0:
+            self.owner.testIpButton.setEnabled(True)
+            self.CheckSelectBox()
         return
 
     def GetIpInfo(self, raw, v):
@@ -571,14 +762,35 @@ class LoginProxyNewWidget(object):
                 history[item.ip]['downloadSt'] = item.downloadSt
             Setting.LastIpResult.SetValue(history)
 
-    def SaveProxyIp(self):
-        tabRow = self.proxyIpGroup.checkedId()
+    def SaveProxyIp(self, button=None):
+        if button is None:
+            return
+        tabRow = self.proxyIpGroup.id(button)
+        clickedItem = None
+        visibleIps = set()
         for item in self.allItems.values():
+            visibleIps.add(item.ip)
             if item.tableRow == tabRow:
-                item.isSelect = True
-                Setting.ProxyIpValue.SetValue(item.ip)
-            else:
-                item.isSelect = False
+                clickedItem = item
+        if clickedItem is None:
+            return
+
+        self.selectedIps = [ip for ip in self.selectedIps if ip in visibleIps]
+        if button.isChecked():
+            if clickedItem.ip not in self.selectedIps:
+                if len(self.selectedIps) >= self.maxSelectIp:
+                    button.setChecked(False)
+                    clickedItem.isSelect = False
+                    QtOwner().ShowMsg(f"最多可选择{self.maxSelectIp}个IP")
+                    return
+                self.selectedIps.append(clickedItem.ip)
+            clickedItem.isSelect = True
+        else:
+            clickedItem.isSelect = False
+            if clickedItem.ip in self.selectedIps:
+                self.selectedIps.remove(clickedItem.ip)
+
+        Setting.ProxyIpValue.SetValue(",".join(self.selectedIps))
 
     def ShowAllItem(self):
         self.ClearAllItem()
@@ -588,6 +800,8 @@ class LoginProxyNewWidget(object):
         self.allItems = {}
         index = 0
         allips = set()
+        selectedIps = self.GetSelectedProxyIps()
+        selectedSet = set(selectedIps)
 
         for j, ip in enumerate(self.otherProxyIps):
             if not ip:
@@ -598,7 +812,7 @@ class LoginProxyNewWidget(object):
             allips.add(ip)
 
             item = IpItem(index, j + 1, ip, True, False)
-            item.isSelect = ip == Setting.ProxyIpValue.value
+            item.isSelect = ip in selectedSet
             self.allItems[index] = item
             if ip in oldItems:
                 item.Copy(oldItems[ip])
@@ -612,8 +826,8 @@ class LoginProxyNewWidget(object):
             if ip in allips:
                 continue
             allips.add(ip)
-            item = IpItem(index, j+1, ip,False, True)
-            item.isSelect = ip == Setting.ProxyIpValue.value
+            item = IpItem(index, j + 1, ip, False, True)
+            item.isSelect = ip in selectedSet
             self.allItems[index] = item
             if ip in oldItems:
                 item.Copy(oldItems[ip])
@@ -623,13 +837,13 @@ class LoginProxyNewWidget(object):
         for j, ip in enumerate(self.otherCDNIps):
             if not ip:
                 continue
-            
+
             if ip in allips:
                 continue
             allips.add(ip)
-            
-            item = IpItem(index, j+1, ip,False, False)
-            item.isSelect = ip == Setting.ProxyIpValue.value
+
+            item = IpItem(index, j + 1, ip, False, False)
+            item.isSelect = ip in selectedSet
             self.allItems[index] = item
             if ip in oldItems:
                 item.Copy(oldItems[ip])
@@ -637,8 +851,7 @@ class LoginProxyNewWidget(object):
             self.UpdateRow(item)
             index += 1
 
-        # self.owner.tableWidget.resizeColumnsToContents()
-        # self.owner.tableWidget.resizeRowsToContents()
+        self.selectedIps = [ip for ip in selectedIps if ip in allips][:self.maxSelectIp]
 
     def AddRow(self, index):
         rowCont = self.owner.tableWidget.rowCount()
@@ -647,6 +860,10 @@ class LoginProxyNewWidget(object):
         self.owner.tableWidget.setCellWidget(rowCont, 0, checkBox)
         self.proxyIpGroup.addButton(checkBox)
         self.proxyIpGroup.setId(checkBox, index)
+        speedLabel = QLabel()
+        speedLabel.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        speedLabel.setStyleSheet("background-color:transparent;padding-left:6px;")
+        self.owner.tableWidget.setCellWidget(rowCont, 4, speedLabel)
 
     def UpdateRow(self, info):
         assert isinstance(info, IpItem)
@@ -656,31 +873,34 @@ class LoginProxyNewWidget(object):
         if isinstance(widget, QCheckBox):
             widget.setText(info.name)
             widget.setChecked(info.isSelect)
-        # self.owner.tableWidget.setItem(info.tableRow, 0, QTableWidgetItem(info.name))
         self.owner.tableWidget.setItem(info.tableRow, 1, QTableWidgetItem(info.ip))
-        speed = ""
-        if info.delay:
-            speed = str(int(float(info.delay))) + "ms"
+        parts = []
         if info.isFail:
-            speed = Str.GetStr(info.st)
-        if info.downloadDelay:
-             speed += "/" + str(int(float(info.downloadDelay))) + "ms"
+            parts.append('<font color="#d71345">{}</font>'.format(Str.GetStr(info.st)))
+        elif info.delay:
+            parts.append(str(int(float(info.delay))) + "ms")
         if info.downloadFail:
-            speed += "/" + Str.GetStr(info.downloadSt)
-
-            # speed = ""
-        # if info.delay:
-        #     speed = "<font color=#7fb80e>{}</font>".format(str(int(float(info.delay))) + "ms")
-        # if info.isFail:
-        #     speed = "<font color=#d71345>{}</font>".format(Str.GetStr(info.st))
-        self.owner.tableWidget.setItem(info.tableRow, 4, QTableWidgetItem(speed))
+            parts.append('<font color="#d71345">{}</font>'.format(Str.GetStr(info.downloadSt)))
+        elif info.downloadDelay:
+            parts.append(str(int(float(info.downloadDelay))) + "ms")
+        speedHtml = "/".join(parts)
+        speedLabel = self.owner.tableWidget.cellWidget(info.tableRow, 4)
+        if not isinstance(speedLabel, QLabel):
+            speedLabel = QLabel()
+            speedLabel.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+            speedLabel.setStyleSheet("background-color:transparent;padding-left:6px;")
+            self.owner.tableWidget.setCellWidget(info.tableRow, 4, speedLabel)
+        speedLabel.setText(speedHtml)
         self.owner.tableWidget.setItem(info.tableRow, 2, QTableWidgetItem(info.country))
         self.owner.tableWidget.setItem(info.tableRow, 3, QTableWidgetItem(info.asn))
 
     def GetProxyName(self):
-        for item in self.allItems.values():
-            if item.isSelect:
-                return item.name
+        ipToName = {item.ip: item.name for item in self.allItems.values() if item.isSelect}
+        names = [ipToName[ip] for ip in self.selectedIps if ip in ipToName]
+        if not names:
+            names = [item.name for item in self.allItems.values() if item.isSelect]
+        if names:
+            return ",".join(names)
         return Setting.ProxyIpValue.value
 
     def ClearAllItem(self):
@@ -728,7 +948,11 @@ class LoginProxyNewWidget(object):
             request = req.SpeedTestPingReq()
             request.SetIndex(i, i)
             address = GlobalConfig.GetAddress(i)
-            request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, address)
+            if address:
+                request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, address, isDohIp=False)
+            else:
+                dohIps = request.GetDohIpList()
+                request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, dohIps, isDohIp=bool(dohIps))
             self.speedPingNum += 1
             self.owner.AddHttpTask(request, self.SpeedTestPingBack, backParam=i)
 
@@ -766,7 +990,11 @@ class LoginProxyNewWidget(object):
         request = req.SpeedTestReq()
         address = GlobalConfig.GetImageAdress(i)
         request.SetIndex(i, i)
-        request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, address)
+        if address:
+            request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, address, isDohIp=False)
+        else:
+            dohIps = request.GetDohIpList()
+            request.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, dohIps, isDohIp=bool(dohIps))
         self.owner.AddHttpTask(lambda x: Server().TestSpeed(request, x), self.SpeedTestBack, i)
         return
 

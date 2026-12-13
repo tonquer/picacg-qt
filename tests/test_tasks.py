@@ -24,6 +24,7 @@ from server.sql_server import DbBook, SqlServer
 from task.qt_task import QtTaskQObject, TaskBase
 from task.task_download import QtDownloadTask, TaskDownload
 from task.task_http import QtHttpTask, TaskHttp
+from qt_owner import QtOwner
 from task.task_local import LocalData, QLocalTask, TaskLocal
 from task.task_qimage import QtQImageTask, TaskQImage
 from task.task_sql import QtSqlTask, TaskSql
@@ -61,7 +62,7 @@ class TaskLifecycleTests(unittest.TestCase):
         return [
             (TaskHttp, QtHttpTask(0), "taskId", "HandlerTask", [pickle.dumps({"st": Status.Ok})]),
             (TaskSql, QtSqlTask(0), "taskId", "HandlerSqlTask", [pickle.dumps(("version", 1, "time", 2))]),
-            (TaskDownload, QtDownloadTask(), "downloadId", "HandlerTask", [0, b"image"]),
+            (TaskDownload, QtDownloadTask(), "downloadId", "HandlerTask", [0, 5, b"image"]),
             (TaskQImage, QtQImageTask(0), "taskId", "HandlerTask", [QImage()]),
             (TaskLocal, QLocalTask(), "taskId", "HandlerTask", [Str.Ok, []]),
             (TaskUpload, QtUpTask(0), "taskId", "HandlerTask", [Str.Ok, ""]),
@@ -143,6 +144,19 @@ class TaskLifecycleTests(unittest.TestCase):
                 manager.AddSqlTask("book", "sql", 1, cleanFlag="owner")
         self.assert_empty(manager)
 
+    def test_http_drops_stale_callback_after_request_generation_bump(self):
+        manager = make_manager(TaskHttp)
+        callback = Mock()
+        orig_gen = QtOwner().requestGeneration
+        self.addCleanup(setattr, QtOwner(), "requestGeneration", orig_gen)
+        with patch("server.server.Server") as srv:
+            manager.AddHttpTask(SimpleNamespace(), callback, cleanFlag="owner")
+            task_id = srv.return_value.Send.call_args.kwargs["backParam"]
+        QtOwner().NewRequestGeneration()
+        manager.HandlerTask(task_id, pickle.dumps({"st": Status.Ok}))
+        callback.assert_not_called()
+        self.assert_empty(manager)
+
     def test_invalid_pickle_does_not_keep_terminal_task(self):
         for cls, record, handler in (
             (TaskHttp, QtHttpTask(0), "HandlerTask"),
@@ -199,12 +213,15 @@ class TaskLifecycleTests(unittest.TestCase):
         info.downloadCompleteBack = Mock()
         task_id = manager._RegisterTask(info, "owner", id_attr="downloadId")
         for remaining in (100, 50, 0):
-            manager.HandlerTask(task_id, remaining, b"")
+            manager.HandlerTask(task_id, remaining, 150, b"")
             self.assertIs(info, manager._GetTask(task_id))
-        manager.HandlerTask(task_id, 0, b"image")
+        manager.HandlerTask(task_id, -Status.Resetting, 150, b"")
+        self.assertIs(info, manager._GetTask(task_id))
+        self.assertEqual(0, info.addSize)
+        manager.HandlerTask(task_id, 0, 150, b"image")
         info.downloadCompleteBack.assert_called_once_with(b"image", Status.Ok)
         self.assert_empty(manager)
-        for status in (Str.Success, Str.Cache, Str.Error, Str.SpaceEps, Str.UnderReviewBook, Str.Downloading):
+        for status in (Str.Success, Str.Error, Str.SpaceEps, Str.UnderReviewBook, Str.Downloading):
             info = QtDownloadTask()
             info.statusBack = Mock()
             task_id = manager._RegisterTask(info, "owner", id_attr="downloadId")
@@ -213,6 +230,23 @@ class TaskLifecycleTests(unittest.TestCase):
             self.assertEqual({child_id}, manager.flagToIds["owner"])
             info.statusBack.assert_called_once_with({"st": status})
             manager.Cancel("owner")
+        # Cache with savePath is terminal immediately; without savePath stays until HandlerTask data arrives
+        info = QtDownloadTask()
+        info.statusBack = Mock()
+        info.savePath = "cached.jpg"
+        task_id = manager._RegisterTask(info, "owner", id_attr="downloadId")
+        manager.HandlerTaskSt(task_id, {"st": Str.Cache})
+        self.assertIsNone(manager._GetTask(task_id))
+
+        info = QtDownloadTask()
+        info.statusBack = Mock()
+        info.downloadCompleteBack = Mock()
+        info.savePath = ""
+        task_id = manager._RegisterTask(info, "owner", id_attr="downloadId")
+        manager.HandlerTaskSt(task_id, {"st": Str.Cache})
+        self.assertIs(info, manager._GetTask(task_id))
+        manager.HandlerTask(task_id, 0, 5, b"image")
+        info.downloadCompleteBack.assert_called_once_with(b"image", Status.Ok)
         self.assert_empty(manager)
 
     def test_download_save_error_and_metadata_error_finish(self):
@@ -221,7 +255,7 @@ class TaskLifecycleTests(unittest.TestCase):
         info = QtDownloadTask()
         info.statusBack = Mock()
         task_id = manager._RegisterTask(info, "owner", id_attr="downloadId")
-        manager.HandlerTask(task_id, -2, b"")
+        manager.HandlerTask(task_id, -2, 0, b"")
         info.statusBack.assert_called_once_with({"st": Status.SaveError})
         self.assert_empty(manager)
         task_id = manager.DownloadBook("book", 0, 0, statusBack=Mock(), cleanFlag="owner")

@@ -28,24 +28,31 @@ class Ui_LocalFavorite(object):
             LocalFavorite.setObjectName(u"LocalFavorite")
         LocalFavorite.resize(756, 404)
         self.gridLayout_2 = QGridLayout(LocalFavorite)
+        self.gridLayout_2.setSpacing(10)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.widget = QWidget(LocalFavorite)
+        self.gridLayout_2.setContentsMargins(12, 10, 12, 10)
+        self.widget = QFrame(LocalFavorite)
         self.widget.setObjectName(u"widget")
+        self.widget.setProperty(u"role", u"card")
         self.horizontalLayout_2 = QHBoxLayout(self.widget)
+        self.horizontalLayout_2.setSpacing(8)
         self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
+        self.horizontalLayout_2.setContentsMargins(12, 10, 12, 10)
         self.label = QLabel(self.widget)
         self.label.setObjectName(u"label")
+        self.label.setProperty(u"role", u"muted")
 
         self.horizontalLayout_2.addWidget(self.label)
 
         self.folderBox = QComboBox(self.widget)
         self.folderBox.setObjectName(u"folderBox")
-        self.folderBox.setMinimumSize(QSize(120, 0))
+        self.folderBox.setMinimumSize(QSize(124, 0))
 
         self.horizontalLayout_2.addWidget(self.folderBox)
 
         self.lineEdit = QLineEdit(self.widget)
         self.lineEdit.setObjectName(u"lineEdit")
+        self.lineEdit.setClearButtonEnabled(True)
 
         self.horizontalLayout_2.addWidget(self.lineEdit)
 

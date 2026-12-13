@@ -6,7 +6,9 @@ from functools import partial
 from PySide6 import QtWidgets
 from PySide6.QtCore import Qt, QTimer, QUrl, QSize
 from PySide6.QtGui import QCursor, QDesktopServices, QAction, QIcon
-from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem, QMessageBox
+from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem
+
+from component.dialog.bika_message_dialog import BikaMessageDialog
 
 from config import config
 from config.setting import Setting
@@ -42,6 +44,10 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.tableWidget.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tableWidget.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tableWidget.setAlternatingRowColors(True)
+        self.tableWidget.verticalHeader().setVisible(False)
+        self.tableWidget.verticalHeader().setDefaultSectionSize(34)
+        self.tableWidget.setShowGrid(False)
         self.tableWidget.setColumnCount(11)
         # self.tableWidget.setHorizontalHeaderLabels(HorizontalHeaderLabels)
         self.timer = QTimer(self.tableWidget)
@@ -82,12 +88,19 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             self.tableWidget.insertRow(rowCont)
             self.RepairData(task)
             self.UpdateTableItem(task)
-        self.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        # self.tableWidget.horizontalHeader().setMinimumSectionSize(120)
-        self.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
-        # self.tableWidget.setColumnWidth(0, 40)
-        print(self.width())
-        self.tableWidget.setColumnWidth(1, 300)
+        header = self.tableWidget.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setStretchLastSection(True)
+        self.tableWidget.setColumnWidth(0, 72)
+        self.tableWidget.setColumnWidth(1, 140)
+        self.tableWidget.setColumnWidth(2, 220)
+        self.tableWidget.setColumnWidth(3, 78)
+        self.tableWidget.setColumnWidth(4, 78)
+        self.tableWidget.setColumnWidth(5, 82)
+        self.tableWidget.setColumnWidth(6, 86)
+        self.tableWidget.setColumnWidth(7, 78)
+        self.tableWidget.setColumnWidth(8, 78)
+        self.tableWidget.setColumnWidth(9, 78)
         self.comboBox.currentIndexChanged.connect(self.CheckHideItem)
         self.lineEdit.textChanged.connect(self.SearchTextChange)
         self.searchText = ""
@@ -265,8 +278,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             return
         bookNum = len(downloadIds)
         epsNum = sum([len(i) for i in downloadIds.values()])
-        isClear = QMessageBox.information(self, '更新章节', "共更新{}本{}章节".format(bookNum, epsNum ), QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isClear == QtWidgets.QMessageBox.Yes:
+        if BikaMessageDialog.Confirm(self, '更新章节', "共更新{}本{}章节".format(bookNum, epsNum)):
             for k, v in downloadIds.items():
                 self.AddDownload(k, list(v))
 
@@ -311,6 +323,10 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         if not task:
             return
         assert isinstance(task, DownloadItem)
+        from task.task_download import TaskDownload
+        from task.task_waifu2x import TaskWaifu2x
+        TaskDownload().Cancel(task.cleanFlag)
+        TaskWaifu2x().Cancel(task.cleanFlag)
         if task in self.downloadingList:
             self.downloadingList.remove(task)
         if task in self.downloadList:
@@ -576,8 +592,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
             selectRows.add(index.row())
         if not selectRows:
             return
-        isRun = QMessageBox.information(self, '删除', "是否删除记录", QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isRun != QtWidgets.QMessageBox.Yes:
+        if not BikaMessageDialog.Confirm(self, '删除', "是否删除记录"):
             return
         for row in sorted(selectRows, reverse=True):
             col = 0
@@ -586,8 +601,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         self.UpdateTableRow()
 
     def DelRecordingAndFile(self):
-        isClear = QMessageBox.information(self, '删除记录', "是否删除记录和文件", QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isClear != QtWidgets.QMessageBox.Yes:
+        if not BikaMessageDialog.Confirm(self, '删除记录', "是否删除记录和文件"):
             return
         selected = self.tableWidget.selectedIndexes()
         selectRows = set()
@@ -596,6 +610,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         if not selectRows:
             return
         try:
+            saveRoot = os.path.abspath(os.path.join(Setting.SavePath.value, config.SavePathDir)) if Setting.SavePath.value else ""
             for row in sorted(selectRows, reverse=True):
                 col = 0
                 bookId = self.tableWidget.item(row, col).text()
@@ -603,8 +618,14 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
                 if not bookInfo:
                     continue
                 self.RemoveRecord(bookId)
-                path = os.path.dirname(bookInfo.savePath)
-                if os.path.isdir(path):
+                if not bookInfo.savePath or not saveRoot:
+                    continue
+                path = os.path.abspath(os.path.dirname(bookInfo.savePath))
+                try:
+                    isSafeSubdir = os.path.commonpath([saveRoot, path]) == saveRoot and path != saveRoot
+                except ValueError:
+                    isSafeSubdir = False
+                if isSafeSubdir and os.path.isdir(path):
                     shutil.rmtree(path, True)
 
         except Exception as es:

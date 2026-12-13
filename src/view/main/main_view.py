@@ -24,6 +24,7 @@ from task.task_qimage import TaskQImage
 from task.task_waifu2x import TaskWaifu2x
 from task.task_cache import TaskCache
 from tools.log import Log
+from tools.svg_icon import RenderSvgIcon
 from tools.tool import time_me
 from view.download.download_dir_view import DownloadDirView
 
@@ -67,6 +68,7 @@ class MainView(Main, QtTaskBase):
         self.setAttribute(Qt.WA_StyledBackground, True)
 
         self.loadingDialog = LoadingDialog(self)
+        self.navigationWidget.SetCollapsed(False, animate=False)
         self.navigationWidget.helpButton.click()
         self.subStackWidget.setCurrentIndex(self.subStackWidget.indexOf(self.helpView))
 
@@ -78,7 +80,11 @@ class MainView(Main, QtTaskBase):
         self.toolButtonGroup = QButtonGroup()
         self.toolButtonGroup.idClicked.connect(self.SwitchWidgetByIndex)
         self.menuButton.clicked.connect(self.CheckShowMenu)
+        self.menuButton.setCursor(Qt.PointingHandCursor)
+        self.menuButton.setIconSize(QSize(18, 18))
+        self.headerBar.setAttribute(Qt.WA_StyledBackground, True)
         self.UpdateTabBar()
+        self.RefreshTheme()
 
         # self.subStackWidget.setCurrentIndex(0)
         self.settingView.LoadSetting()
@@ -126,7 +132,7 @@ class MainView(Main, QtTaskBase):
         if i == 0:
             # windows
             if not sys.platform == "darwin":
-                if self.isMaxSize and self.windowState != Qt.WindowState.WindowMaximized:
+                if self.isMaxSize and self.windowState() != Qt.WindowState.WindowMaximized:
                     self.showMaximized()
             # Macos只有全屏和非全屏
         return
@@ -342,14 +348,21 @@ class MainView(Main, QtTaskBase):
                     button.setChecked(True)
                 else:
                     label = QLabel(">")
+                    label.setProperty("role", "breadcrumbSep")
                     self.menuLayout.addWidget(label)
                     self.toolLabels.append(label)
 
+                button.setCursor(Qt.PointingHandCursor)
                 self.toolButtonGroup.addButton(button)
                 self.toolButtonGroup.setId(button, i)
                 self.menuLayout.addWidget(button)
                 self.toolButtons.append(button)
         return
+
+    def RefreshTheme(self):
+        isDark = Setting.ThemeIndex.autoValue == 1
+        iconColor = "#CBD5E1" if isDark else "#475569"
+        self.menuButton.setIcon(RenderSvgIcon("sidebar", iconColor, 18))
 
     def OpenLoginView(self):
         self.navigationWidget.OpenLoginView()
@@ -417,18 +430,18 @@ class MainView(Main, QtTaskBase):
             a0.ignore()
             return
         if not self.isHidden():
+            if not Setting.IsNotShowCloseTip.value and QtOwner().closeType == 1:
+                log = ShowCloseDialog(QtOwner().owner)
+                log.LoadSetting()
+                log.show()
+                a0.ignore()
+                return
             if Setting.ShowCloseType.value == 1 and QtOwner().closeType == 1:
                 QtOwner().app.setQuitOnLastWindowClosed(False)
                 self.myTrayIcon.show()
                 self.hide()
                 a0.ignore()
                 return
-            # if not Setting.IsNotShowCloseTip.value and QtOwner().closeType == 1:
-                # log = ShowCloseDialog(QtOwner().owner)
-                # log.show()
-                # log.LoadSetting()
-                # a0.ignore()
-                # return
 
             # if  Setting.ShowCloseType.value == 2:
             #     self.myTrayIcon.show()
@@ -456,10 +469,7 @@ class MainView(Main, QtTaskBase):
             Log.Info("Exit screen index:{}".format(str(index)))
 
     def CheckShowMenu(self):
-        if self.navigationWidget.isHidden():
-            self.navigationWidget.aniShow()
-        else:
-            self.navigationWidget.aniHide()
+        self.navigationWidget.ToggleCollapsed()
         return
 
     def keyReleaseEvent(self, event) -> None:

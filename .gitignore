@@ -148,3 +148,7 @@ src/db/book.db*
 src/data/disk_cache.db-journal
 src/data/disk_cache.db
 tests/test_server.py
+data/batch_sr_tool.db
+data/favorite.db
+data/local_read.db
+data/nas.db

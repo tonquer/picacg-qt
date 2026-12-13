@@ -32,8 +32,7 @@ class QtCustomSlider(QtWidgets.QSlider):
         QtWidgets.QSlider.__init__(self)
         self.label = QLabel(self)
         self._qtTool = weakref.ref(parent)
-        self.label.setFixedSize(QSize(20, 20))
-        self.label.setAutoFillBackground(True)
+        self.label.setFixedSize(QSize(28, 20))
         self.label.setAutoFillBackground(True)
         # palette = QPalette()
         # palette.setColor(QPalette.Background, Qt.white)
@@ -53,28 +52,29 @@ class QtCustomSlider(QtWidgets.QSlider):
         if not self.label.isVisible():
             self.label.setVisible(True)
         x = event.pos().x()
-        pos = x / self.width()
+        w = max(1, self.width())
+        pos = min(1.0, max(0.0, x / w))
 
-        w = self.width()
-        size = int(w * self.value() / (self.maximum()))
-        x2 = self.sliderPosition()
+        span = max(1, self.maximum() - self.minimum())
+        size = int(w * (self.value() - self.minimum()) / span)
 
         if not (size - 5 <= x <= size + 5):
-            self.setValue(int(pos * (self.maximum()) + self.minimum()))
+            self.setValue(int(round(pos * (self.maximum() - self.minimum()) + self.minimum())))
             self.label.setText(str(self.value()))
-            size = int((self.width() - self.label.width()) * self.value() / (self.maximum()))
+            size = int((self.width() - self.label.width()) * (self.value() - self.minimum()) / span)
             self.label.move(size, 3)
         super(self.__class__, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
         if self.label.isVisible():
             self.label.setVisible(False)
-            self.qtTool.SkipPicture(self.value())
+            self.qtTool.SkipPicture(self.value() - 1)
         super(self.__class__, self).mouseReleaseEvent(event)
 
     def mouseMoveEvent(self, event):
         self.label.setText(str(self.value()))
-        size = int((self.width() - self.label.width()) * self.value() / (self.maximum() - self.minimum()))
+        span = max(1, self.maximum() - self.minimum())
+        size = int((self.width() - self.label.width()) * (self.value() - self.minimum()) / span)
         self.label.move(size, 3)
         super(self.__class__, self).mouseMoveEvent(event)
 
@@ -94,6 +94,7 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         QtWidgets.QWidget.__init__(self, imgFrame)
         Ui_ReadImg.__init__(self)
         self.setupUi(self)
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.resize(100, 400)
         self._imgFrame = weakref.ref(imgFrame)
         self.downloadMaxSize = 0
@@ -106,7 +107,6 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         self.zoomSlider.setMaximum(int(100*ReadNewGraphics.MAX_ZOOM))
 
         self.isMaxFull = False
-        self.gpuLabel.setMaximumWidth(250)
         self.curWaifu2x.clicked.connect(self.OpenCurWaifu)
         self.preDownWaifu2x.clicked.connect(self.OpenPreDownloadWaifu2x)
         self.modelNameButton.setText(ToolUtil.GetShowModelName(Setting.LookModelName.value))
@@ -138,6 +138,8 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         Setting.LookModelName.SetValue(newModName)
         self.modelNameButton.setText(ToolUtil.GetShowModelName(Setting.LookModelName.value))
         self.modelNameButton.setToolTip(Setting.LookModelName.value)
+        self.UpdateText(None)
+        self.scrollArea.reset_waifu2x_results()
 
     @property
     def imgFrame(self) -> ReadNewFrame:
@@ -190,12 +192,15 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
     def _NextPage(self):
         epsId = self.readImg.epsId
-        if ReadMode.isDouble(self.stripModel):
-            index = self.scrollArea._cur_idx + 2
+        if not ReadMode.isScroll(self.stripModel):
+            next_page = self.scrollArea._page + 1
+            at_end = self.maxPic <= 0 or next_page > self.scrollArea._max_page()
+            index = self.scrollArea._page_first_index(next_page) if not at_end else self.maxPic
         else:
             index = self.scrollArea._cur_idx + 1
+            at_end = index >= self.maxPic
 
-        if index >= self.maxPic:
+        if at_end:
             if self.readImg.isLocal:
                 self.OpenNextEps()
                 QtOwner().ShowMsg(Str.GetStr(Str.AutoSkipNext))
@@ -226,8 +231,15 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
     def _LastPage(self):
         epsId = self.readImg.epsId
+        if not ReadMode.isScroll(self.stripModel):
+            prev_page = self.scrollArea._page - 1
+            at_start = self.maxPic <= 0 or prev_page < 0
+            index = self.scrollArea._page_first_index(prev_page) if not at_start else 0
+        else:
+            at_start = self.curIndex <= 0
+            index = self.scrollArea._cur_idx - 1
 
-        if self.curIndex <= 0:
+        if at_start:
             if self.readImg.isLocal:
                 QtOwner().ShowMsg(Str.GetStr(Str.AutoSkipLast))
                 self.OpenLastEps()
@@ -243,10 +255,6 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
             QtOwner().ShowMsg(Str.GetStr(Str.AlreadyLastPage))
             return
 
-        if ReadMode.isDouble(self.stripModel):
-            index = self.scrollArea._cur_idx - 2
-        else:
-            index = self.scrollArea._cur_idx - 1
         self.scrollArea.jump_to_index(index)
         return
 
@@ -287,13 +295,13 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
         if waifuState or isInit:
             if waifuState == QtFileData.WaifuStateStart:
-                self.waifu2xStatus.setStyleSheet("color:red;")
+                self.waifu2xStatus.setStyleSheet("color: #F59E0B;")
             elif waifuState == QtFileData.WaifuStateEnd:
-                self.waifu2xStatus.setStyleSheet("color:green;")
+                self.waifu2xStatus.setStyleSheet("color: #10B981;")
             elif waifuState == QtFileData.WaifuStateFail:
-                self.waifu2xStatus.setStyleSheet("color:red;")
+                self.waifu2xStatus.setStyleSheet("color: #EF4444;")
             else:
-                self.waifu2xStatus.setStyleSheet("color:dark;")
+                self.waifu2xStatus.setStyleSheet("")
             if config.CanWaifu2x:
                 self.waifu2xStatus.setText(Str.GetStr(waifuState))
         if waifuTick or isInit:
@@ -310,7 +318,10 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
     #     return
 
     def OpenCurWaifu(self):
-        self.scrollArea.switch_cur_waifu2x_state()
+        if self.curWaifu2x.isChecked():
+            self.scrollArea.open_waifu2x_state(self.scrollArea._cur_idx)
+        else:
+            self.scrollArea.close_waifu2x_state(self.scrollArea._cur_idx)
         # if self.curWaifu2x.isChecked():
         #     self.readImg.SetIsWaifu2x(1)
         # else:
@@ -407,7 +418,7 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
     def InitSlider(self, maxIndex):
         self.slider.setMinimum(1)
-        self.slider.setMaximum(maxIndex)
+        self.slider.setMaximum(max(1, maxIndex))
 
     def UpdateSlider(self):
         return
@@ -436,15 +447,20 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
             Setting.LookReadFull.SetValue(1)
 
     def Waifu2xSave(self):
+        self.scaleBox.setValue(Setting.LookScale.value)
         self.SetWaifu2xCancle(True)
 
     def Waifu2xCancle(self):
+        oldModel = Setting.LookModelName.value
+        oldScale = Setting.LookScale.value
         if self.modelNameButton.toolTip():
             Setting.LookModelName.SetValue(self.modelNameButton.toolTip())
         # Setting.LookNoise.SetValue(self.noiseBox.currentIndex() -1)
         Setting.LookScale.SetValue(self.scaleBox.value())
-
+        self.UpdateText(None)
         self.SetWaifu2xCancle(False)
+        if oldModel != Setting.LookModelName.value or oldScale != Setting.LookScale.value:
+            self.scrollArea.reset_waifu2x_results()
 
     def SetWaifu2xCancle(self, isVisibel=False):
         self.waifu2xSave.setVisible(not isVisibel)

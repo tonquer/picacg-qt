@@ -14,43 +14,71 @@ HISTORY_SIZE = 100
 # 两套主题的调色板定义
 THEMES = {
     "dark": {
-        "container_bg": "#111317",
-        "container_border": "#282c37",
-        "title_color": "#64748b",
-        "btn_hover": "#334155",
-        "tile_bg": "#1a1d24",
-        "tile_border": "#282c37",
-        "tile_hover_bg": "#222631",
-        "tile_hover_border": "#3b82f6",
-        "name_color": "#F3F3F3",
-        "loss_normal": "#64748b",
-        "ping_default": "#94a3b8",
+        "container_bg": "#181A1F",
+        "container_border": "#2E333E",
+        "title_color": "#94A3B8",
+        "btn_hover": "#2F3440",
+        "tile_bg": "#22252D",
+        "tile_border": "#2E333E",
+        "tile_hover_bg": "#282C36",
+        "tile_hover_border": "#FF8A1F",
+        "name_color": "#E8ECF2",
+        "loss_normal": "#64748B",
+        "ping_default": "#94A3B8",
         # 状态颜色
-        "status_good": "#22c55e",
-        "status_fair": "#eab308",
-        "status_poor": "#f97316",
-        "status_down": "#ef4444",
-        "status_init": "#4b5563"
+        "status_good": "#10B981",
+        "status_fair": "#F59E0B",
+        "status_poor": "#F97316",
+        "status_down": "#EF4444",
+        "status_init": "#4B5563"
     },
     "light": {
-        "container_bg": "#f8fafc",
-        "container_border": "#cbd5e1",
-        "title_color": "#64748b",
-        "btn_hover": "#e2e8f0",
-        "tile_bg": "#ffffff",
-        "tile_border": "#e2e8f0",
-        "tile_hover_bg": "#f1f5f9",
-        "tile_hover_border": "#3b82f6",
-        "name_color": "#31363B",
-        "loss_normal": "#94a3b8",
-        "ping_default": "#64748b",
+        "container_bg": "#F8F9FB",
+        "container_border": "#CBD5E1",
+        "title_color": "#64748B",
+        "btn_hover": "#E2E8F0",
+        "tile_bg": "#FFFFFF",
+        "tile_border": "#E2E8F0",
+        "tile_hover_bg": "#F1F5F9",
+        "tile_hover_border": "#F97316",
+        "name_color": "#1E293B",
+        "loss_normal": "#94A3B8",
+        "ping_default": "#64748B",
         # 状态颜色
-        "status_good": "#16a34a",
-        "status_fair": "#ca8a04",
-        "status_poor": "#ea580c",
-        "status_down": "#dc2626",
-        "status_init": "#94a3b8"
+        "status_good": "#059669",
+        "status_fair": "#D97706",
+        "status_poor": "#EA580C",
+        "status_down": "#DC2626",
+        "status_init": "#94A3B8"
     }
+}
+
+# 四套主题（明暗 × 粉橙）的强调色板
+ACCENT_PALETTES = {
+    ("light", "pink"): {
+        "accent": "#EC4899",
+        "accent_text": "#DB2777",
+        "tile_hover_bg": "#FDF2F8",
+        "tile_hover_border": "#EC4899",
+    },
+    ("dark", "pink"): {
+        "accent": "#F45B93",
+        "accent_text": "#F777A6",
+        "tile_hover_bg": "#2B2531",
+        "tile_hover_border": "#F45B93",
+    },
+    ("light", "orange"): {
+        "accent": "#F97316",
+        "accent_text": "#EA580C",
+        "tile_hover_bg": "#FFF7ED",
+        "tile_hover_border": "#F97316",
+    },
+    ("dark", "orange"): {
+        "accent": "#FF8A1F",
+        "accent_text": "#FF9E44",
+        "tile_hover_bg": "#2E2822",
+        "tile_hover_border": "#FF8A1F",
+    },
 }
 
 def format_traffic(num_bytes, compact=True):
@@ -96,6 +124,7 @@ class MiniNodeTileFrame(QFrame):
         # 累计总流量（字节），由外部通过 set_traffic() 注入；None 表示暂无数据
         self.traffic_total = None
         self.current_theme = "light"
+        self.setCursor(Qt.PointingHandCursor)
 
         # self.setFixedSize(82, 42)
         # self.setToolTip(f"{name}\n{host}")
@@ -110,7 +139,7 @@ class MiniNodeTileFrame(QFrame):
         top_layout.setSpacing(4)
 
         self.dot = QLabel()
-        # self.dot.setFixedSize(6, 6)
+        self.dot.setFixedSize(4, 14)
 
         self.lbl_name = QLabel()
         self.lbl_name.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -136,7 +165,7 @@ class MiniNodeTileFrame(QFrame):
         bottom_layout.addStretch(1)
         bottom_layout.addWidget(self.lbl_loss)
         layout.addLayout(bottom_layout)
-        self.apply_theme(self.current_theme)
+        self.update_theme()
 
     def setText(self, text):
         if text != self.lbl_name.text():
@@ -150,22 +179,29 @@ class MiniNodeTileFrame(QFrame):
             self.apply_theme("light")
         return
 
+    def _get_accent_palette(self, theme_name):
+        color_key = "orange" if Setting.ThemeColorIndex.value == 0 else "pink"
+        return ACCENT_PALETTES[(theme_name, color_key)]
+
     def apply_theme(self, theme_name):
         self.current_theme = theme_name
         palette = THEMES[theme_name]
+        accent_palette = self._get_accent_palette(theme_name)
 
         self.setStyleSheet(f"""
-            MiniNodeTile {{
+            MiniNodeTileFrame {{
                 background-color: {palette["tile_bg"]};
                 border: 1px solid {palette["tile_border"]};
-                border-radius: 5px;
+                border-radius: 6px;
             }}
-            MiniNodeTile:hover {{
-                background-color: {palette["tile_hover_bg"]};
-                border-color: {palette["tile_hover_border"]};
+            MiniNodeTileFrame:hover {{
+                background-color: {accent_palette["tile_hover_bg"]};
+                border-color: {accent_palette["tile_hover_border"]};
             }}
         """)
-        self.lbl_name.setStyleSheet(f"color: {palette['name_color']}; font-size: 11px; font-weight: bold;")
+        self.lbl_name.setStyleSheet(
+            f"color: {palette['name_color']}; font-size: 11px; font-weight: bold; background-color: transparent;"
+        )
         self.refresh_display()
 
     def update_result(self, latency):
@@ -206,45 +242,60 @@ class MiniNodeTileFrame(QFrame):
 
     def refresh_display(self):
         palette = THEMES[self.current_theme]
+        accent_palette = self._get_accent_palette(self.current_theme)
         avg = self.average_latency()
         loss_rate = self.loss_rate()
         samples = self.valid_samples()
 
         # 未开始测试 / 刚清空
         if not self.history:
-            self.dot.setStyleSheet(f"background-color: {palette['status_init']}; border-radius: 3px;")
+            self.dot.setStyleSheet(f"background-color: {palette['status_init']}; border-radius: 2px;")
             self.lbl_ping.setText("--")
-            self.lbl_ping.setStyleSheet(f"color: {palette['ping_default']}; font-size: 10px; font-family: Consolas;")
+            self.lbl_ping.setStyleSheet(
+                f"color: {palette['ping_default']}; font-size: 10px; font-family: Consolas; background-color: transparent;"
+            )
         # 窗口内全部丢包/超时
         elif avg is None:
-            self.dot.setStyleSheet(f"background-color: {palette['status_down']}; border-radius: 3px;")
+            self.dot.setStyleSheet(f"background-color: {palette['status_down']}; border-radius: 2px;")
             self.lbl_ping.setText("超时")
-            self.lbl_ping.setStyleSheet(f"color: {palette['status_down']}; font-size: 10px; font-weight: bold;")
-        # 最近 N 条的平均延迟
+            self.lbl_ping.setStyleSheet(
+                f"color: {palette['status_down']}; font-size: 10px; font-weight: bold; background-color: transparent;"
+            )
+        # 最近 N 条的平均延迟（正常可用区间跟随主题强调色，慢延迟和严重延迟分级提示）
         else:
             self.lbl_ping.setText(f"{avg:.0f}ms")
-            if avg < 60:
-                color = palette['status_good']
-            elif avg < 150:
-                color = palette['status_fair']
+            if avg < 800:
+                dot_color = accent_palette['accent']
+                text_color = accent_palette['accent_text']
+            elif avg < 2000:
+                dot_color = palette['status_fair']
+                text_color = palette['status_fair']
             else:
-                color = palette['status_poor']
+                dot_color = palette['status_down']
+                text_color = palette['status_down']
 
-            self.dot.setStyleSheet(f"background-color: {color}; border-radius: 3px;")
-            self.lbl_ping.setStyleSheet(f"color: {color}; font-size: 10px; font-weight: bold; font-family: Consolas;")
+            self.dot.setStyleSheet(f"background-color: {dot_color}; border-radius: 2px;")
+            self.lbl_ping.setStyleSheet(
+                f"color: {text_color}; font-size: 10px; font-weight: bold; font-family: Consolas; background-color: transparent;"
+            )
 
         # 丢包率（同样按最近 N 条统计）
         if loss_rate == 0:
             self.lbl_loss.setText("0% loss")
-            self.lbl_loss.setStyleSheet(f"color: {palette['loss_normal']}; font-size: 9px; font-family: Consolas;")
+            self.lbl_loss.setStyleSheet(
+                f"color: {palette['loss_normal']}; font-size: 9px; font-family: Consolas; background-color: transparent;"
+            )
         else:
             self.lbl_loss.setText(f"{loss_rate:.0f}% loss")
             self.lbl_loss.setStyleSheet(
-                f"color: {palette['status_down']}; font-size: 9px; font-weight: bold; font-family: Consolas;")
+                f"color: {palette['status_down']}; font-size: 9px; font-weight: bold; font-family: Consolas; background-color: transparent;"
+            )
 
         # 总流量（外部注入，单位自适应；只做数据展示，不参与延迟/丢包计算）
         self.lbl_traffic.setText(format_traffic(self.traffic_total))
-        self.lbl_traffic.setStyleSheet(f"color: {palette['ping_default']}; font-size: 8px; font-family: Consolas;")
+        self.lbl_traffic.setStyleSheet(
+            f"color: {palette['ping_default']}; font-size: 8px; font-family: Consolas; background-color: transparent;"
+        )
 
         self._update_tooltip(avg, samples, loss_rate)
 
@@ -256,7 +307,8 @@ class MiniNodeTileFrame(QFrame):
             lines.append(f"样本: {len(self.history)}/{HISTORY_SIZE}  丢包: {loss_rate:.0f}% loss")
             if samples:
                 lines.append(f"平均: {avg:.1f}ms  最低: {min(samples):.0f}ms  最高: {max(samples):.0f}ms")
-            lines.append("最近: " + "  ".join("超时" if v < 0 else f"{v:.0f}ms" for v in itertools.islice(self.history, 1, 10)))
+            recent = list(self.history)[-10:]
+            lines.append("最近: " + "  ".join("超时" if v < 0 else f"{v:.0f}ms" for v in recent))
 
         if self.traffic_total is None:
             lines.append("总流量: --（等待外部数据）")

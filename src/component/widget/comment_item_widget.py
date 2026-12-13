@@ -29,7 +29,7 @@ class CommentItemWidget(QtWidgets.QWidget, Ui_CommentItem):
         self.picIcon.setCursor(Qt.PointingHandCursor)
         self.picIcon.setScaledContents(True)
         self.picIcon.setWordWrap(True)
-        self.picIcon.setPixmap(QPixmap(QtOwner().globalPlaceholderImage))
+        self.picIcon.SetPicture(QtOwner().globalPlaceholderImage)
         self.starButton.setIcon(QtOwner().globalCommentLikeIcon)
         self.starButton.setIconSize(QSize(30, 30))
 
@@ -81,7 +81,7 @@ class CommentItemWidget(QtWidgets.QWidget, Ui_CommentItem):
 
     def SetHeadData(self, data):
         self.headData = data
-        self.picIcon.SetPicture(self.pictureData, self.headData)
+        self.picIcon.SetPicture(self.pictureData or QtOwner().globalPlaceholderImage, self.headData)
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.MouseButtonPress:

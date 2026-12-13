@@ -24,9 +24,9 @@ class SmbClient(UpLoadBase):
         self.username = nasInfo.user
         self.path = nasInfo.path
 
-        datas = nasInfo.path.strip("/").split("/")
+        datas = [p for p in nasInfo.path.replace("\\", "/").split("/") if p]
 
-        self.service_name = datas[0]
+        self.service_name = datas[0] if datas else ""
 
         self.client = SMBConnection(self.username, self.password, '', '', use_ntlm_v2=True)
         self.isLink = False
@@ -37,10 +37,12 @@ class SmbClient(UpLoadBase):
                 result = self.client.connect(self.address, self.port, timeout=5)
             else:
                 result = self.client.connect(self.address, timeout=5)
-            self.isLink = True
             if not result:
+                self.isLink = False
                 return Str.CvAuthError
+            self.isLink = True
         except Exception as es:
+            self.isLink = False
             Log.Error(es)
             return self.GetExceptionSt(es)
         return Str.Ok
@@ -51,14 +53,17 @@ class SmbClient(UpLoadBase):
                 result = self.client.connect(self.address, self.port, timeout=5)
             else:
                 result = self.client.connect(self.address, timeout=5)
+            if not result:
+                self.isLink = False
+                return Str.CvAuthError, ""
             self.client.listPath(self.service_name, "/")
             self.isLink = True
-            if not result:
-                return Str.CvAuthError, ""
+            return Str.Ok, ""
         except Exception as es:
             Log.Error(es)
             return self.GetExceptionSt(es), ""
-        return Str.Ok, ""
+        finally:
+            self.DisConnect()
 
     def DisConnect(self):
         try:
@@ -89,20 +94,28 @@ class SmbClient(UpLoadBase):
     def Upload(self, localPath, remotePath):
         try:
             if not self.isLink:
-                self.Connect()
+                st = self.Connect()
+                if st != Str.Ok:
+                    return st
 
-            remotePath  = remotePath.replace("/{}/".format(self.service_name), "")
+            parts = [p for p in remotePath.replace("\\", "/").split("/") if p]
+            if parts and parts[0] == self.service_name:
+                parts = parts[1:]
+            remotePath = "/".join(parts)
             if not os.path.isfile(localPath):
                 return Str.FileError
             self.Create(remotePath)
             fileName = os.path.basename(localPath)
+            remoteFile = f"{remotePath}/{fileName}" if remotePath else fileName
             with open(localPath, "rb") as local_file:
-                self.client.storeFile(self.service_name, remotePath + "/" + fileName, local_file)
+                self.client.storeFile(self.service_name, remoteFile, local_file)
             os.remove(localPath)
+            return Str.Ok
         except Exception as es:
             Log.Error(es)
             return self.GetExceptionSt(es)
-        return Str.Ok
+        finally:
+            self.DisConnect()
 
     def GetExceptionSt(self, es):
         if isinstance(es, NotReadyError):

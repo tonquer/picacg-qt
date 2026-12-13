@@ -1,7 +1,8 @@
 import json
 
 from PySide6 import QtWidgets
-from PySide6.QtWidgets import QMessageBox
+
+from component.dialog.bika_message_dialog import BikaMessageDialog
 
 from interface.ui_local_favorite import Ui_LocalFavorite
 from qt_owner import QtOwner
@@ -98,8 +99,7 @@ class LocalFavoriteView(QtWidgets.QWidget, Ui_LocalFavorite, QtTaskBase):
             self.RefreshDataFocus()
 
     def ImportFavorite(self):
-        isShow = QMessageBox.information(self, Str.GetStr(Str.ImportFavorite), Str.GetStr(Str.ImportFavoriteNotice), QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isShow != QtWidgets.QMessageBox.Yes:
+        if not BikaMessageDialog.Confirm(self, Str.GetStr(Str.ImportFavorite), Str.GetStr(Str.ImportFavoriteNotice)):
             return
         self.SetEnable(False)
         QtOwner().ShowLoading()

@@ -1,11 +1,13 @@
 import base64
+import ipaddress
 import os
 import platform
 import random
 import re
 import struct
 import sys
-import urllib
+import urllib.parse
+import urllib.request
 import uuid
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -43,6 +45,10 @@ class ServerReq(object):
         self.proxy = {}
         self.proxyUrl = ""
         self.curl_opt = {}
+        self.isH3 = False
+        self.isDohIp = False
+        self.isReset = False
+        self.userName = ""
 
         host = ToolUtil.GetUrlHost(url)
         self.timeout = 5
@@ -59,6 +65,7 @@ class ServerReq(object):
             ## 图片不设置该值，否则cf-cache-status返回BYPASS
             from tools.user import User
             self.headers["authorization"] = User().token
+            self.userName = User().token or ""
 
         self.SetIndex(Setting.ProxySelectIndex.value, Setting.ProxyImgSelectIndex.value)
         self.SetProxy(Setting.IsHttpProxy.value, Setting.HttpProxy.value, Setting.Sock5Proxy.value)
@@ -67,14 +74,21 @@ class ServerReq(object):
             self.headers['version'] = config.RealVersion
 
         if self.isApi and not self.proxyUrl:
-            self.ipList = GlobalConfig.GetAddress(Setting.ProxySelectIndex.value)
+            fixedIps = GlobalConfig.GetAddress(Setting.ProxySelectIndex.value)
         elif self.isImg and not self.proxyUrl:
-            self.ipList = GlobalConfig.GetImageAdress(Setting.ProxyImgSelectIndex.value)
+            fixedIps = GlobalConfig.GetImageAdress(Setting.ProxyImgSelectIndex.value)
         elif self.isOtherCloudFlare:
-            self.ipList = GlobalConfig.GetAddress(Setting.ProxySelectIndex.value)
+            fixedIps = GlobalConfig.GetAddress(Setting.ProxySelectIndex.value)
         else:
-            self.ipList = []
-        self.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, self.ipList)
+            fixedIps = []
+
+        if fixedIps:
+            self.ipList = fixedIps
+            isDohIp = False
+        else:
+            self.ipList = self.GetDohIpList()
+            isDohIp = bool(self.ipList)
+        self.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, self.ipList, isDohIp=isDohIp)
 
     def SetIndex(self, apiIndex, imgIndex, imgHost=None):
         host = ToolUtil.GetUrlHost(self.url)
@@ -97,18 +111,74 @@ class ServerReq(object):
     def SetToken(self, token):
         self.headers["authorization"] = token
 
+    @staticmethod
+    def GetProxyIpList():
+        raw = Setting.ProxyIpValue.value
+        if not raw:
+            return []
+        ips = []
+        for ip in str(raw).split(","):
+            ip = ip.strip()
+            if ip and ip not in ips:
+                ips.append(ip)
+        return ips
+
+    @staticmethod
+    def FormatResolveIps(dnsIpList):
+        if not dnsIpList:
+            return ""
+        if isinstance(dnsIpList, list):
+            rawIps = dnsIpList
+        else:
+            rawIps = [ip.strip() for ip in str(dnsIpList).split(",")]
+        formatted = []
+        for ip in rawIps:
+            ip = str(ip).strip()
+            if not ip:
+                continue
+            if ":" in ip and not ip.startswith("["):
+                ip = f"[{ip}]"
+            if ip not in formatted:
+                formatted.append(ip)
+        return ",".join(formatted)
+
+    def GetTargetHost(self):
+        if self.proxyUrl:
+            return ToolUtil.GetUrlHost(self.proxyUrl)
+        return ToolUtil.GetUrlHost(self.url)
+
+    def GetDohIpList(self):
+        if not Setting.EnableDoh.value:
+            return []
+        if not (self.isApi or self.isImg or self.proxyUrl):
+            return []
+        host = self.GetTargetHost()
+        if not host:
+            return []
+        ipList = QtOwner().dohIpDict.get(host)
+        return list(ipList) if ipList else []
+
     def SetProxy(self, proxyIndex, httpProxy, sock5Proxy):
+        self.proxy = {"http": None, "https": None}
         if proxyIndex == 1:
-            self.proxy = {"http": httpProxy, "https": httpProxy}
+            if httpProxy:
+                self.proxy = {"http": httpProxy, "https": httpProxy}
         elif proxyIndex == 2 and sock5Proxy:
-            data = sock5Proxy.replace("http://", "").replace("https://", "").replace("sock5://", "").replace(
-                "socks5://", "")
-            data = data.split(":")
-            if len(data) == 2:
-                host = data[0]
-                port = data[1]
-                proxy = f"socks5://{host}:{port}"
-                self.proxy = {"http": proxy, "https": proxy}
+            raw = sock5Proxy.strip()
+            scheme = "socks5"
+            for prefix in ("http://", "https://", "socks5h://", "socks5://", "sock5://"):
+                if raw.lower().startswith(prefix):
+                    if prefix == "socks5h://":
+                        scheme = "socks5h"
+                    raw = raw[len(prefix):]
+                    break
+            try:
+                parsed = urllib.parse.urlsplit(f"{scheme}://{raw}")
+                if parsed.hostname and parsed.port:
+                    proxy = f"{scheme}://{parsed.netloc}"
+                    self.proxy = {"http": proxy, "https": proxy}
+            except ValueError:
+                pass
         elif proxyIndex == 3:
             proxy = urllib.request.getproxies()
             httpProxyStr = proxy.get("http") if isinstance(proxy, dict) else None
@@ -121,16 +191,17 @@ class ServerReq(object):
                 if "://" not in socksProxyStr:
                     socksProxyStr = "socks5://" + socksProxyStr
                 self.proxy = {"http": socksProxyStr, "https": socksProxyStr}
-            else:
-                self.proxy = {"http": None, "https": None}
-        else:
-            self.proxy = {"http": None, "https": None}
 
-    def SetCurlOpt(self, isEch=False, echConfig="", dnsIpList=None):
+    def SetCurlOpt(self, isEch=False, echConfig="", dnsIpList=None, isDohIp=False):
         self.ipList = dnsIpList
+        self.isDohIp = bool(isDohIp and dnsIpList)
         self.curl_opt = dict()
         self.curl_opt[CurlOpt.HTTP_VERSION] = CurlHttpVersion.V2_0
-        host = ToolUtil.GetUrlHost(self.url)
+        if self.isImg or isinstance(self, DownloadBookReq):
+            self.curl_opt[CurlOpt.CONNECTTIMEOUT] = self.timeout
+            self.curl_opt[CurlOpt.LOW_SPEED_LIMIT] = 1
+            self.curl_opt[CurlOpt.LOW_SPEED_TIME] = 5
+        host = self.GetTargetHost()
         isEch = isEch and (self.isImg or self.isApi or self.isOtherCloudFlare) and not self.proxyUrl
         # allUrls = GlobalConfig.DohUrlList.value[:]
         # allUrls.extend(GlobalConfig.NoHttp3Url.value[:])
@@ -142,19 +213,35 @@ class ServerReq(object):
         if isEch and echConfig:
             self.curl_opt[CurlOpt.ECH] = f"ecl:{echConfig}"
         if dnsIpList:
-            if isinstance(dnsIpList, list):
-                ipStr = ",".join(dnsIpList)
-            else:
-                ipStr = dnsIpList
+            ipStr = self.FormatResolveIps(dnsIpList)
 
             if ipStr:
-                self.curl_opt[CurlOpt.RESOLVE] = [f"{host}:443:{ipStr}"]
-                # 图片有301跳转最好设置全部域名
-                if self.isImg:
-                    for url in GlobalConfig.AllImgDomain.value:
-                        host2 = ToolUtil.GetUrlHost(url)
-                        if host != host2:
-                            self.curl_opt[CurlOpt.RESOLVE].append(f"{host2}:443:{ipStr}")
+                if self.isDohIp:
+                    resolveMap = {host: ipStr}
+                    if not self.proxyUrl:
+                        extraHosts = []
+                        if self.isApi:
+                            extraHosts.extend(GlobalConfig.AllApiDomain.value)
+                        elif self.isImg:
+                            extraHosts.extend(GlobalConfig.AllImgDomain.value)
+                        dohIpDict = QtOwner().dohIpDict
+                        for v in extraHosts:
+                            host2 = ToolUtil.GetUrlHost(v)
+                            if host2 and host2 not in resolveMap:
+                                ips2 = dohIpDict.get(host2)
+                                if ips2:
+                                    ipStr2 = self.FormatResolveIps(ips2)
+                                    if ipStr2:
+                                        resolveMap[host2] = ipStr2
+                    self.curl_opt[CurlOpt.RESOLVE] = [f"{h}:443:{ips}" for h, ips in resolveMap.items()]
+                else:
+                    self.curl_opt[CurlOpt.RESOLVE] = [f"{host}:443:{ipStr}"]
+                    # 图片有301跳转最好设置全部域名
+                    if self.isImg:
+                        for url in GlobalConfig.AllImgDomain.value:
+                            host2 = ToolUtil.GetUrlHost(url)
+                            if host != host2:
+                                self.curl_opt[CurlOpt.RESOLVE].append(f"{host2}:443:{ipStr}")
 
     def ResetToSwitchNextUrl(self):
         if not self.resetUrl:
@@ -165,8 +252,9 @@ class ServerReq(object):
         self.resetIndex += 1
         if self.proxyUrl:
             host = ToolUtil.GetUrlHost(url)
-            url = url.replace(host, self.proxyUrl + "/" + host)
-
+            proxyHost = ToolUtil.GetUrlHost(self.proxyUrl)
+            if host and host != proxyHost:
+                url = url.replace(host, self.proxyUrl + "/" + host, 1)
 
         Log.Info("request switch url:{}->{}".format(self.url, url))
         self.url = url
@@ -181,8 +269,23 @@ class ServerReq(object):
             else:
                 self.ipList = []
                 self.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, self.ipList)
-                
+        elif (not self.ipList or self.isDohIp) and Setting.EnableDoh.value and (self.isApi or self.isImg or self.proxyUrl):
+            dohIps = self.GetDohIpList()
+            self.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, dohIps, isDohIp=bool(dohIps))
+
         return True
+
+    @staticmethod
+    def _MaskProxy(proxy):
+        if not isinstance(proxy, dict):
+            return proxy
+        masked = {}
+        for k, v in proxy.items():
+            if isinstance(v, str) and "@" in v:
+                masked[k] = re.sub(r"(://|^)[^/\s]+@", r"\1***:***@", v)
+            else:
+                masked[k] = v
+        return masked
 
     def GetPri(self):
         ech = False
@@ -190,14 +293,20 @@ class ServerReq(object):
             ech = True
         if Setting.LogIndex.value <= 1:
             return "{}, ech:{}, url:{}, ip:{}, proxy:{}".format(self.__class__.__name__, ech, self.url, self.ipList,
-                                                                self.proxy)
+                                                                self._MaskProxy(self.proxy))
         headers = dict()
-        headers.update(self.headers)
+        if self.headers:
+            for k, v in self.headers.items():
+                if str(k).lower() in ("authorization", "cookie"):
+                    headers[k] = "***" if v else ""
+                else:
+                    headers[k] = v
+        proxy = self._MaskProxy(self.proxy)
         params = self.params
         if isinstance(self, (LoginReq, RegisterReq, ForgotPasswordReq, ResetPasswordReq)):
             params = {}
-        return "{}, ech:{}, url:{}, ip:{}, proxy:{}, method:{}, headers:{}, params:{}, proxy:{}".format(
-            self.__class__.__name__, ech, self.url, self.ipList, self.proxy, self.method, headers, params, self.proxy)
+        return "{}, ech:{}, url:{}, ip:{}, proxy:{}, method:{}, headers:{}, params:{}".format(
+            self.__class__.__name__, ech, self.url, self.ipList, proxy, self.method, headers, params)
 
     def __str__(self):
         return self.GetPri()
@@ -1017,8 +1126,51 @@ class GetCfDnsReq(ServerReq):
 
 # Doh域名解析
 class DnsOverHttpsReq(ServerReq):
+    @staticmethod
+    def ParseAnswerIps(answer):
+        ips = []
+        if not isinstance(answer, list):
+            return ips
+        for item in answer:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") not in (1, "A", None):
+                continue
+            rawIp = str(item.get("data", "")).strip()
+            if not rawIp or rawIp in ips:
+                continue
+            try:
+                ipObj = ipaddress.ip_address(rawIp)
+            except ValueError:
+                continue
+            if ipObj.version != 4:
+                continue
+            if (ipObj.is_loopback or ipObj.is_link_local or ipObj.is_unspecified
+                    or ipObj.is_multicast or ipObj.is_reserved):
+                continue
+            ips.append(rawIp)
+        return ips
+
     def __init__(self, domain="", dohAddress=""):
-        url = dohAddress + "?name={}&type=A".format(ToolUtil.GetUrlHost(domain))
+        host = ToolUtil.GetUrlHost(domain)
+        self.domain = host
+        dohList = []
+        if isinstance(dohAddress, (list, tuple)):
+            for addr in dohAddress:
+                addr = str(addr).strip()
+                if addr and addr not in dohList:
+                    dohList.append(addr)
+        elif isinstance(dohAddress, str) and dohAddress.strip():
+            dohList.append(dohAddress.strip())
+        if not dohList:
+            if Setting.DohAddress.value:
+                dohList.append(Setting.DohAddress.value.strip())
+            for addr in GlobalConfig.DohUrlList.value:
+                addr = str(addr).strip()
+                if addr and addr not in dohList:
+                    dohList.append(addr)
+        query = "?name={}&type=A".format(host)
+        url = (dohList[0] if dohList else "") + query
         method = "GET"
         header = dict()
         header["accept"] = "application/dns-json"
@@ -1028,6 +1180,9 @@ class DnsOverHttpsReq(ServerReq):
         self.timeout = 5
         self.headers = header
         self.isParseRes = True
+        if len(dohList) > 1:
+            self.resetUrl = [addr + query for addr in dohList[1:]]
+            self.resetCnt = len(self.resetUrl)
 
 
 # Doh域名解析

@@ -1,0 +1,7 @@
+{
+  "exclude": [
+    "src/logs/",
+    "src/data",
+    ".venv"
+  ]
+}

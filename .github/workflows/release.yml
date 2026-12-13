@@ -87,7 +87,7 @@ jobs:
         cd ..
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
-            --hidden-import PySide6 --hidden-import requests \
+            --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
             --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
             --hidden-import config \
             --hidden-import component \
@@ -117,7 +117,7 @@ jobs:
         cd src
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
-            --hidden-import PySide6 --hidden-import requests \
+            --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
             --hidden-import urllib3 --hidden-import websocket-client --hidden-import pillow \
             --hidden-import config \
             --hidden-import component \
@@ -187,7 +187,19 @@ jobs:
           Remove-Item book.zip
           cd ..
           Copy-Item ..\res\icon\icon.ico .         
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
+          $pysideDir = python -c "import os, PySide6; print(os.path.dirname(PySide6.__file__))"
+          $shibokenDir = python -c "import os, shiboken6; print(os.path.dirname(shiboken6.__file__))"
+          $vsBinArgs = @()
+          foreach ($dllName in @("msvcp140.dll", "vcomp140.dll")) {
+            $found = $null
+            foreach ($dir in @($pysideDir, $shibokenDir, "$env:SystemRoot\System32")) {
+              $candidate = Join-Path $dir $dllName
+              if (Test-Path $candidate) { $found = $candidate; break }
+            }
+            if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
+            $vsBinArgs += @("--add-binary", "$found;.")
+          }
+          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
           # python -m nuitka `
           #   --onefile `
           #   --onefile-no-compression `
@@ -216,7 +228,19 @@ jobs:
           pip install -r src\requirements.txt
           cd src
           Copy-Item ..\res\icon\icon.ico .         
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
+          $pysideDir = python -c "import os, PySide6; print(os.path.dirname(PySide6.__file__))"
+          $shibokenDir = python -c "import os, shiboken6; print(os.path.dirname(shiboken6.__file__))"
+          $vsBinArgs = @()
+          foreach ($dllName in @("msvcp140.dll", "vcomp140.dll")) {
+            $found = $null
+            foreach ($dir in @($pysideDir, $shibokenDir, "$env:SystemRoot\System32")) {
+              $candidate = Join-Path $dir $dllName
+              if (Test-Path $candidate) { $found = $candidate; break }
+            }
+            if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
+            $vsBinArgs += @("--add-binary", "$found;.")
+          }
+          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "D:\upx-5.0.1-win64"
           $pkg = "bika"
           Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           New-Item $pkg -ItemType Directory

@@ -6,7 +6,9 @@ from functools import partial
 from PySide6 import QtWidgets
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QCursor, QDesktopServices, QAction
-from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem, QListWidgetItem, QMessageBox
+from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem, QListWidgetItem
+
+from component.dialog.bika_message_dialog import BikaMessageDialog
 
 from component.widget.nas_item_widget import NasItemWidget
 from config import config
@@ -38,6 +40,9 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         self.tableWidget.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tableWidget.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tableWidget.setAlternatingRowColors(True)
+        self.tableWidget.verticalHeader().setVisible(False)
+        self.tableWidget.setShowGrid(False)
         self.tableWidget.customContextMenuRequested.connect(self.SelectMenu)
         # self.tableWidget.setColumnCount(11)
         # self.tableWidget.setHorizontalHeaderLabels(HorizontalHeaderLabels)
@@ -77,28 +82,7 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         self.isInt = False
 
     def retranslateUi(self, Nas):
-        themId = Setting.ThemeIndex.autoValue
-        if themId != 1:
-            qss = """
-                .QListWidgetItem
-                {
-                    background-color: rgb(253, 253, 253);
-
-                    border:2px solid rgb(234,234,234);
-                    border-radius:5px
-                }        
-                """
-        else:
-            qss = """
-                .QListWidgetItem
-                {
-                    background-color: rgb(50, 50, 50);
-
-                    border:2px solid rgb(35,35,35);
-                    border-radius:5px
-                }        
-                """
-        self.listWidget.setStyleSheet(qss)
+        self.listWidget.setStyleSheet("")
         Ui_Nas.retranslateUi(self, self)
 
     def SwitchCurrent(self, **kwargs):
@@ -146,8 +130,7 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         if nasId not in self.nasDict:
             return
         nasInfo = self.nasDict[nasId]
-        isClear = QMessageBox.information(self, '删除网络存储', "是否删除网络存储， {}".format(nasInfo.title), QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isClear != QtWidgets.QMessageBox.Yes:
+        if not BikaMessageDialog.Confirm(self, '删除网络存储', "是否删除网络存储， {}".format(nasInfo.title)):
             return
 
         self.nasDict.pop(nasId)
@@ -377,8 +360,7 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         return
 
     def DelRecording(self):
-        isClear = QMessageBox.information(self, '删除记录', "是否删除记录", QtWidgets.QMessageBox.Yes|QtWidgets.QMessageBox.No)
-        if isClear != QtWidgets.QMessageBox.Yes:
+        if not BikaMessageDialog.Confirm(self, '删除记录', "是否删除记录"):
             return
         selected = self.tableWidget.selectedIndexes()
         selectRows = set()
@@ -405,6 +387,8 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         if not task:
             return
         assert isinstance(task, NasUploadItem)
+        from task.task_upload import TaskUpload
+        TaskUpload().Cancel(task.cleanFlag)
         if task in self.downloadingList:
             self.downloadingList.remove(task)
         if task in self.downloadList:

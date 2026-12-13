@@ -30,7 +30,10 @@ class QtFriedMsg(QtWidgets.QWidget, Ui_FriedMsg, QtTaskBase):
         self.data = None
         self.picData = None
         self.headData = None
-        self.picLabel.setPixmap(QPixmap(u":/png/icon/placeholder_avatar.png"))
+        if hasattr(self.picLabel, "SetPicture"):
+            self.picLabel.SetPicture(QtOwner().globalPlaceholderImage)
+        else:
+            self.picLabel.setPixmap(QPixmap(u":/png/icon/placeholder_avatar.png"))
         # self.picLabel.setCursor(Qt.PointingHandCursor)
         # self.picLabel.setScaledContents(True)
         # self.picLabel.setAttribute(Qt.WA_TranslucentBackground)

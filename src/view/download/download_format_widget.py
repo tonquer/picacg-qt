@@ -39,8 +39,8 @@ class DownloadFormatWidget(BaseMaskDialog, Ui_FormatWidget):
         self.tableWidget.verticalHeader().setDefaultSectionSize(35)
         self.tableWidget.resizeRowsToContents()
         self.typeList = ["全部", "下载", "超分"]
-        self.formatList = ["*", "png", "jpg", "webp", "gif", "jxl", "avif", "bmp"]
-        self.toFormatList = ["png", "jpg", "webp", "gif", "jxl", "avif", "bmp"]
+        self.formatList = ["*", "png", "jpg", "webp", "gif", "jxl", "avif", "bmp", "apng"]
+        self.toFormatList = ["png", "jpg", "webp", "gif", "jxl", "avif", "bmp", "apng"]
         self._Load()
 
     def _Load(self):
@@ -91,11 +91,17 @@ class DownloadFormatWidget(BaseMaskDialog, Ui_FormatWidget):
 
         combo_box = QPushButton()
         combo_box.setText(Str.GetStr(Str.Delete))
-        combo_box.clicked.connect(partial(self.DeleteByIndex, row_count))
+        combo_box.clicked.connect(partial(self.DeleteByButton, combo_box))
 
         self.tableWidget.setCellWidget(row_count, 3, combo_box)
         self.tableWidget.resizeRowsToContents()
         return
+
+    def DeleteByButton(self, button):
+        for row in range(self.tableWidget.rowCount()):
+            if self.tableWidget.cellWidget(row, 3) is button:
+                self.tableWidget.removeRow(row)
+                break
 
     def DeleteByIndex(self, row):
         if row >= 0:

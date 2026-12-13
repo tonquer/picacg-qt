@@ -14,22 +14,54 @@
    <string>历史记录</string>
   </property>
   <layout class="QGridLayout" name="gridLayout_2">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>10</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>10</number>
+   </property>
    <item row="1" column="0">
     <layout class="QGridLayout" name="gridLayout_3">
      <item row="0" column="0">
-      <widget class="ComicListWidget" name="bookList">
-       <property name="styleSheet">
-        <string notr="true">QListWidget {background-color:transparent;}</string>
-       </property>
-      </widget>
+      <widget class="ComicListWidget" name="bookList"/>
      </item>
     </layout>
    </item>
    <item row="0" column="0">
-    <widget class="QWidget" name="widget" native="true">
+    <widget class="QFrame" name="widget">
+     <property name="role" stdset="0">
+      <string notr="true">card</string>
+     </property>
      <layout class="QHBoxLayout" name="horizontalLayout_3">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <property name="leftMargin">
+       <number>12</number>
+      </property>
+      <property name="topMargin">
+       <number>10</number>
+      </property>
+      <property name="rightMargin">
+       <number>12</number>
+      </property>
+      <property name="bottomMargin">
+       <number>10</number>
+      </property>
       <item>
        <widget class="QLabel" name="label">
+        <property name="role" stdset="0">
+         <string notr="true">muted</string>
+        </property>
         <property name="text">
          <string>搜索：</string>
         </property>
@@ -43,7 +75,11 @@
        </widget>
       </item>
       <item>
-       <widget class="QLineEdit" name="searchEdit"/>
+       <widget class="QLineEdit" name="searchEdit">
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
       </item>
      </layout>
     </widget>

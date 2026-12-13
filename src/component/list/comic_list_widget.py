@@ -1,10 +1,12 @@
 from functools import partial
 
 from PySide6 import QtWidgets
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QListWidgetItem, QMenu, QApplication, QListView, QMessageBox
+from PySide6.QtCore import Qt, QPersistentModelIndex, QRect
+from PySide6.QtGui import QCursor, QPainter, QPixmap
+from PySide6.QtWidgets import QListWidgetItem, QMenu, QApplication, QListView
 from unicodedata import category
+
+from component.dialog.bika_message_dialog import BikaMessageDialog
 
 from component.list.base_list_widget import BaseListWidget
 from component.widget.comic_item_widget import ComicItemWidget
@@ -19,6 +21,8 @@ from tools.tool import ToolUtil
 
 
 class ComicListWidget(BaseListWidget):
+    _emptyPixmap = None
+
     def __init__(self, parent):
         BaseListWidget.__init__(self, parent)
         self.resize(800, 600)
@@ -45,6 +49,65 @@ class ComicListWidget(BaseListWidget):
         self.isOpen2 = False
         self.isCanBatch = True
         self.isOpenBatch = False
+
+    @classmethod
+    def _GetEmptyPixmap(cls):
+        if cls._emptyPixmap is None:
+            pm = QPixmap(":/png/icon/bika_empty_state.png")
+            if not pm.isNull():
+                pm.setDevicePixelRatio(2.0)
+            cls._emptyPixmap = pm
+        return cls._emptyPixmap
+
+    def _HasVisibleItems(self) -> bool:
+        for row in range(self.count()):
+            item = self.item(row)
+            if item is not None and not item.isHidden():
+                return True
+        return False
+
+    def _ShouldShowEmptyState(self) -> bool:
+        return not self.isLoadingPage and not self._HasVisibleItems()
+
+    def UpdateState(self, isLoading=False):
+        BaseListWidget.UpdateState(self, isLoading)
+        self.viewport().update()
+
+    def clear(self) -> None:
+        BaseListWidget.clear(self)
+        self.viewport().update()
+
+    def resizeEvent(self, event):
+        BaseListWidget.resizeEvent(self, event)
+        if self._ShouldShowEmptyState():
+            self.viewport().update()
+
+    def paintEvent(self, event):
+        BaseListWidget.paintEvent(self, event)
+        if not self._ShouldShowEmptyState():
+            return
+        pm = self._GetEmptyPixmap()
+        if pm is None or pm.isNull():
+            return
+        vpRect = self.viewport().rect()
+        if vpRect.width() < 40 or vpRect.height() < 40:
+            return
+        dpr = pm.devicePixelRatio() or 1.0
+        targetW = int(round(pm.width() / dpr))
+        targetH = int(round(pm.height() / dpr))
+        maxW = max(1, vpRect.width() - 24)
+        maxH = max(1, vpRect.height() - 24)
+        if targetW > maxW or targetH > maxH:
+            scale = min(maxW / targetW, maxH / targetH)
+            targetW = max(1, int(round(targetW * scale)))
+            targetH = max(1, int(round(targetH * scale)))
+        x = vpRect.x() + (vpRect.width() - targetW) // 2
+        y = vpRect.y() + max(12, int(round((vpRect.height() - targetH) * 0.46)))
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        painter.drawPixmap(QRect(x, y, targetW, targetH), pm)
+        painter.end()
 
     def OpenBatch(self):
         self.isOpenBatch = True
@@ -413,9 +476,10 @@ class ComicListWidget(BaseListWidget):
         for row in range(0, self.count()):
             item = self.item(row)
             w = self.itemWidget(item)
-            if w.id == bookID:
+            if w and w.id == bookID:
                 item.setHidden(True)
                 break
+        self.viewport().update()
 
     def LoadingPicture(self, index):
         item = self.item(index)
@@ -450,11 +514,13 @@ class ComicListWidget(BaseListWidget):
         toW = widget.picLabel.width()
         toH = widget.picLabel.height()
         widget.cacheImageTaskId = self.AddQImageTask(data, self.devicePixelRatio(), toW, toH, 0,
-                                                self.ConvertQImageBack, indexModel)
+                                                self.ConvertQImageBack, QPersistentModelIndex(indexModel))
 
     def ConvertQImageBack(self, data, indexModel):
         # item = self.item(index)
         # widget = self.itemWidget(item)
+        if not indexModel.isValid():
+            return
         widget = self.indexWidget(indexModel)
         if not widget:
             return
@@ -530,9 +596,9 @@ class ComicListWidget(BaseListWidget):
 
                 otherParams = {"bookId": widget.id, "type": "cover"}
                 if self.isLocal:
-                    self.AddConvertTask(widget.path, widget.picData, model, self.Waifu2xPictureBack, index, noSaveCache=True, otherParams=otherParams)
+                    self.AddConvertTask(widget.path, widget.picData, model, self.Waifu2xPictureBack, QPersistentModelIndex(index), noSaveCache=True, otherParams=otherParams)
                 else:
-                    self.AddConvertTask(widget.path, widget.picData, model, self.Waifu2xPictureBack, index, otherParams=otherParams)
+                    self.AddConvertTask(widget.path, widget.picData, model, self.Waifu2xPictureBack, QPersistentModelIndex(index), otherParams=otherParams)
 
     def CancleWaifu2xPicture(self, indexModel):
         widget = self.indexWidget(indexModel)
@@ -542,6 +608,8 @@ class ComicListWidget(BaseListWidget):
             self.ConvertQImage(widget, widget.picData, indexModel)
 
     def Waifu2xPictureBack(self, data, waifuId, indexModel, tick):
+        if not indexModel.isValid():
+            return
         widget = self.indexWidget(indexModel)
         if data and widget:
             assert isinstance(widget, ComicItemWidget)
@@ -597,9 +665,7 @@ class ComicListWidget(BaseListWidget):
                 allIds.append(w.id)
 
         if allIds:
-            isShow = QMessageBox.information(self, Str.GetStr(Str.BatchDelete), Str.GetStr(Str.BatchDeleteNotice),
-                                             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No)
-            if isShow != QtWidgets.QMessageBox.Yes:
+            if not BikaMessageDialog.Confirm(self, Str.GetStr(Str.BatchDelete), Str.GetStr(Str.BatchDeleteNotice)):
                 return
 
         if allIds and hasattr(self, "BatchDelCallBack"):

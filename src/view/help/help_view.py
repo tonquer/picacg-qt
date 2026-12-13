@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from PySide6.QtCore import QUrl, QTimer
-from PySide6.QtGui import QDesktopServices, Qt
+from PySide6.QtGui import QDesktopServices, QPixmap, Qt
 from PySide6.QtWidgets import QWidget, QMessageBox
 
 from config import config
@@ -31,6 +31,11 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
         Ui_Help.__init__(self)
         QtTaskBase.__init__(self)
         self.setupUi(self)
+        helpPixmap = QPixmap(":/png/icon/bika_help.png")
+        if not helpPixmap.isNull():
+            helpPixmap.setDevicePixelRatio(2.0)
+            self.label.setPixmap(helpPixmap)
+            self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.dbUpdateUrl = GlobalConfig.DBUpdateUrl.value[:]
         # self.dbUpdateDbUrl = [config.DatabaseDownload, config.DatabaseDownload2, config.DatabaseDownload3]
         self.curIndex = 0
@@ -171,8 +176,10 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
             data = raw.get("data")
             if not data:
                 return
-            GlobalConfig.UpdateSetting(data)
+            updated = GlobalConfig.UpdateSetting(data)
             self.configVer.setText("{}({})".format(GlobalConfig.Ver.value, GlobalConfig.VerTime.value))
+            if updated and Setting.EnableDoh.value:
+                QtOwner().loginNewView.proxyWidget.InitDohDns(force=False)
         except Exception as es:
             Log.Error(es)
 

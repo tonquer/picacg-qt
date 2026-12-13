@@ -131,7 +131,7 @@ class DownloadStatus(QtTaskBase):
         for info in task.epsInfo.values():
             if info.dirty:
                 info.dirty = False
-            self.db.AddDownloadEpsDB(info)
+                self.db.AddDownloadEpsDB(info)
 
     def TimeOutHandler(self):
         downloadNum = config.DownloadThreadNum
@@ -177,7 +177,7 @@ class DownloadStatus(QtTaskBase):
         if newStatus != task.Downloading:
             return
         epsId, index, savePath, isInit = task.GetDownloadPath()
-
+        task.lastSize = 0
         self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack, self.DownloadCompleteCallBack, task.bookId, savePath=savePath, cleanFlag=task.cleanFlag, isInit=isInit)
         self.UpdateTaskDB(task)
         return
@@ -206,6 +206,7 @@ class DownloadStatus(QtTaskBase):
             self.SetNewStatus(task, newStatus)
             if newStatus == task.Downloading:
                 epsId, index, savePath, isInit = task.GetDownloadPath()
+                task.lastSize = 0
                 self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack, self.DownloadCompleteCallBack, task.bookId, savePath=savePath, cleanFlag=task.cleanFlag, isInit=isInit)
             return
         elif st in [Str.Reading, Str.ReadingEps, Str.ReadingPicture, Str.Downloading]:
@@ -223,6 +224,7 @@ class DownloadStatus(QtTaskBase):
                 self.SetNewStatus(task, newStatus)
                 if newStatus == task.Downloading:
                     epsId, index, savePath, isInit = task.GetDownloadPath()
+                    task.lastSize = 0
                     self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack,
                                          self.DownloadCompleteCallBack, task.bookId, savePath=savePath,
                                          cleanFlag=task.cleanFlag, isInit=isInit)
@@ -246,8 +248,10 @@ class DownloadStatus(QtTaskBase):
         if task.status != task.Downloading:
             return
 
-        task.downloadLen += downloadSize
-        task.speedDownloadLen += downloadSize
+        addSize = max(0, downloadSize - task.lastSize)
+        task.downloadLen += addSize
+        task.speedDownloadLen += addSize
+        task.lastSize = downloadSize
         return
 
     def DownloadCompleteCallBack(self, data, msg, taskId):
@@ -261,6 +265,7 @@ class DownloadStatus(QtTaskBase):
             self.SetNewStatus(task, newStatus)
             if newStatus == task.Downloading:
                 epsId, index, savePath, isInit = task.GetDownloadPath()
+                task.lastSize = 0
                 self.AddDownloadBook(task.bookId, epsId, index, self.DownloadStCallBack, self.DownloadCallBack, self.DownloadCompleteCallBack, task.bookId, savePath=savePath, cleanFlag=task.cleanFlag, isInit=isInit)
             self.UpdateTableItem(task)
             self.UpdateTaskDB(task)

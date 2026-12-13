@@ -28,24 +28,29 @@ class Ui_History(object):
             History.setObjectName(u"History")
         History.resize(683, 292)
         self.gridLayout_2 = QGridLayout(History)
+        self.gridLayout_2.setSpacing(10)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.gridLayout_2.setContentsMargins(12, 10, 12, 10)
         self.gridLayout_3 = QGridLayout()
         self.gridLayout_3.setObjectName(u"gridLayout_3")
         self.bookList = ComicListWidget(History)
         self.bookList.setObjectName(u"bookList")
-        self.bookList.setStyleSheet(u"QListWidget {background-color:transparent;}")
 
         self.gridLayout_3.addWidget(self.bookList, 0, 0, 1, 1)
 
 
         self.gridLayout_2.addLayout(self.gridLayout_3, 1, 0, 1, 1)
 
-        self.widget = QWidget(History)
+        self.widget = QFrame(History)
         self.widget.setObjectName(u"widget")
+        self.widget.setProperty(u"role", u"card")
         self.horizontalLayout_3 = QHBoxLayout(self.widget)
+        self.horizontalLayout_3.setSpacing(8)
         self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
+        self.horizontalLayout_3.setContentsMargins(12, 10, 12, 10)
         self.label = QLabel(self.widget)
         self.label.setObjectName(u"label")
+        self.label.setProperty(u"role", u"muted")
 
         self.horizontalLayout_3.addWidget(self.label)
 
@@ -56,6 +61,7 @@ class Ui_History(object):
 
         self.searchEdit = QLineEdit(self.widget)
         self.searchEdit.setObjectName(u"searchEdit")
+        self.searchEdit.setClearButtonEnabled(True)
 
         self.horizontalLayout_3.addWidget(self.searchEdit)
 

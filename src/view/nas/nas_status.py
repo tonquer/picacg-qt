@@ -20,6 +20,10 @@ class NasStatus(QtTaskBase):
         self.downloadDict = {}  # bookId ：downloadInfo
 
     def SetNewStatus(self, task, status, statusMsg=0):
+        if status == Str.CvNotNet:
+            status = task.Error
+            if not statusMsg:
+                statusMsg = Str.CvNotNet
         if status == task.status:
             return
         task.status = status
@@ -123,7 +127,7 @@ class NasStatus(QtTaskBase):
 
         if newStatus == task.Uploading:
             task.type = 1
-            task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack)
+            task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack, cleanFlag=task.cleanFlag)
 
         if newStatus == Str.SpaceEps:
             task.type = 0
@@ -173,7 +177,7 @@ class NasStatus(QtTaskBase):
             if newStatus == task.Uploading:
                 newStatus, (nasInfo, srcDir, desFile, upDirPath) = task.GetNextParams()
                 if newStatus == task.Uploading:
-                    task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack)
+                    task.AddUploadTask(nasInfo, task.type, srcDir, desFile, upDirPath, task.bookId, task.curPreUpIndex, task.key, self.UploadStCallBack, cleanFlag=task.cleanFlag)
 
                 if newStatus == Str.SpaceEps:
                     task.UploadNextEps()

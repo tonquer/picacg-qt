@@ -261,6 +261,55 @@
               </attribute>
              </widget>
             </item>
+            <item>
+             <widget class="QLabel" name="label_theme_color">
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>21</height>
+               </size>
+              </property>
+              <property name="font">
+               <font>
+                <pointsize>12</pointsize>
+               </font>
+              </property>
+              <property name="text">
+               <string>颜色</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayout_theme_color">
+              <item>
+               <widget class="QComboBox" name="colorBox">
+                <item>
+                 <property name="text">
+                  <string>橙色</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>粉色</string>
+                 </property>
+                </item>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacer_theme_color">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
+            </item>
            </layout>
           </widget>
          </item>

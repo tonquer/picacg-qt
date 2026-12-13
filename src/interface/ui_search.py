@@ -211,7 +211,6 @@ class Ui_Search(object):
         self.spinBox = QSpinBox(Search)
         self.spinBox.setObjectName(u"spinBox")
         self.spinBox.setMinimumSize(QSize(50, 0))
-        self.spinBox.setStyleSheet(u"background-color:transparent;")
         self.spinBox.setMinimum(1)
         self.spinBox.setMaximum(1)
 

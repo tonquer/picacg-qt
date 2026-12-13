@@ -39,17 +39,9 @@ class ReadNewFrame(QFrame):
 
         self.waifu2xProcess = GifLabel(self)
         self.waifu2xProcess.setVisible(False)
-        f = QFile(":/png/icon/loading_gif.webp")
-        f.open(QFile.ReadOnly)
-        self.waifu2xProcess.Init(f.readAll())
 
         self.waifu2xProcess2 = GifLabel(self)
         self.waifu2xProcess2.setVisible(False)
-        f = QFile(":/png/icon/loading_gif.webp")
-        f.open(QFile.ReadOnly)
-        self.waifu2xProcess2.Init(f.readAll())
-
-        f.close()
         self.downloadSize = 1
         self.downloadMaxSize = 1
         self.oldValue = 0
@@ -85,8 +77,8 @@ class ReadNewFrame(QFrame):
         painter.drawRect(QRect(self.width() // 3 * 1, self.height() // 2, self.width() // 3, self.height() // 2))
 
         painter.setBrush(QBrush(QColor(51, 200, 255, 100)))
-        painter.drawRect(QRect(0, 0, self.width()//4, self.height() // 2))
-        painter.drawRect(QRect(0, 0, self.width()//3*4, self.height() // 2))
+        painter.drawRect(QRect(0, 0, self.width() // 3, self.height() // 2))
+        painter.drawRect(QRect(self.width() // 3 * 2, 0, self.width() // 3, self.height() // 2))
 
         painter.setFont(font)
         if self.qtTool.stripModel in [ReadMode.RightLeftDouble, ReadMode.RightLeftScroll]:

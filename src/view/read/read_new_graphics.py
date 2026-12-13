@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from config import config
 from qt_owner import QtOwner
 from task.task_download import FileData
+from tools.status import Status
 
 if TYPE_CHECKING:
     from view.read.read_new_view import ReadNewView
@@ -61,13 +62,14 @@ class ReadNewGraphics(QGraphicsView):
     ANIM_MAX_MOVIES = 8
     # 保留原始压缩数据的总预算（MB）。动画角色的 QMovie 被回收后要靠它重建，
     # 超预算就把最久没播的那张的原始字节也丢掉（之后只能停在海报帧）
-    ANIM_MAX_RAW_MB = 64
+    ANIM_MAX_RAW_MB = 256
 
     # 首屏/跳转校准期的超时保护：校准期里"当前序号 != 目标"会被压住不发信号
     # （避免中间态闪烁），连续这么多次数都对不上就认命，把真实序号发出去——
     # 否则目标图加载失败时 UI 上的页码会一直停在跳转前的旧值上。
     HOLD_MAX_MISS = 60
 
+    MAX_RE_DOWNLOAD = 10
     # PREFETCH_BACK = 3  # 已读方向（往回）预取几张
     # PREFETCH_AHEAD = 12  # 未读方向（往后）预取几张
 
@@ -75,7 +77,7 @@ class ReadNewGraphics(QGraphicsView):
     # 为什么必须限：默认预取窗口是 3+12=16 张，一次性全发会把连接池占满，
     # 真正马上要看的最近几张反而排在 16 个请求后面；而且慢请求会一直占着连接。
     # 限成 5 个后，滚到新位置时先把最近的 5 张发出去，完成一个再按距离补下一个。
-    MAX_CONCURRENT_DOWNLOADS = config.DownloadThreadNum
+    # MAX_CONCURRENT_DOWNLOADS = config.DownloadThreadNum
 
     # PIXMAP_BUDGET_MB = 2048    # 已解码位图的总预算（MB）
     # RAW_BUDGET_MB = 64        # 保留的原始压缩字节总预算（MB），用于位图回收后重解
@@ -183,6 +185,9 @@ class ReadNewGraphics(QGraphicsView):
                                        # transform 会（在 OpenGL/高分屏下同步）触发
                                        # rangeChanged -> _on_range_changed -> 再次对齐，
                                        # 形成无限递归，见 _align_initial_target 的说明
+        self._correcting_len = False   # 重入保护：_correct_len 内先扩 sceneRect 再补滚动位置，
+                                       # 期间抑制中间态的 scrollContentsBy / _on_range_changed
+        self._mode_switch_gen = 0      # 模式切换代数：丢弃旧模式的延迟 singleShot 回调
         self._pending_scroll_s = None  # 模式切换期间的待定滚动位置：
                                        # 切换后滚动条 range 异步更新，期间每次 range
                                        # 变化都把位置按回这个值，防止跳到别处
@@ -205,6 +210,11 @@ class ReadNewGraphics(QGraphicsView):
         self._anims = []             # 已确认是动图的 item（无论当前有没有 QMovie）
         self._anim_seq = 0           # 递增的时间戳：标记"最近一次该播放"，LRU 回收用
         self._anims_enabled = True   # 是否播放动画（可运行时关，省 CPU/电）
+        # 被 _trim_anim_raw 丢弃 _raw 的动图滚回屏幕时，滚动停稳 250ms 后再重新加载
+        self._anim_refetch = QTimer(self)
+        self._anim_refetch.setSingleShot(True)
+        self._anim_refetch.setInterval(250)
+        self._anim_refetch.timeout.connect(self._refetch_visible_anims)
 
         # 不确定态进度环（总大小未知时转圈）的动画定时器。按需启停：没有
         # "未知总大小且正在下载"的 item 时就停掉，避免常驻定时器空转
@@ -275,6 +285,10 @@ class ReadNewGraphics(QGraphicsView):
         self.scrolledPastStart.connect(self.after_switch_last_eps)
         self.scrolledPastEnd.connect(self.after_switch_next_eps)
         self._scene.installEventFilter(self)
+
+    @property
+    def MAX_CONCURRENT_DOWNLOADS(self):
+        return max(1, config.DownloadThreadNum)
 
     @property
     def MAX_CONCURRENT_WAIFU2X(self):
@@ -475,8 +489,6 @@ class ReadNewGraphics(QGraphicsView):
         else:
             self._zoom = z
             self._page_pan = QPointF(0.0, 0.0)   # 以中心为锚点：平移复位
-        self._zoom = z
-        self._page_pan = QPointF(0.0, 0.0)   # 以中心为锚点：平移复位
         self._show_page(self._page, 0)              # 重新摆放
         self._load_visible()
         # 同连续模式：缩放连发时用防抖定时器，停下来再统一重解
@@ -557,23 +569,19 @@ class ReadNewGraphics(QGraphicsView):
         else:
             front = Setting.PictureShowFrontCount.value
             after = Setting.PictureShowCount.value
-            # L = self._viewport_len()
-            # s0 = self._scroll_min_s()
-            # top, bottom = s0 - L * 1.5, s0 + L * 2.5
-            curIdx = self._cur_idx
-            # L = self._viewport_len()
-            # s0 = self._scroll_min_s()
-            its = [(i, it) for i, it in enumerate(self._items[max(0,curIdx - front):curIdx + after + 1])]
-            # its = [it for it in self._items
-            #        if it._s + it._len >= s0 - L and it._s <= s0 + L * 2.5]
+            curIdx = max(0, self._cur_idx)
+            vis = self.visible_indices()
+            lo = min([max(0, curIdx - front)] + vis)
+            hi = max([curIdx + after] + vis)
+            its = [(it.index, it) for it in self._items[lo:hi + 1]]
 
         # max_px = self._decode_max_px()        # 与 DecodeTask / QMovie 同一套口径
         # 重新评估：上一轮排队但还没发出去的重下需求全部作废（可能又缩回去了、
         # 也可能已经被别的路径下完了），避免用过期队列反复重下。
         for idx, it in its:
-            # 动图不重新下载：它的原图字节还在 _raw 里，只需要把每帧解码得更
-            # 大一点——_refresh_playing 会发现 setScaledSize 需要更新并改掉
-            if it.pixmap is None or it._reply is not None or it._failed:
+            # 动图不重新下载/重解：它的原图字节在 _raw 里，只需要把每帧解码尺寸改掉——
+            # 下面的 _refresh_playing 会更新 QMovie.setScaledSize
+            if it.isAnima or (it.pixmap is None and it._decoding is None) or it._reply is not None or it._failed:
                 continue
 
             target = self._decode_target_size(it)  # 与 DecodeTask 同一套口径
@@ -596,19 +604,27 @@ class ReadNewGraphics(QGraphicsView):
                 it._decoding = None
             it._pending_decode = True
             self._start_decode_if_ready(it)
+        if self._anims:
+            self._refresh_playing()
         # 正好有余量就立刻按距离发；名额满了就等 _on_finished 腾出名额再补。
         self._download_around_current()
 
     @property
     def is_auto(self):
-        return self._page_auto_timer.isActive() or self.scroller.is_auto_scrolling()
+        return self._page_auto_on or self._page_auto_timer.isActive() or self.scroller.is_auto_scrolling()
 
     def get_item_by_idx(self, idx) -> ReadNewGraphicsItem:
         if idx >= len(self._items):
             return None
-        if idx <= 0:
+        if idx < 0:
             return None
         return self._items[idx]
+
+    def get_cur_pos_item(self, pos) -> ReadNewGraphicsItem:
+        index = self.index_at_by_global_pos(pos)
+        if index >= len(self._items) or index < 0:
+            return self.get_cur_item()
+        return self._items[index]
 
     def get_cur_item(self) -> ReadNewGraphicsItem:
         idx = self._cur_idx
@@ -670,6 +686,8 @@ class ReadNewGraphics(QGraphicsView):
             return
         self._anims_enabled = on
         self._refresh_playing()
+        if on:
+            self._anim_refetch.start()
 
     @timed
     def _decode_target_size(self, it: ReadNewGraphicsItem) -> QSizeF:
@@ -771,6 +789,27 @@ class ReadNewGraphics(QGraphicsView):
             h = max(1, int(round(h * s)))
         return QSize(w, h)
 
+    def _release_movie(self, it: ReadNewGraphicsItem, keep_poster: bool = False):
+        """安全停止并销毁 item 的 QMovie 与 QBuffer，避免子对象和原始字节长期泄漏。"""
+        mv = it._movie
+        buf = it._movie_buf
+        it._movie = None
+        it._movie_buf = None
+        if mv is not None:
+            if keep_poster:
+                pm = mv.currentPixmap()
+                if not pm.isNull():
+                    it.pixmap = pm
+            mv.stop()
+            mv.setDevice(None)
+        if buf is not None:
+            buf.close()
+            buf.setData(QByteArray())
+            if mv is None:
+                buf.deleteLater()
+        if mv is not None:
+            mv.deleteLater()
+
     def _ensure_movie(self, it: ReadNewGraphicsItem):
         """拿到动图的 QMovie（没有就创建）。调用前确保 _raw 非空。"""
         if it._movie is not None:
@@ -780,19 +819,30 @@ class ReadNewGraphics(QGraphicsView):
         self._evict_movies()                 # 超上限先回收最久没播的
         self._anim_seq += 1
         it._anim_seq = self._anim_seq
-        # QBuffer 必须和 QMovie 同生共死（QMovie 不接管设备所有权），挂到 view 上
-        # 保活即可——item 是 QGraphicsItem，不是 QObject，当不了 QObject 的 parent
-        buf = QBuffer(self)
+        # QBuffer 挂到 QMovie 上同生共死（避免 parent=self 导致回收后 QBuffer 泄漏），
+        # QMovie 挂到 view 上保活——item 是 QGraphicsItem，当不了 QObject 的 parent
+        mv = QMovie(self)
+        buf = QBuffer(mv)
         buf.setData(it._raw)
         buf.open(QIODevice.ReadOnly)
-        mv = QMovie(self)
         mv.setDevice(buf)
+        if not mv.isValid():
+            mv.setDevice(None)
+            buf.close()
+            buf.setData(QByteArray())
+            buf.deleteLater()
+            mv.deleteLater()
+            return None
         sz = self._movie_scaled_size(it)
         if sz.isValid():
             mv.setScaledSize(sz)             # 必须在首次取帧之前设
-        mv.frameChanged.connect(lambda _n=0: it.update())   # 换帧 -> 只请求重绘
+        mv.frameChanged.connect(
+            lambda _n=0, _it=it, _mv=mv: _it._movie is _mv and _it.update()
+        )   # 换帧 -> 仅当前有效 movie 请求重绘
         it._movie_buf, it._movie = buf, mv
-        it.pixmap = None                     # 有 movie 了，别再画静态海报帧
+        # 保留首帧海报 it.pixmap（paint 优先画 _movie.currentPixmap()）：
+        # 1) 不会因为 pixmap 变 None 被 _decode_visible 误判为"未解码"而反复重解；
+        # 2) 后续 _trim_anim_raw 丢弃 _raw 时已有现成海报，无需主线程同步 _ensure_poster。
         return mv
 
     def _evict_movies(self):
@@ -814,31 +864,68 @@ class ReadNewGraphics(QGraphicsView):
                 break
         if victim is None:
             return                           # 全在播且都超上限：这次先放过
-        pm = victim._movie.currentPixmap()
-        if not pm.isNull():
-            victim.pixmap = pm               # 留个海报帧
-        victim._movie.stop()
-        victim._movie.deleteLater()
-        victim._movie, victim._movie_buf = None, None
+        self._release_movie(victim, keep_poster=True)
 
     def _trim_anim_raw(self):
-        """原始压缩数据超预算时，丢掉最久没播那几张的 _raw。
+        """原始压缩数据超预算时，丢掉 _raw。**按离当前阅读位置由远及近**。
 
-        丢了就无法再重建 QMovie（只能停在海报帧），所以先 жертв 最久没播的。
-        这只是防御：常见 GIF 几 MB，几十张也在预算内。"""
+        两条规则：
+        1. **丢弃前先留首帧**（`_ensure_poster`）：把第一帧解成静态海报。否则之后
+           `_ensure_movie` 拿不到字节、item 连首帧都没有，只能一直画占位框。
+        2. **按屏幕位置的优先级**：离当前页越远的越先丢；同距离再按"最久没播"
+           （_anim_seq）排。正在用的 QMovie（播放/暂停）和屏幕上可见的永远不丢。
+
+        丢了就无法再重建 QMovie（只能停在海报帧）——这是防御逻辑，常见 GIF
+        几 MB，几十张也在预算内。"""
         total = sum(x._raw.size() for x in self._anims)
         cap = self.ANIM_MAX_RAW_MB * 1024 * 1024
         if total <= cap:
             return
-        busy = {id(x) for x in self._anims if x._movie is not None}
-        for x in sorted((v for v in self._anims if not v._raw.isEmpty()),
-                        key=lambda v: v._anim_seq):
+        cur = self._cur_idx if self._cur_idx >= 0 else 0
+        keep = set(self.visible_indices())        # 屏幕上看得见的绝不丢
+        cands = []
+        for x in self._anims:
+            if x._raw.isEmpty() or x._movie is not None:
+                continue                          # 没字节 / 正在用（播放或暂停）
+            try:
+                i = self._items.index(x)
+            except ValueError:
+                continue
+            if i in keep:
+                continue
+            cands.append((abs(i - cur), x._anim_seq, x))
+        # 先丢离当前页最远的；同距离时先丢最久没播的
+        cands.sort(key=lambda t: (-t[0], t[1]))
+        for _, _, x in cands:
             if total <= cap:
                 break
-            if id(x) in busy:
-                continue                     # 正在播的不丢
+            self._ensure_poster(x)                # 先留首帧，别让占位框顶着
             total -= x._raw.size()
             x._raw = QByteArray()
+            x.update()
+
+    def _ensure_poster(self, it: ReadNewGraphicsItem):
+        """丢弃 _raw 之前，把第一帧解成静态海报，避免之后连首帧都没有。
+
+        已有 pixmap（海报/静态帧）就跳过。GIF/动画 WebP 的 QImageReader.read()
+        返回首帧；按 `_movie_scaled_size` 缩放，和 QMovie 的帧同一尺寸。"""
+        if it.pixmap is not None and not it.pixmap.isNull():
+            return
+        if it._raw.isEmpty():
+            return
+        buf = QBuffer()
+        buf.setData(it._raw)
+        buf.open(QIODevice.ReadOnly)
+        reader = QImageReader(buf)
+        sz = self._movie_scaled_size(it)
+        if sz.isValid():
+            reader.setScaledSize(sz)              # 和 QMovie 的帧同一目标尺寸
+        img = reader.read()                       # 动图格式：read() 返回首帧
+        if img.isNull():
+            return
+        img.setDevicePixelRatio(self.devicePixelRatioF())
+        it.pixmap = QPixmap.fromImage(img)
+        it.update()
 
     @timed
     def _refresh_playing(self, vis=None):
@@ -873,6 +960,24 @@ class ReadNewGraphics(QGraphicsView):
             elif it._movie is not None and not self._movie_is_paused(it._movie):
                 it._movie.setPaused(True)
 
+    def _refetch_visible_anims(self):
+        """滚动停稳后：把屏幕上"被预算丢了 _raw"的动图重新拉回来恢复播放。
+
+        只补当前可见的几张（不动预取窗口），避免大 GIF 批量重下拖慢滚动。"""
+        if not self._anims_enabled:
+            return
+        for i in self.visible_indices():
+            if self._active_downloads >= self.MAX_CONCURRENT_DOWNLOADS:
+                break
+            if i >= len(self._items):
+                continue
+            it = self._items[i]
+            if (not it.isAnima or it._movie is not None
+                    or not it._raw.isEmpty() or it._reply is not None
+                    or it._decoding or it._buf or it._failed):
+                continue
+            self._start_download(it)
+
     def _pause_all_animations(self):
         """全部暂停（窗口隐藏时调用——不可见还在解帧是纯浪费）。"""
         for it in self._anims:
@@ -883,14 +988,28 @@ class ReadNewGraphics(QGraphicsView):
         """后台线程判定这是动图（主线程槽）：交给 QMovie 而不是位图。
 
         布局和静态图完全一样处理（尺寸用 QImageReader 报告的画布尺寸），所以
-        滚动        不跳动、可见性判定等既有机制全部复用——区别只有"内容会自己变"。"""
+        滚动不跳动、可见性判定等既有机制全部复用——区别只有"内容会自己变"。"""
         item._decoding = None
+        item._failed = False
         item._pending_decode = False
+        if item not in self._items:
+            return
+        if not data:
+            return
+
+        item.isAnima = True
+        if item._movie is not None:
+            self._release_movie(item, keep_poster=True)
         if item not in self._anims:
             self._anims.append(item)
-        if not item._size_known:
+        if not item._size_known and real is not None and real.isValid():
             self._correct_len(item, real)      # GIF/WebP 的画布尺寸（HTML <img> 同口径）
-        item._raw = QByteArray(data)           # COW 浅拷贝，不额外占内存
+        item._raw = data if isinstance(data, QByteArray) else QByteArray(data)
+        if item._file_size <= 0:
+            item._file_size = item._raw.size()
+        # 压缩字节已转存到 _raw（受 ANIM_MAX_RAW_MB 预算管控）：释放 file_data，
+        # 避免每张动图同时保留 file_data.data + _raw 两份 ~10MB 字节撑爆内存。
+        item.file_data = None
         self._trim_anim_raw()
         self._trim_caches()                    # 静态位图的回收也顺带跑一次
         item.update()
@@ -982,6 +1101,60 @@ class ReadNewGraphics(QGraphicsView):
     def count(self) -> int:
         """图片总数（len(_items) 的语义化别名）。"""
         return len(self._items)
+
+    # ---- 命中测试：这个点下面是哪张图 ----
+
+    def item_at(self, pos):
+        """viewport 坐标（如右键事件的 event.pos()）下是哪张图片。
+
+        返回 `StripItem`；点在图片之间的间隙、页模式的留白、或场景外时返回 None。
+
+        适用范围：连续模式（一屏多张，最常用）、单页等宽、单页、双页都可以。
+        页模式只会在**当前页实际显示的那 1~2 张**里命中；翻页/拖拽动画途中
+        邻页被拖进屏幕时也能命中邻页。
+
+        坐标是 **viewport 像素**（QGraphicsView 的鼠标/右键事件 pos() 就是它，
+        滚动条和缩放都已由 mapToScene 处理）。典型用法：
+
+            def contextMenuEvent(self, ev):
+                idx = self.index_at(ev.pos())      # ev.pos() 就是 viewport 坐标
+                if idx < 0:
+                    return                          # 点在间隙/留白：不弹菜单
+                item = self._items[idx]              # 或 self.item_at(ev.pos())
+                ...
+        """
+        if not self._items:
+            return None
+        p = QPointF(pos)
+        scene_pos = self.mapToScene(p.toPoint())
+        # 用场景的 itemAt（按 item 的 shape/boundingRect 命中）：
+        # - 连续模式：返回矩形覆盖该点的那张；1px 接缝叠加处返回上层（后一张）
+        # - 页模式：只命中当前页真正 setVisible(True) 的 item
+        it = self._scene.itemAt(scene_pos, QTransform())
+        return it if isinstance(it, ReadNewGraphicsItem) else None
+
+    def index_at(self, pos) -> int:
+        """同 `item_at`，但返回图片序号（0 起）；没命中返回 -1。"""
+        it = self.item_at(pos)
+        if it is None:
+            return -1
+        try:
+            return self._items.index(it)
+        except ValueError:
+            return -1
+
+    def index_at_by_global_pos(self, pos) -> int:
+        """同 `item_at`，但返回图片序号（0 起）；没命中返回 -1。"""
+        if not pos:
+            return -1
+        p = self.viewport().mapFromGlobal(pos)
+        it = self.item_at(p)
+        if it is None:
+            return -1
+        try:
+            return self._items.index(it)
+        except ValueError:
+            return -1
 
     # def side_of_index(self, idx: int):
     #     """这张图现在显示在屏幕的哪个物理方位？
@@ -1099,6 +1272,7 @@ class ReadNewGraphics(QGraphicsView):
         if not ReadMode.isScroll(self._mode):
             # self._stop_page_auto()
             self.qtTool.CloseScrollAndTurn()
+            self._cancel_page_gestures()
             self._page = self._page_of_index(idx)
             if self._first_show:
                 return          # 等 showEvent 里 _show_page
@@ -1182,6 +1356,8 @@ class ReadNewGraphics(QGraphicsView):
             rtl：s 向左增大（场景 x=-s）-> 最右边那张
 
         vis：调用方已经算好的 visible_indices()，传进来可以省一次重算。"""
+        if not self._items:
+            return -1
         if not ReadMode.isScroll(self._mode):
             return min(self._page_first_index(self._page),
                        max(0, len(self._items) - 1))
@@ -1755,6 +1931,17 @@ class ReadNewGraphics(QGraphicsView):
             commit = 0
         if commit == 1 and self._page >= self._max_page():
             commit = 0
+        if commit != 0:
+            self._start_press_pos = None
+        if commit == 0 and abs(o) < 0.5:
+            nb = self._page_drag_neighbor
+            self._page_drag_neighbor = None
+            if nb is not None and 0 <= nb <= self._max_page():
+                self._hide_page(nb)
+            if o != 0.0:
+                self._place_page(self._page, 0.0)
+            self._refresh_index()
+            return
         if not self._page_anim_enabled:
             # 切页动画关掉：松手后直接落位（拖拽过程本身已经跟手了）
             self._page_drag_neighbor = None
@@ -1793,15 +1980,16 @@ class ReadNewGraphics(QGraphicsView):
             max(300, int(self._page_auto_speed * 1000)))
 
     def _on_page_auto(self):
-        if self._page >= self._max_page():
-            # self._stop_page_auto()    # 最后一页自动停
-            self.qtTool.CloseScrollAndTurn()
-            return
-
         if self._mode == ReadMode.Samewight:
+            if self._page >= self._max_page() and self._page_scroll >= self._page_scroll_max(self._page) - 0.5:
+                self.qtTool.CloseScrollAndTurn()
+                return
             # 单页等宽：每次滚一屏，到边界自动翻页（保持连续滚动的手感）
             self._scroll_or_flip_page(max(1.0, self._page_axis_len()))
         else:
+            if self._page >= self._max_page():
+                self.qtTool.CloseScrollAndTurn()
+                return
             self._flip_page(1)
         self._schedule_page_auto()
 
@@ -1825,6 +2013,8 @@ class ReadNewGraphics(QGraphicsView):
         mode = ReadMode(index)
         if mode == self._mode and not isForce:
             return
+        self._mode_switch_gen += 1
+        gen = self._mode_switch_gen
         self._reset_edge_counts()        # 切方向后重新算"到顶/到底"的连续次数
         # 切方向时把缩放重置为该方向的默认值（ttb=0.8，左右=1.0）。
         # 必须在 _update_cross / _show_page 之前改：cross 和页模式的 scale
@@ -1841,6 +2031,7 @@ class ReadNewGraphics(QGraphicsView):
             # page = self._page
             idx = self._first_visible_index()
             self._mode = mode
+            self._pending_scroll_s = None
             # 进页模式：清掉亚像素偏移（页模式不用 transform），显示锚点所在页
             self._sub = 0.0
             self._apply_sub_transform()
@@ -1853,7 +2044,8 @@ class ReadNewGraphics(QGraphicsView):
             self._apply_policies()
             self._update_cross()
             self._page_pan = QPointF(0.0, 0.0)   # 槽位方向变了，平移复位
-            self._show_page(self._page_of_index(idx), 0)
+            self._show_page(self._page_of_index(max(0, idx)), 0)
+            self._decode_refresh.start()
             return
         # 连续模式：记录当前阅读位置占内容的比例（0=第一张图，1=末端），
         # 切换后按比例恢复
@@ -1875,6 +2067,8 @@ class ReadNewGraphics(QGraphicsView):
         self._apply_policies()
 
         def restore():
+            if gen != self._mode_switch_gen:
+                return
             self._update_cross()               # 视口宽高互换，cross 要重算
             self._relayout_all()               # 全部 item 按新模式重新摆
             self._pending_scroll_s = frac * self._total
@@ -1885,7 +2079,7 @@ class ReadNewGraphics(QGraphicsView):
 
         restore()
         QTimer.singleShot(0, restore)                # policy 改变 viewport 后再来一次
-        QTimer.singleShot(150, self._finish_mode_switch)   # 150ms 后认为切换稳定
+        QTimer.singleShot(150, partial(self._finish_mode_switch, gen))   # 150ms 后认为切换稳定
         self._decode_refresh.start()
 
     def _apply_pending_scroll(self):
@@ -1893,8 +2087,10 @@ class ReadNewGraphics(QGraphicsView):
         if self._pending_scroll_s is not None:
             self._set_scroll_min_s(self._pending_scroll_s)
 
-    def _finish_mode_switch(self):
+    def _finish_mode_switch(self, gen=None):
         """模式切换收尾（150ms 后）：清掉待定位置，恢复锚点逻辑。"""
+        if gen is not None and gen != self._mode_switch_gen:
+            return
         if self._pending_scroll_s is None:
             return
         self._pending_scroll_s = None
@@ -2105,6 +2301,8 @@ class ReadNewGraphics(QGraphicsView):
         2) 滚轮动画正冲向末端 -> 重定向动画终点（内容变长终点跟着走）
         3) 本来就贴着末端 -> 追加内容后仍贴末端（刷微博式的体验）
         """
+        if self._correcting_len:
+            return
         if not ReadMode.isScroll(self._mode):
             return          # 页模式 sceneRect 恒等于视口、range 恒 0，无需锚点
         if self._initial_hold:
@@ -2239,13 +2437,19 @@ class ReadNewGraphics(QGraphicsView):
         if not maxNum:
             return
 
+        self._anim_refetch.stop()
         for item in self._items:
+            self._release_movie(item, keep_poster=False)
             self._scene.removeItem(item)
             ReadNewPoolManager().AddProxyItem(item)
         self.read_task.ClearQImageTask()
         self.read_task.ClearDownload()
         self.read_task.ClearConvert()
         self._items = []
+        self._anims = []
+        self._anim_seq = 0           # 递增的时间戳：标记"最近一次该播放"，LRU 回收用
+        self._anims_enabled = True   # 是否播放动画（可运行时关，省 CPU/电）
+
         self._active_downloads = 0
         self._active_waifu2x = 0
         self._total = 0.0
@@ -2253,11 +2457,12 @@ class ReadNewGraphics(QGraphicsView):
         for i in range(maxNum):
             self.add_image(i)
         self._first_show = False
+        self._cur_idx = -1
         # self.set_mode(self._mode.value, isForce=True)
         if maxNum > curIndex >= 0:
             self.set_initial_index(curIndex)
         elif curIndex >= maxNum:
-            self.set_initial_index(maxNum)
+            self.set_initial_index(max(0, maxNum - 1))
         else:
             self.set_initial_index(0)
 
@@ -2285,11 +2490,12 @@ class ReadNewGraphics(QGraphicsView):
             it.setVisible(False)
             self._scene.addItem(it)
             self._items.append(it)
-            # 新图正好落在当前页（边加载边追加的最后一页）：刷新显示
-            if self._page_of_index(len(self._items) - 1) == self._page:
-                self._show_page(self._page, 0)
-            else:
-                self._refresh_index()       # 没落到当前页也要刷新（总数变了）
+            if not self._first_show:
+                # 新图正好落在当前页（边加载边追加的最后一页）：刷新显示
+                if self._page_of_index(len(self._items) - 1) == self._page:
+                    self._show_page(self._page, 0)
+                else:
+                    self._refresh_index()       # 没落到当前页也要刷新（总数变了）
             return
         w, h, ln = self._dims_for(it)
         it.set_geometry(w, h)
@@ -2463,6 +2669,19 @@ class ReadNewGraphics(QGraphicsView):
             it = self._items[i]
             self._maybe_download(it)
 
+        # 被 _trim_anim_raw 丢弃 _raw 的动图：滚回屏幕后防抖 250ms 再重新加载，
+        # 避免快速滚动时把路过的大 GIF 全部重新拉一遍。
+        if self._anims_enabled and self._anims:
+            for i in self.visible_indices():
+                if i >= len(self._items):
+                    continue
+                it = self._items[i]
+                if (it.isAnima and it._movie is None and it._raw.isEmpty()
+                        and it._reply is None and not it._decoding
+                        and not it._buf and not it._failed):
+                    self._anim_refetch.start()
+                    break
+
     @timed
     def _waifu2x_around_current(self):
         """预超分：[_cur_idx - back, _cur_idx + ahead] 之内、还没超分的图。"""
@@ -2490,6 +2709,23 @@ class ReadNewGraphics(QGraphicsView):
             it = self._items[i]
             self._maybe_start_waifu2x(it)
 
+    def _in_decode_window(self, it: ReadNewGraphicsItem) -> bool:
+        """这张图是否落在当前预解码窗口内。"""
+        if not ReadMode.isScroll(self._mode):
+            pg = self._page_of_index(it.index)
+            front = max(1, Setting.PictureShowFrontCount.value)
+            after = max(1, Setting.PictureShowCount.value)
+            return (self._page - front) <= pg <= (self._page + after)
+        front = Setting.PictureShowFrontCount.value
+        after = Setting.PictureShowCount.value
+        curIdx = max(0, self._cur_idx)
+        if (curIdx - front) <= it.index <= (curIdx + after):
+            return True
+        vis = self.visible_indices()
+        if vis and (min(vis) - front) <= it.index <= (max(vis) + after):
+            return True
+        return False
+
     @timed
     def _decode_visible(self):
         """预解码：视窗窗口内"已下完但还没解码"的图 -> 丢给线程池。"""
@@ -2501,22 +2737,21 @@ class ReadNewGraphics(QGraphicsView):
             return
         front = Setting.PictureShowFrontCount.value
         after = Setting.PictureShowCount.value
-        # L = self._viewport_len()
-        # s0 = self._scroll_min_s()
-        # top, bottom = s0 - L * 1.5, s0 + L * 2.5
-        curIdx = self._cur_idx
-        for it in self._items[max(0,curIdx - front):curIdx + after+1]:
-            # if it._s > bottom:
-            #     break                        # 后面的都更远，不用看了
-            # if it._s + it._len < top:
-            #     continue                     # 在窗口上方（已滚过）
+        curIdx = max(0, self._cur_idx)
+        vis = self.visible_indices()
+        lo = min([max(0, curIdx - front)] + vis)
+        hi = max([curIdx + after] + vis)
+        for it in self._items[lo:hi + 1]:
             self._start_decode_if_ready(it)
 
     def _maybe_download(self, it: ReadNewGraphicsItem) -> bool:
         """需要的话发起下载（没下过/没在下载/没在解码/没失败过）。
-        返回是否真的发出了请求：不需要下载或并发名额已满时为 False。"""
+        返回是否真的发出了请求：不需要下载或并发名额已满时为 False。
+
+        动图排除在常规预下载之外：它转存进 _raw 后会释放 file_data；如果 _raw
+        被预算回收，滚回屏幕时由 _anim_refetch 防抖单独补下可见项。"""
         if it.pixmap is not None or it._reply is not None \
-                or it._decoding or it._failed:
+                or it._decoding or it._failed or it.isAnima:
             return False
         if it._buf:
             return False                           # 已经下完，等预解码窗口触发，别重复下
@@ -2537,6 +2772,9 @@ class ReadNewGraphics(QGraphicsView):
             return
         if it._decoding:
             return
+        # 动图已有 QMovie 或 _raw 时不需要再次静态解码（尺寸变化由 QMovie.setScaledSize 处理）
+        if it.isAnima and (it._movie is not None or it.is_animated) and not it._pending_decode:
+            return
         if not isForce and (it.pixmap is not None and not it.pixmap.isNull()):
             return
         if it.is_need_waifu2x and not it.waifu_file_data:
@@ -2546,11 +2784,13 @@ class ReadNewGraphics(QGraphicsView):
         if not it._buf:
             return
 
-        True
         toW, toH = 0, 0
         it.update()                          # 立刻显示"解码中…"
         if it.isAnima:
-            QTimer.singleShot(0, partial(self._on_animated, it, it._size, it._buf))
+            size = self._decode_target_size(it)
+            toW, toH = self._get_decode_to_size(size, it.file_data)
+            it.decoding_param = QSizeF(toW, toH)
+            it._decoding = self.read_task.AddQImageTask(it._buf, self.devicePixelRatioF(), toW, toH, Qt.IgnoreAspectRatio, callBack=self._on_loaded, backParam=(it.index, False))
         elif it.is_need_waifu2x:
             size = self._decode_target_size(it)
             toW, toH = self._get_decode_to_size(size, it.waifu_file_data)
@@ -2568,11 +2808,7 @@ class ReadNewGraphics(QGraphicsView):
     @timed
     def _maybe_decode(self, it: ReadNewGraphicsItem):
         """下载刚完成时调用：只有落进"预解码窗口"才立刻解，否则留着字节等滚到附近。"""
-        curIdx = self._cur_idx
-        front = Setting.PictureShowFrontCount.value
-        after = Setting.PictureShowCount.value
-        if curIdx - front <= it.index <= curIdx+after:
-        # if self._in_decode_window(it):
+        if self._in_decode_window(it):
             self._start_decode_if_ready(it)
 
     # def _in_decode_window(self, it: ReadNewGraphicsItem) -> bool:
@@ -2631,20 +2867,14 @@ class ReadNewGraphics(QGraphicsView):
     @timed
     def _trim_pixmaps_max_len(self):
         """已解码位图超预算 数量限制"""
-        # min_budget = 5
-        # max_budget = 10
         keep = set(self.visible_indices())     # 当前屏幕上真正可见的：绝不回收
-        # min_cands = []
         max_cands = []
-        curIdx = self._cur_idx
-        front = Setting.PictureShowFrontCount.value
-        after = Setting.PictureShowCount.value
         for i, it in enumerate(self._items):
             if it.pixmap is None:
                 continue
-            if i in keep or it.is_animated:
+            if i in keep or it.isAnima:
                 continue
-            if not (curIdx - front <= it.index <= curIdx+after):
+            if not self._in_decode_window(it):
                 max_cands.append((i, it))
 
         if len(max_cands) <= 0:
@@ -2713,17 +2943,22 @@ class ReadNewGraphics(QGraphicsView):
         if self._active_downloads >= self.MAX_CONCURRENT_DOWNLOADS:
             return False
         Log.Info(f"Start download, index{item.index}, downloading:{self._active_downloads}")
-        self._active_downloads += 1
         if item._buf:
             item._reply = 0
+            self._active_downloads += 1
+            item._got_bytes = len(item.file_data.data)
             QTimer.singleShot(0, partial(self._on_finished, item.file_data, Str.Ok, item.index))
             return False
         else:
             taskId = self.read_task.AddDownload(item.index,
                                            downloadCallBack=self._on_download_progress,
                                            completeCallBack2=self._on_finished)
+            if not taskId:
+                return False
+            self._active_downloads += 1
             item._reply = taskId
             item._progress = None            # 请求刚发出、还不知道总大小：先转圈
+            item._got_bytes = 0
             self._spin_timer.start()         # 有下载在跑就保持转圈动画可用
             self.update_tool_label(item.index)
             item.update()
@@ -2739,22 +2974,23 @@ class ReadNewGraphics(QGraphicsView):
         item = self._items[index]
         if item.pixmap is not None:
             return
+        item._got_bytes = got
         if total > 0:
-            item._progress = max(0.0, min(1.0, got / float(total)))
+            item._progress = max(0.0, got / float(total))
         else:
-            item._progress = max(0.0, min(1.0, got / float(10000)))
+            item._progress = max(0.0, got / float(512 * 1024))
             if not self._spin_timer.isActive():
                 self._spin_timer.start()
         item.update()
 
     @timed
     def _on_spin(self):
-        """推进不确定态进度环的相位并请求重绘；没有"未知进度且仍在下载"的
-        item 时自动停掉定时器（_on_download_progress 会在需要时重新拉起）。"""
+        """推进不确定态进度环的相位并请求重绘；没有"未知进度且仍在下载/超分"的
+        item 时自动停掉定时器（_on_download_progress / _start_waifu2x 会在需要时重新拉起）。"""
         ReadNewGraphicsItem.SPIN_PHASE = (ReadNewGraphicsItem.SPIN_PHASE + ReadNewGraphicsItem.SPIN_STEP) % 1.0
         alive = False
         for it in self._items:
-            if it.pixmap is None and it._reply is not None and it._progress is None:
+            if it.pixmap is None and ((it._reply is not None and it._progress is None) or it._waifu_reply is not None):
                 alive = True
                 it.update()          # 离屏 item 的 update 只打标记，开销可忽略
         if not alive:
@@ -2777,9 +3013,8 @@ class ReadNewGraphics(QGraphicsView):
             return
         item.isAnima = fileData.isAnima
         item.fmt = fileData.fmt
-        sz = QSize(fileData.w, fileData.h)
-        if sz is not None:
-            self._correct_len(item, sz)
+        if fileData.w > 0 and fileData.h > 0:
+            self._correct_len(item, QSize(fileData.w, fileData.h))
 
     @timed
     def _on_finished(self, fileData: FileData, st: int, index: int):
@@ -2798,34 +3033,45 @@ class ReadNewGraphics(QGraphicsView):
 
         Log.Info(f"finish download, index{item.index} active_download:{self._active_downloads}")
         reply = item._reply
+        item._progress = None            # 下载结束：进度环不再显示（成功/失败都一样）
+        item._got_bytes = 0
+
         if reply is None:
             self._download_around_current()      # 腾出名额：按优先级补下一个
             return
         if st != Str.Ok:
-            # 重新下载
             item._reply = None
             item._re_download_cnt += 1
             item._progress = None
-            item.update()                    # 触发重画（占位框变红显示"加载失败"）
-
-            self._download_around_current()  # 腾出名额：按优先级补下一个
+            if item._re_download_cnt >= self.MAX_RE_DOWNLOAD :
+                item._failed = True
+            item.update()
+            self._download_around_current()
             return
 
         reply, item._reply = item._reply, None
         item.file_data = fileData
+        item._file_size = len(fileData.data) if (fileData and fileData.data) else 0
 
         self._try_probe_size(item, fileData)           # 兜底：万一中途一直没探测到
         item._pending_decode = True          # 有新字节等着解
         item.update()
         if item.is_need_waifu2x:
-            model = ToolUtil.GetLookScaleModel(self.read_view.category, item._size.width(), item._size.height(), item.fmt)
+            w = item._size.width() if (item._size and item._size.isValid()) else 0
+            h = item._size.height() if (item._size and item._size.isValid()) else 0
+            model = ToolUtil.GetLookScaleModel(self.read_view.category, w, h, item.fmt)
             if not model or item.isAnima:
                 item._waifu2x_state = -1
             else:
                 self._download_around_current()      # 腾出名额：按优先级补下一个
                 self._waifu2x_around_current()
                 return
-        self._maybe_decode(item)             # 在视窗窗口里就立刻解，否则等滚到附近
+        if item.isAnima and item.pixmap is not None and not item.pixmap.isNull():
+            # 动图被 _trim_anim_raw 回收后重新拉取回来：已有首帧海报，直接交给 _on_animated 重建 QMovie
+            item._pending_decode = False
+            self._on_animated(item, item._size, item._buf)
+        else:
+            self._maybe_decode(item)             # 在视窗窗口里就立刻解，否则等滚到附近
         self.update_tool_label(item.index)
         self._download_around_current()      # 腾出名额：按优先级补下一个
         self._waifu2x_around_current()
@@ -2858,7 +3104,7 @@ class ReadNewGraphics(QGraphicsView):
             return False
         if not it.is_need_waifu2x:
             return False
-        if it._waifu_reply:
+        if it._waifu_reply is not None:
             return False
         return self._start_waifu2x(it)
 
@@ -2877,48 +3123,60 @@ class ReadNewGraphics(QGraphicsView):
         self._active_waifu2x += 1
         if item.waifu_file_data:
             item._waifu_reply = 0
-            QTimer.singleShot(0, partial(self._on_waifu_finished, item.waifu_file_data, 0, item.index, item._waifu_tick))
+            QTimer.singleShot(0, partial(self._on_waifu_finished, item.waifu_file_data, Status.Ok, item.index, item._waifu_tick))
             return True
         else:
             item._progress = None  # 请求刚发出、还不知道总大小：先转圈
-            model = ToolUtil.GetLookScaleModel(self.read_view.category, item._size.width(), item._size.height(), item.fmt)
+            w = item._size.width() if (item._size and item._size.isValid()) else 0
+            h = item._size.height() if (item._size and item._size.isValid()) else 0
+            model = ToolUtil.GetLookScaleModel(self.read_view.category, w, h, item.fmt)
             if not model or item.isAnima:
                 item._waifu2x_state = -1
                 self._active_waifu2x = max(0, self._active_waifu2x - 1)
                 QTimer.singleShot(0, partial(self._maybe_decode, item))
             else:
                 item._waifu_reply = self.read_task.AddCovertData(item.index, item._buf, model, self._on_waifu_finished)
+                self._spin_timer.start()
 
             self.update_tool_label(item.index)
             item.update()
             return True
 
     @timed
-    def _on_waifu_finished(self, fileData: FileData, waifuId, index, tick):
+    def _on_waifu_finished(self, fileData: FileData, st, index, tick):
         if index >= len(self._items):
             return
         item = self._items[index]
 
         self._active_waifu2x = max(0, self._active_waifu2x - 1)
         reply = item._waifu_reply
-        Log.Info(f"finish waifu2x, index{item.index} active_waifu2x:{self._active_waifu2x}, reply:{reply}")
+        Log.Info(f"finish waifu2x, index{item.index} active_waifu2x:{self._active_waifu2x}, reply:{reply}, st:{st}")
         if reply is None:
             return
-        if not fileData or not fileData.data:
+        if st != Status.Ok or not fileData or not fileData.data:
             item._waifu_failed = True
             item._waifu_reply = None
             item.update()                    # 触发重画（占位框变红显示"加载失败"）
+            self.update_tool_label(item.index)
+            self._waifu2x_around_current()
+            self._maybe_decode(item)
             return
 
         reply, item._waifu_reply = item._waifu_reply, None
         item.waifu_file_data = fileData
         item._waifu_tick = tick
+        if item._decoding:
+            self.read_task.ClearQImageTaskById(item._decoding)
+            item._decoding = None
+        item._pending_decode = True
         self._try_probe_size(item, fileData)           # 兜底：万一中途一直没探测到
 
         if item.isAnima:
-            QTimer.singleShot(0, partial(self._on_animated, item, item._size, fileData.data))
+            self._on_animated(item, item._size, fileData.data)
         else:
             self._maybe_decode(item)
+
+        self._waifu2x_around_current()
 
     @timed
     def _on_loaded(self, img: QImage, v):
@@ -2928,7 +3186,17 @@ class ReadNewGraphics(QGraphicsView):
             return
         item = self._items[index]
         if img.isNull():
+            if isWaifu2x:
+                item._decoding = None
+                item._waifu_failed = True
+                item._pending_decode = True
+                item.update()
+                self.update_tool_label(item.index)
+                self._maybe_decode(item)
+                return
             self._on_decode_failed(item)
+            if item.isAnima and item._buf:
+                self._on_animated(item, item._size, item._buf)
             return
 
         Log.Info(f"finish decode, index{index}, size:{img.size()}, is_waifu:{isWaifu2x}")
@@ -2936,18 +3204,24 @@ class ReadNewGraphics(QGraphicsView):
         item._decoding = None
         item._pending_decode = False
         item._cur_is_waifu2x_px = isWaifu2x
-        # 注意：压缩字节 _buf **不释放**。位图会被 _trim_pixmaps 按预算回收，
-        # 回收后靠这份字节重新解码（不用重新下载）；总量由 _trim_buffers 兜底。
+        # 注意：静态图压缩字节 _buf **不释放**。位图会被 _trim_pixmaps 按预算回收，
+        # 回收后靠这份字节重新解码（不用重新下载）；动图则在 _on_animated 中转存进 _raw 并释放 file_data。
 
         if not item._size_known:
             self._correct_len(item, QSize(img.width(), img.height()))    # 探测也没拿到过的最后兜底
         # QPixmap 只在主线程创建（严格模式，跨平台零风险）；
         # dpr 已设在 QImage 上，fromImage 会保留
 
-        self.update_tool_label(item.index)
         item.pixmap = QPixmap.fromImage(img)
         item.update()                        # 只请求重绘，几何不动 -> 无跳动
-        self._trim_caches()                  # 位图可能超预算：回收离当前页最远的
+        if item.isAnima and item._buf:
+            self._on_animated(item, item._size, item._buf)
+        else:
+            self._trim_caches()              # 位图可能超预算：回收离当前页最远的
+        self.update_tool_label(item.index)
+        if not item.isAnima and item.is_need_waifu2x != isWaifu2x:
+            item._pending_decode = True
+            self._start_decode_if_ready(item)
 
     def _on_decode_failed(self, item: ReadNewGraphicsItem):
         """解码失败：清状态并标记失败，避免卡在"解码中"或被反复重试。"""
@@ -3013,12 +3287,18 @@ class ReadNewGraphics(QGraphicsView):
         f = 0.0 if old_len <= 1e-6 else (s0 - item._s) / old_len
         f = min(1.0, max(0.0, f))
         comp = delta * f
-        if abs(comp) >= 0.5:  # 不到半像素：无感知，不折腾滚动条
-            self._scroll_by_s(comp)
-            # 同步滚动器的内部位置（自动滚动的 _auto_pos / 动画目标），
-            # 否则下个 tick 会把滚动条拉回旧值 -> 内容回跳一下再前进（粘连感）
-            self._scroller.on_viewport_shifted(comp)
-        self._update_scene_rect()
+        self._correcting_len = True
+        try:
+            self._update_scene_rect()
+            if abs(comp) >= 0.5:  # 不到半像素：无感知，不折腾滚动条
+                self._set_scroll_min_s(s0 + comp)
+                # 同步滚动器的内部位置（自动滚动的 _auto_pos / 动画目标），
+                # 否则下个 tick 会把滚动条拉回旧值 -> 内容回跳一下再前进（粘连感）
+                self._scroller.on_viewport_shifted(comp)
+        finally:
+            self._correcting_len = False
+        self._on_range_changed()
+        self._was_at_end = self._at_end()
 
     # ================ 事件 ================
 
@@ -3088,6 +3368,9 @@ class ReadNewGraphics(QGraphicsView):
                 self.reset_zoom()
                 ev.accept()
                 return
+        if ev.modifiers() & ~Qt.KeypadModifier:
+            super().keyPressEvent(ev)
+            return
         k = ev.key()
         # 本模式下"前进/后退"对应的键（RTL 下左才是前进）
         if ReadMode.isUpDown(self._mode):
@@ -3100,13 +3383,22 @@ class ReadNewGraphics(QGraphicsView):
         is_back = k in (Qt.Key_PageUp, back)
 
         if ReadMode.isScroll(self._mode):
+            self._scroller.stop_auto()
             self._release_initial_hold()   # 方向键/PageUp 等：用户接管位置
             if not (is_fwd or is_back):
                 super().keyPressEvent(ev)
                 return
             at_start, at_end = self._at_content_start(), self._at_content_end()
-            super().keyPressEvent(ev)
+            if k in (Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Return):
+                self._scroller.scroll_by(max(60.0, self._viewport_len() * 0.9))
+            elif k == Qt.Key_PageUp:
+                self._scroller.scroll_by(-max(60.0, self._viewport_len() * 0.9))
+            elif is_fwd:
+                self._scroller.scroll_by(max(60.0, self._viewport_len() / 6.0))
+            else:
+                self._scroller.scroll_by(-max(60.0, self._viewport_len() / 6.0))
             self._note_edge_scroll(is_fwd, at_start, at_end)
+            ev.accept()
             return
         self._scroller.stop_auto()      # 键盘操作停止自动滚动/自动翻页
         self._stop_page_auto()
@@ -3143,15 +3435,15 @@ class ReadNewGraphics(QGraphicsView):
     def mousePressEvent(self, ev):
         self._release_initial_hold()    # 用户接管：不再把位置校准回首屏目标
         if self.qtTool.IsStartScrollAndTurn():
+            self._start_press_pos = None
             self.qtTool.CloseScrollAndTurn()
             ev.accept()
-            super().mouseReleaseEvent(ev)
             return
 
         if ev.button() == Qt.RightButton:
+            self._start_press_pos = None
             self.read_view.SelectMenu(self._openglWidget)
             ev.accept()
-            super().mouseReleaseEvent(ev)
             return
 
         if not ReadMode.isScroll(self._mode):
@@ -3253,6 +3545,8 @@ class ReadNewGraphics(QGraphicsView):
         可见集合/预取窗口都不可能在这个尺度上变化。真正需要刷新时（跳转/切
         模式/追加图片）都是直接调 _load_visible()，不经过这里。"""
         super().scrollContentsBy(dx, dy)
+        if self._correcting_len:
+            return
         self._was_at_end = self._at_end()   # 记录是否贴末端，rangeChanged 锚点要用
         if abs(self._scroll_min_s() - self._last_load_s) < 0.5:
             return
@@ -3333,14 +3627,19 @@ class ReadNewGraphics(QGraphicsView):
 
     def after_zoom_change(self, zoom):
         Log.Info(f"change zoom, {zoom}")
-        self.qtTool.zoomSlider.setValue(int(zoom*100))
+        pct = round(zoom * 100)
+        self.qtTool.zoomSlider.blockSignals(True)
+        try:
+            self.qtTool.zoomSlider.setValue(pct)
+        finally:
+            self.qtTool.zoomSlider.blockSignals(False)
+        self.qtTool.zoomLabel.setText(Str.GetStr(Str.Scale) + f"({pct}%)")
         return
 
     def update_tool_label(self, index):
-        index = self._cur_idx
         if index != self._cur_idx:
             return
-        if index >= len(self._items):
+        if index < 0 or index >= len(self._items):
             return
         item = self._items[index]
         size = 0
@@ -3351,8 +3650,12 @@ class ReadNewGraphics(QGraphicsView):
         waifuState = ""
         if item.file_data:
             size = QSize(item.file_data.w, item.file_data.h)
-        if item.file_data:
             dataLen = len(item.file_data.data)
+            status = QtFileData.DownloadSuc
+        elif item._file_size > 0 or (item.isAnima and (item.pixmap is not None or item.is_animated)):
+            if item._size and item._size.isValid():
+                size = QSize(item._size)
+            dataLen = item._file_size or item._raw.size()
             status = QtFileData.DownloadSuc
         elif item._failed:
             status = QtFileData.DownloadReset
@@ -3368,7 +3671,7 @@ class ReadNewGraphics(QGraphicsView):
             waifuDataLen = len(item.waifu_file_data.data)
         if item.is_not_waifu2x:
             waifuState = QtFileData.WaifuStateCancle
-        if item._waifu_reply:
+        if item._waifu_reply is not None:
             waifuState = QtFileData.WaifuStateStart
 
         self.qtTool.SetData(size, dataLen, status, waifuSize, waifuDataLen, waifuState, item._waifu_tick)
@@ -3429,9 +3732,9 @@ class ReadNewGraphics(QGraphicsView):
                     self.qtTool.OpenLastEps()
                 elif ev.modifiers() == Qt.ShiftModifier and ev.key() == Qt.Key_Right:
                     self.qtTool.OpenNextEps()
-                elif ev.key() == Qt.Key_Plus or ev.key() == Qt.Key_Equal:
+                elif not (ev.modifiers() & Qt.ControlModifier) and (ev.key() == Qt.Key_Plus or ev.key() == Qt.Key_Equal):
                     self.qtTool.zoomSlider.setValue(self.qtTool.zoomSlider.value() + 10)
-                elif ev.key() == Qt.Key_Minus:
+                elif not (ev.modifiers() & Qt.ControlModifier) and ev.key() == Qt.Key_Minus:
                     self.qtTool.zoomSlider.setValue(self.qtTool.zoomSlider.value() - 10)
                 return True
             elif ev.type() == QEvent.GraphicsSceneMousePress:
@@ -3446,10 +3749,13 @@ class ReadNewGraphics(QGraphicsView):
                     if not self.frame.helpLabel.isHidden():
                         self.frame.HideHelp()
                         return True
+                    if self._start_press_pos is None:
+                        return False
                     endPos = ev.screenPos()
                     subPos = (endPos - self._start_press_pos)
+                    self._start_press_pos = None
                     if abs(subPos.x()) <= 20 and abs(subPos.y()) <= 20:
-                        curPos = endPos - QtOwner().owner.pos()
+                        curPos = self.mapFromGlobal(endPos)
 
                         # print(curPos, endPos, QtOwner().owner.pos(), self.width(), self.height())
                         if curPos.x() <= self.width() // 3:
@@ -3457,7 +3763,8 @@ class ReadNewGraphics(QGraphicsView):
                                 self.read_view.ShowAndCloseTool()
                             else:
                                 if ReadMode.isScroll(self._mode) or self._mode == ReadMode.Samewight:
-                                    self.scroll_to_next(1, self._get_item_scroll_len())
+                                    d2 = -1 if ReadMode.isRightLeft(self._mode) else 1
+                                    self.scroll_to_next(d2, self._get_item_scroll_len())
                                 else:
                                     self.qtTool.LastPage()
                         elif curPos.x() <= self.width() // 3 * 2:
@@ -3469,8 +3776,9 @@ class ReadNewGraphics(QGraphicsView):
                             if curPos.y() <= self.height() // 2:
                                 self.read_view.ShowAndCloseTool()
                             else:
-                                if ReadMode.isScroll(self._mode)or self._mode == ReadMode.Samewight:
-                                    self.scroll_to_next(-1, self._get_item_scroll_len())
+                                if ReadMode.isScroll(self._mode) or self._mode == ReadMode.Samewight:
+                                    d2 = 1 if ReadMode.isRightLeft(self._mode) else -1
+                                    self.scroll_to_next(d2, self._get_item_scroll_len())
                                 else:
                                     self.qtTool.NextPage()
         return False
@@ -3495,18 +3803,10 @@ class ReadNewGraphics(QGraphicsView):
         if not (ReadMode.isScroll(self._mode) or self._mode == ReadMode.Samewight):
             return
 
-        if ReadMode.isUpDown(self._mode):
-            d = 120 * d2
-            step = value
-        elif ReadMode.isRightLeft(self._mode):
-            d = -120 * d2
-            step = value
-        else:
-            d = 120 * d2
-            step = value
-        # step = max(60.0, value / 6.0)
+        d = 120 * d2
+        step = value
         if self._mode == ReadMode.Samewight:
-            step = max(60.0, self._page_axis_len())
+            step = max(60.0, value if value > 0 else self._page_axis_len())
             self._sw_scroll_by(-d / 120.0 * step)   # 滚轮向下 = 前进
         else:
             at_start, at_end = self._at_content_start(), self._at_content_end()
@@ -3516,26 +3816,78 @@ class ReadNewGraphics(QGraphicsView):
             if not self._page_dragging:      # 页模式拖拽中滚轮被忽略，不参与计数
                 self._note_edge_scroll(forward, at_start, at_end, True)
 
-    def switch_cur_waifu2x_state(self):
-        if self._cur_idx < 0:
+    # def switch_cur_waifu2x_state(self):
+    #     return self.switch_waifu2x_state(self._cur_idx)
+
+    def close_waifu2x_state(self, idx):
+        if idx >= len(self._items) or idx < 0:
             return
-        idx = self._cur_idx
-        if ReadMode.isDouble(self._mode):
-            idx = self._cur_idx
-            items = self._items[idx:idx+2]
+        if ReadMode.isDouble(self._mode) and idx == self._cur_idx:
+            items = self._page_items(self._page)
         else:
             items = self._items[idx:idx+1]
 
         for item in items:
-            if item._waifu2x_state == 0:
-                item._waifu2x_state = 1
-            elif item._waifu2x_state == 1:
-                item._waifu2x_state = -1
-            elif item._waifu2x_state == -1:
-                item._waifu2x_state = 1
+            item._waifu2x_state = -1
+            if not Setting.IsOpenWaifu.value:
+                item._waifu2x_state = 0
         self._load_visible()
 
+    def open_waifu2x_state(self, idx):
+        if idx >= len(self._items) or idx < 0:
+            return
+        if ReadMode.isDouble(self._mode) and idx == self._cur_idx:
+            items = self._page_items(self._page)
+        else:
+            items = self._items[idx:idx+1]
+
+        for item in items:
+            item._waifu2x_state = 1
+            if Setting.IsOpenWaifu.value:
+                item._waifu2x_state = 0
+        self._load_visible()
+
+    def reset_waifu2x_results(self):
+        """修改超分模型或倍率后清空已缓存的超分结果并重新按当前窗口转换。"""
+        self.read_task.ClearConvert()
+        self._active_waifu2x = 0
+        for item in self._items:
+            if item._decoding:
+                self.read_task.ClearQImageTaskById(item._decoding)
+                item._decoding = None
+            item._waifu_reply = None
+            item._waifu_failed = False
+            item.waifu_file_data = None
+            item._waifu_tick = 0
+            item._pending_decode = True
+        self._load_visible()
+
+    # def switch_waifu2x_state(self, idx):
+    #     if idx >= len(self._items) or idx < 0:
+    #         return
+    #     if ReadMode.isDouble(self._mode):
+    #         idx = self._cur_idx
+    #         items = self._items[idx:idx+2]
+    #     else:
+    #         items = self._items[idx:idx+1]
+    #
+    #     for item in items:
+    #         if item._waifu2x_state == 0:
+    #             item._waifu2x_state = 1
+    #         elif item._waifu2x_state == 1:
+    #             item._waifu2x_state = -1
+    #         elif item._waifu2x_state == -1:
+    #             item._waifu2x_state = 1
+    #     self._load_visible()
+
     def check_waifu2x_state(self):
+        for item in self._items:
+            if Setting.IsOpenWaifu.value:
+                if item._waifu2x_state == 1:
+                    item._waifu2x_state = 0
+            else:
+                if item._waifu2x_state == -1:
+                    item._waifu2x_state = 0
         self._load_visible()
 
     def after_switch_last_eps(self):
@@ -3546,9 +3898,29 @@ class ReadNewGraphics(QGraphicsView):
 
     def clear_all_item(self):
         self._reset_edge_counts()     # 跳转后重新算"到顶/到底"的连续次数
+        self._pending_scroll_s = None
+        self._mode_switch_gen += 1
+        self._scroller.stop()
         self.stop_auto()
+        self._cancel_page_gestures()
         self._release_initial_hold()
+        self._decode_refresh.stop()
+        self._anim_refetch.stop()
+        self._spin_timer.stop()
         for item in self._items:
+            self._release_movie(item, keep_poster=False)
             self._scene.removeItem(item)
             ReadNewPoolManager().AddProxyItem(item)
         self._items = []
+        self._anims = []
+        self._anim_seq = 0
+        self._active_downloads = 0
+        self._active_waifu2x = 0
+        self._cur_idx = -1
+        self._page = 0
+        self._page_scroll = 0.0
+        self._page_pan = QPointF(0.0, 0.0)
+        self._sw_target = 0.0
+        self._total = 0.0
+        self._dragging = False
+        self._last_load_s = float("nan")

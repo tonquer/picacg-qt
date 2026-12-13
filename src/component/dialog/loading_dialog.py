@@ -28,17 +28,20 @@ class LoadingDialog(QtWidgets.QDialog):
         self.resize(250, 250)
 
     def show(self) -> None:
+        self.label.Start()
         self.timer.start()
         self.cnt = 0
         super(self.__class__, self).show()
 
     def close(self):
+        self.label.Stop()
         self.timer.stop()
         super(self.__class__, self).close()
 
     def UpdatePic(self):
         self.cnt += 1
-        self.label.ShowNextPixMap()
+        if not getattr(self.label, "useMovie", False):
+            self.label.ShowNextPixMap()
         if self.cnt >= self.closeCnt:
             self.close()
         pass
