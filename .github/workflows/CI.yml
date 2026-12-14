@@ -34,6 +34,8 @@ jobs:
       env:
         QT_QPA_PLATFORM: offscreen
       run: |
+        # images_rc.py 是构建时生成的（不在仓库里），test_audit_fixes 会导入它
+        python script/build_qrc.py
         python -m compileall -q src script tests
         python -m unittest discover -s tests -v
 
