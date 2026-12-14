@@ -532,6 +532,14 @@ class CategoriesSearchReq(ServerReq):
         super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method), {}, method)
 
 
+# 按作者搜索（官方接口 comics?a=作者，s=dd 新到旧）
+class AuthorSearchReq(ServerReq):
+    def __init__(self, author, page=1, sort="dd"):
+        url = config.Url + "comics?page={}&a={}&s={}".format(page, quote(author), sort)
+        method = "GET"
+        super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method), {}, method)
+
+
 # 排行榜
 class RankReq(ServerReq):
     def __init__(self, data):

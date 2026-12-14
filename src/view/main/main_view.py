@@ -80,6 +80,9 @@ class MainView(Main, QtTaskBase):
         self.navigationWidget.SetCollapsed(False, animate=False)
         self.navigationWidget.helpButton.click()
         self.subStackWidget.setCurrentIndex(self.subStackWidget.indexOf(self.helpView))
+        from view.user.author_update_view import AuthorUpdateView
+        self.authorUpdateView = AuthorUpdateView()
+        self.subStackWidget.addWidget(self.authorUpdateView)
 
         self.__initWidget()
 
@@ -191,6 +194,7 @@ class MainView(Main, QtTaskBase):
         self.navigationWidget.msgButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.commentView)))
         self.navigationWidget.chatButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.chatView)))
         self.navigationWidget.collectButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.favorityView)))
+        self.navigationWidget.authorUpdateButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.authorUpdateView)))
         self.navigationWidget.lookButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.historyView)))
         self.navigationWidget.myCommentButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.myCommentView)))
         self.navigationWidget.gameButton.clicked.connect(partial(self.SwitchWidgetAndClear, self.subStackWidget.indexOf(self.gameView)))
@@ -222,6 +226,7 @@ class MainView(Main, QtTaskBase):
         self.commentView.retranslateUi(self.commentView)
         self.chatView.retranslateUi(self.chatView)
         self.favorityView.retranslateUi(self.favorityView)
+        self.authorUpdateView.retranslateUi(self.authorUpdateView)
         self.readView.retranslateUi(self.readView)
         self.myCommentView.retranslateUi(self.myCommentView)
         self.gameCommentView.retranslateUi(self.gameCommentView)

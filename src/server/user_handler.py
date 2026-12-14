@@ -516,6 +516,7 @@ class CheckUpdateConfigHandler(object):
 @handler(req.FavoritesReq)
 @handler(req.AdvancedSearchReq)
 @handler(req.CategoriesSearchReq)
+@handler(req.AuthorSearchReq)
 @handler(req.RankReq)
 @handler(req.KnightRankReq)
 @handler(req.GetCommentsReq)

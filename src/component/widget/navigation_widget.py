@@ -3,7 +3,8 @@ import time
 
 from PySide6.QtCore import Property, QPropertyAnimation, QRect, QEasingCurve, QFile, QEvent, QSize, QTimer
 from PySide6.QtGui import QPixmap, Qt, QIcon
-from PySide6.QtWidgets import QWidget, QScroller, QScrollerProperties
+from PySide6.QtWidgets import QWidget, QScroller, QScrollerProperties, QToolButton
+from PySide6.QtCore import QCoreApplication
 
 from config import config
 from config.setting import Setting
@@ -37,6 +38,7 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         self.setMinimumWidth(self.EXPANDED_WIDTH)
         self.setMaximumWidth(self.EXPANDED_WIDTH)
         self.resize(self.EXPANDED_WIDTH, 800)
+        self._InitAuthorUpdateButton()
         self.timer = QTimer(self)
         # 取余数
         second = 3600 - int(time.time()) % 3600
@@ -85,6 +87,7 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         self._navIconSpecs = (
             (self.localFavoriteButton, "bookmark"),
             (self.collectButton, "star"),
+            (self.authorUpdateButton, "user_bell"),
             (self.myCommentButton, "message_square"),
             (self.lookButton, "history"),
             (self.indexButton, "home"),
@@ -277,8 +280,27 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
                     return True
         return False
 
+    def _InitAuthorUpdateButton(self):
+        # 作者更新：插在"我的收藏"下面，样式与"我的收藏"一致
+        src = self.collectButton
+        btn = QToolButton(self.scrollAreaWidgetContents)
+        btn.setObjectName("authorUpdateButton")
+        btn.setSizePolicy(src.sizePolicy())
+        btn.setMinimumSize(src.minimumSize())
+        btn.setFocusPolicy(src.focusPolicy())
+        btn.setIconSize(src.iconSize())
+        btn.setCheckable(True)
+        btn.setToolButtonStyle(src.toolButtonStyle())
+        self.buttonGroup.addButton(btn)
+        index = self.verticalLayout_3.indexOf(src)
+        self.verticalLayout_3.insertWidget(index + 1, btn)
+        self.authorUpdateButton = btn
+        btn.setText(QCoreApplication.translate("Navigation", "作者更新", None))
+
     def retranslateUi(self, View):
         Ui_Navigation.retranslateUi(self, self)
+        if hasattr(self, "authorUpdateButton"):
+            self.authorUpdateButton.setText(QCoreApplication.translate("Navigation", "作者更新", None))
         self.UpdateFilterStr()
         if self._isCollapsed:
             for btn, _ in self._navIconSpecs:
