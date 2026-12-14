@@ -140,6 +140,14 @@ _SVG_PATHS: dict[str, str] = {
         'a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="{color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>'
     ),
     # 侧边栏折叠
+    # 作者更新（人像 + 铃铛提示点）
+    "user_bell": (
+        '<circle cx="10" cy="8" r="3.6" fill="none" stroke="{color}" stroke-width="1.85"/>'
+        '<path d="M3.5 20.5c.6-3.6 3.3-5.8 6.5-5.8 1.4 0 2.7.4 3.8 1.1" '
+        'fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M16 19.5h5.5c-.7-.7-1-1.6-1-2.6v-1.2a2 2 0 0 0-3.5-1.3 2 2 0 0 0-.5 1.3v1.2c0 1-.3 1.9-1 2.6z'
+        'M17.8 21.2h1.9" fill="none" stroke="{color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
     "sidebar": (
         '<rect x="3.5" y="4.5" width="17" height="15" rx="2" fill="none" stroke="{color}" stroke-width="1.85"/>'
         '<path d="M9 4.5v15" fill="none" stroke="{color}" stroke-width="1.85"/>'

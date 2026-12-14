@@ -247,6 +247,7 @@ class Setting:
     IsSkipSpace = SettingValue("Other", 0, False)
     IsSkipPic = SettingValue("Other", 0, False)
     IsOpenLocalFavorite = SettingValue("Other", False, False)
+    AuthorUpdateLastTick = SettingValue("Other", 0, False)   # 作者更新页上次检查完成的时间
     IsOpenLocal = SettingValue("Other", True, False)
 
     @staticmethod
