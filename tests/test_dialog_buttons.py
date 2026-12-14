@@ -13,7 +13,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QKeySequence, QPixmap
 from PySide6.QtSvg import QSvgRenderer  # noqa: F401 - keep C-extension loaded outside patch.dict(sys.modules)
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit, QListWidgetItem, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLineEdit, QListWidgetItem, QPushButton, QWidget
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
 from component.dialog.bika_message_dialog import BikaMessageDialog
@@ -104,6 +104,18 @@ class DialogButtonLayoutTests(unittest.TestCase):
                 self.assertTrue(BaseMaskDialog.IsConfirmOnLeft())
             with patch("component.dialog.base_mask_dialog.sys.platform", "darwin"):
                 self.assertFalse(BaseMaskDialog.IsConfirmOnLeft())
+            with patch("component.dialog.base_mask_dialog.sys.platform", "linux"):
+                self.assertIsInstance(BaseMaskDialog.IsConfirmOnLeft(), bool)
+                style = self.app.style()
+                for hint, expected in (
+                    (QDialogButtonBox.ButtonLayout.WinLayout.value, True),
+                    (QDialogButtonBox.ButtonLayout.KdeLayout.value, True),
+                    (QDialogButtonBox.ButtonLayout.KdeLayout, True),
+                    (QDialogButtonBox.ButtonLayout.GnomeLayout.value, False),
+                    (QDialogButtonBox.ButtonLayout.MacLayout.value, False),
+                ):
+                    with patch.object(style, "styleHint", return_value=hint):
+                        self.assertIs(expected, BaseMaskDialog.IsConfirmOnLeft())
 
     def test_dialogs_follow_win_and_mac_button_order_and_sync_on_show(self):
         with patch.dict(sys.modules, _ensure_optional_deps()), \

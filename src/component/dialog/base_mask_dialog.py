@@ -115,10 +115,11 @@ class BaseMaskDialog(QDialog):
             return False
         app = QApplication.instance()
         if app is not None and app.style() is not None:
-            layoutPolicy = int(app.style().styleHint(QStyle.StyleHint.SH_DialogButtonLayout))
-            return layoutPolicy in (
-                int(QDialogButtonBox.ButtonLayout.WinLayout),
-                int(QDialogButtonBox.ButtonLayout.KdeLayout),
+            layoutPolicy = app.style().styleHint(QStyle.StyleHint.SH_DialogButtonLayout)
+            layoutValue = getattr(layoutPolicy, "value", layoutPolicy)
+            return layoutValue in (
+                QDialogButtonBox.ButtonLayout.WinLayout.value,
+                QDialogButtonBox.ButtonLayout.KdeLayout.value,
             )
         return False
 
