@@ -36,7 +36,7 @@ class Ui_SettingNew(object):
         self.msgLabel = QLabel(SettingNew)
         self.msgLabel.setObjectName(u"msgLabel")
         self.msgLabel.setEnabled(True)
-        self.msgLabel.setStyleSheet(u"color: rgb(255, 0, 0);")
+        self.msgLabel.setProperty(u"role", u"danger")
 
         self.verticalLayout_2.addWidget(self.msgLabel, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -78,13 +78,7 @@ class Ui_SettingNew(object):
 
         self.scrollArea = SmoothScrollArea(SettingNew)
         self.scrollArea.setObjectName(u"scrollArea")
-        self.scrollArea.setStyleSheet(u".QFrame\n"
-"        {\n"
-"            background-color: rgb(253, 253, 253);\n"
-"            \n"
-"            border:2px solid rgb(234,234,234);\n"
-"            border-radius:5px\n"
-"        }        ")
+        self.scrollArea.setStyleSheet(u"")
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
@@ -200,6 +194,30 @@ class Ui_SettingNew(object):
 
 
         self.verticalLayout_5.addLayout(self.horizontalLayout_theme_color)
+
+        self.label_dialog_btn_style = QLabel(self.frame_2)
+        self.label_dialog_btn_style.setObjectName(u"label_dialog_btn_style")
+        self.label_dialog_btn_style.setMaximumSize(QSize(16777215, 21))
+        self.label_dialog_btn_style.setFont(font1)
+
+        self.verticalLayout_5.addWidget(self.label_dialog_btn_style)
+
+        self.horizontalLayout_dialog_btn_style = QHBoxLayout()
+        self.horizontalLayout_dialog_btn_style.setObjectName(u"horizontalLayout_dialog_btn_style")
+        self.dialogButtonStyleBox = QComboBox(self.frame_2)
+        self.dialogButtonStyleBox.addItem("")
+        self.dialogButtonStyleBox.addItem("")
+        self.dialogButtonStyleBox.addItem("")
+        self.dialogButtonStyleBox.setObjectName(u"dialogButtonStyleBox")
+
+        self.horizontalLayout_dialog_btn_style.addWidget(self.dialogButtonStyleBox)
+
+        self.horizontalSpacer_dialog_btn_style = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_dialog_btn_style.addItem(self.horizontalSpacer_dialog_btn_style)
+
+
+        self.verticalLayout_5.addLayout(self.horizontalLayout_dialog_btn_style)
 
 
         self.verticalLayout_4.addWidget(self.frame_2)
@@ -408,6 +426,11 @@ class Ui_SettingNew(object):
         self.showCloseButton1.setObjectName(u"showCloseButton1")
 
         self.verticalLayout_21.addWidget(self.showCloseButton1)
+
+        self.notShowCloseTipBox = QCheckBox(self.frame_17)
+        self.notShowCloseTipBox.setObjectName(u"notShowCloseTipBox")
+
+        self.verticalLayout_21.addWidget(self.notShowCloseTipBox)
 
 
         self.verticalLayout_4.addWidget(self.frame_17)
@@ -654,7 +677,7 @@ class Ui_SettingNew(object):
         self.prefetchCountHelp = QLabel(self.prefetchFrame)
         self.prefetchCountHelp.setObjectName(u"prefetchCountHelp")
         self.prefetchCountHelp.setMaximumSize(QSize(24, 24))
-        self.prefetchCountHelp.setStyleSheet(u"color: rgb(110, 110, 110); font-size: 16px;")
+        self.prefetchCountHelp.setProperty(u"role", u"helpIcon")
         self.prefetchCountHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.prefetchCountLayout.addWidget(self.prefetchCountHelp)
@@ -705,7 +728,7 @@ class Ui_SettingNew(object):
 
         self.showCountHelp = QLabel(self.prefetchFrame)
         self.showCountHelp.setObjectName(u"showCountHelp")
-        self.showCountHelp.setStyleSheet(u"color: rgb(110, 110, 110); font-size: 16px;")
+        self.showCountHelp.setProperty(u"role", u"helpIcon")
 
         self.horizontalLayout_12.addWidget(self.showCountHelp)
 
@@ -726,7 +749,7 @@ class Ui_SettingNew(object):
         self.crossChapterPrefetchHelp = QLabel(self.prefetchFrame)
         self.crossChapterPrefetchHelp.setObjectName(u"crossChapterPrefetchHelp")
         self.crossChapterPrefetchHelp.setMaximumSize(QSize(24, 24))
-        self.crossChapterPrefetchHelp.setStyleSheet(u"color: rgb(110, 110, 110); font-size: 16px;")
+        self.crossChapterPrefetchHelp.setProperty(u"role", u"helpIcon")
         self.crossChapterPrefetchHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.crossChapterPrefetchLayout.addWidget(self.crossChapterPrefetchHelp)
@@ -748,7 +771,7 @@ class Ui_SettingNew(object):
         self.prefetchWholeChapterHelp = QLabel(self.prefetchFrame)
         self.prefetchWholeChapterHelp.setObjectName(u"prefetchWholeChapterHelp")
         self.prefetchWholeChapterHelp.setMaximumSize(QSize(24, 24))
-        self.prefetchWholeChapterHelp.setStyleSheet(u"color: rgb(110, 110, 110); font-size: 16px;")
+        self.prefetchWholeChapterHelp.setProperty(u"role", u"helpIcon")
         self.prefetchWholeChapterHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.prefetchWholeChapterLayout.addWidget(self.prefetchWholeChapterHelp)
@@ -1676,6 +1699,11 @@ class Ui_SettingNew(object):
         self.colorBox.setItemText(0, QCoreApplication.translate("SettingNew", u"\u6a59\u8272", None))
         self.colorBox.setItemText(1, QCoreApplication.translate("SettingNew", u"\u7c89\u8272", None))
 
+        self.label_dialog_btn_style.setText(QCoreApplication.translate("SettingNew", u"\u5f39\u7a97\u6309\u94ae\u987a\u5e8f", None))
+        self.dialogButtonStyleBox.setItemText(0, QCoreApplication.translate("SettingNew", u"\u8ddf\u968f\u7cfb\u7edf\uff08Win\u5de6\u786e\u5b9a / Mac\u53f3\u786e\u5b9a\uff09", None))
+        self.dialogButtonStyleBox.setItemText(1, QCoreApplication.translate("SettingNew", u"Windows \u98ce\u683c\uff08\u5de6\u786e\u5b9a\u3001\u53f3\u53d6\u6d88\uff09", None))
+        self.dialogButtonStyleBox.setItemText(2, QCoreApplication.translate("SettingNew", u"macOS \u98ce\u683c\uff08\u5de6\u53d6\u6d88\u3001\u53f3\u786e\u5b9a\uff09", None))
+
         self.label_lang.setText(QCoreApplication.translate("SettingNew", u"\u8bed\u8a00\uff1a", None))
         self.languageButton0.setText(QCoreApplication.translate("SettingNew", u"\u6839\u636e\u7cfb\u7edf", None))
         self.languageButton1.setText(QCoreApplication.translate("SettingNew", u"\u7b80\u4f53\u4e2d\u6587", None))
@@ -1713,6 +1741,7 @@ class Ui_SettingNew(object):
         self.label_38.setText(QCoreApplication.translate("SettingNew", u"\u5173\u95ed\u8bbe\u7f6e", None))
         self.showCloseButton0.setText(QCoreApplication.translate("SettingNew", u"\u5173\u95ed\u540e\u9000\u51fa", None))
         self.showCloseButton1.setText(QCoreApplication.translate("SettingNew", u"\u5173\u95ed\u540e\u6700\u5c0f\u5316\u5230\u6258\u76d8", None))
+        self.notShowCloseTipBox.setText(QCoreApplication.translate("SettingNew", u"\u4e0d\u518d\u6bcf\u6b21\u5f39\u51fa\u5173\u95ed\u63d0\u793a\u7a97\u53e3", None))
         self.label_41.setText(QCoreApplication.translate("SettingNew", u"\u5c01\u9762\u4e0b\u8f7d\u753b\u8d28", None))
         self.coverLvBox.setItemText(0, QCoreApplication.translate("SettingNew", u"\u9ed8\u8ba4", None))
         self.coverLvBox.setItemText(1, QCoreApplication.translate("SettingNew", u"450x600", None))

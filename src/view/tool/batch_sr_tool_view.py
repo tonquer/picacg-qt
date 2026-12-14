@@ -151,9 +151,26 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
 
     def SwitchCurrent(self, **kwargs):
         refresh = kwargs.get("refresh")
+        self._SyncActionButtonOrder()
         if not self.isInit:
             self.Init()
         return
+
+    def _SyncActionButtonOrder(self):
+        from component.dialog.base_mask_dialog import BaseMaskDialog
+        layout = self.horizontalLayout_4
+        for btn in (self.startConvertButton, self.cancleButton):
+            layout.removeWidget(btn)
+        if BaseMaskDialog.IsConfirmOnLeft():
+            layout.addWidget(self.startConvertButton)
+            layout.addWidget(self.cancleButton)
+        else:
+            layout.addWidget(self.cancleButton)
+            layout.addWidget(self.startConvertButton)
+
+    def RefreshTheme(self):
+        for info in self.allItem.values():
+            self.UpdateTableItem(info)
 
     def Init(self):
         self.isInit = True
@@ -419,11 +436,11 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         statusItem = QTableWidgetItem(Str.GetStr(info.status) if info.status else "-")
         statusItem.setTextAlignment(Qt.AlignCenter)
         if info.status == BatchSrItem.ConvertSuccess:
-            statusItem.setForeground(QColor("#10B981"))
+            statusItem.setForeground(QColor(QtOwner().GetSemanticColor("success")))
         elif info.status == BatchSrItem.Converting:
-            statusItem.setForeground(QColor("#F59E0B"))
+            statusItem.setForeground(QColor(QtOwner().GetSemanticColor("warning")))
         elif info.status == BatchSrItem.Error:
-            statusItem.setForeground(QColor("#EF4444"))
+            statusItem.setForeground(QColor(QtOwner().GetSemanticColor("danger")))
         self.tableWidget.setItem(row, 2, statusItem)
 
         self.tableWidget.setItem(row, 3, QTableWidgetItem(info.msg))

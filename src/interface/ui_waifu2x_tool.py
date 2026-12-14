@@ -304,6 +304,7 @@ class Ui_Waifu2xTool(object):
         self.saveButton.setObjectName(u"saveButton")
         sizePolicy.setHeightForWidth(self.saveButton.sizePolicy().hasHeightForWidth())
         self.saveButton.setSizePolicy(sizePolicy)
+        self.saveButton.setProperty(u"variant", u"secondary")
 
         self.actionGridLayout.addWidget(self.saveButton, 0, 1, 1, 1)
 

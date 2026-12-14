@@ -115,7 +115,7 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
 
     def InitUpdate(self):
         self.checkUpdateIndex = 0
-        self.UpdateText(self.verCheck, Str.CheckUp, "#7fb80e", False)
+        self.UpdateText(self.verCheck, Str.CheckUp, "success", False)
         self.StartUpdate()
 
     def StartUpdate(self):
@@ -131,7 +131,7 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
         try:
             st = raw.get("st")
             if st != Str.Ok:
-                self.UpdateText(self.verCheck, st, "#d71345", True)
+                self.UpdateText(self.verCheck, st, "danger", True)
                 self.updateUrlIndex += 1
                 if self.updateUrlIndex >= len(self.configUrlList):
                     return
@@ -140,15 +140,15 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
                 return
             data = raw.get("data")
             if not data:
-                self.UpdateText(self.verCheck, Str.AlreadyUpdate, "#ff4081", True)
+                self.UpdateText(self.verCheck, Str.AlreadyUpdate, "primary", True)
                 return
             if data == "no":
-                self.UpdateText(self.verCheck, Str.AlreadyUpdate, "#ff4081", True)
+                self.UpdateText(self.verCheck, Str.AlreadyUpdate, "primary", True)
                 return
 
             self.AddHttpTask(req.CheckUpdateInfoReq(self.configUrlList[self.updateUrlIndex], data),
                              self.InitUpdateInfoBack)
-            self.UpdateText(self.verCheck, Str.HaveUpdate, "#d71345", True)
+            self.UpdateText(self.verCheck, Str.HaveUpdate, "danger", True)
         except Exception as es:
             Log.Error(es)
 
@@ -267,14 +267,14 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
             return
 
         if self.curIndex >= len(self.dbUpdateUrl):
-            self.UpdateText(self.dbCheck, Str.NetError, "#d71345", True)
+            self.UpdateText(self.dbCheck, Str.NetError, "danger", True)
             self.FinishFailUpdateDatabase()
             return
 
         if self.curUpdateTick <= 0:
             return
 
-        self.UpdateText(self.dbCheck, Str.CheckUp, "#7fb80e", False)
+        self.UpdateText(self.dbCheck, Str.CheckUp, "success", False)
         self.dbCheck.setEnabled(False)
         url = self.dbUpdateUrl[self.curIndex]
         self.AddHttpTask(req.CheckUpdateDatabaseReq(url), self.InitUpdateDatabaseBack)
@@ -290,10 +290,17 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
             Log.Error(es)
             self.curIndex += 1
             self.InitUpdateDatabase()
-            self.UpdateText(self.dbCheck, Str.NetError, "#d71345", True)
+            self.UpdateText(self.dbCheck, Str.NetError, "danger", True)
+
+    def _ResolveStatusColor(self, color):
+        if color in ("primary", "accent", "danger", "warning", "success", "muted", "text"):
+            return QtOwner().GetSemanticColor(color)
+        return color
 
     def UpdateText(self, label, text, color, enable):
-        label.setStyleSheet("background-color:transparent;color:{}".format(color))
+        label._themeColorRole = color
+        resolved = self._ResolveStatusColor(color)
+        label.setStyleSheet("background-color:transparent;color:{}".format(resolved))
         label.setText("{}".format(Str.GetStr(text, text)))
         label.setEnabled(enable)
         if enable:
@@ -302,17 +309,24 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
             label.setCursor(Qt.ArrowCursor)
         return
 
+    def RefreshTheme(self):
+        for label in (self.verCheck, self.dbCheck):
+            role = getattr(label, "_themeColorRole", None)
+            if role:
+                resolved = self._ResolveStatusColor(role)
+                label.setStyleSheet("background-color:transparent;color:{}".format(resolved))
+
     def CheckLoadNextDayData(self, updateDateList):
         if not updateDateList:
             if self.curSubVersion > 0:
-                self.UpdateText(self.dbCheck, Str.DailyUpdated, "#7fb80e", True)
+                self.UpdateText(self.dbCheck, Str.DailyUpdated, "success", True)
             else:
-                self.UpdateText(self.dbCheck, Str.Updated, "#7fb80e", True)
+                self.UpdateText(self.dbCheck, Str.Updated, "success", True)
             self.FinishSucUpdateDatabase()
             return
 
         if self.curIndex >= len(self.dbUpdateUrl):
-            self.UpdateText(self.dbCheck, Str.NetError, "#d71345", True)
+            self.UpdateText(self.dbCheck, Str.NetError, "danger", True)
             self.FinishFailUpdateDatabase()
             return
 

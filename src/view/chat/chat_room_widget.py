@@ -235,16 +235,17 @@ class ChatRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
         title = data.get("title")
         info = ChatMsgWidget(self)
         at = data.get('at')
+        mentionColor = QtOwner().GetSemanticColor("accent")
         if at:
             if "@悄悄话" in msg:
-                msg = "<font color=#1661ab>{}</font>".format("@悄悄话 " + at.replace("嗶咔_", "@")) + "\n" + msg.replace("@悄悄话", "")
+                msg = "<font color={}>{}</font>".format(mentionColor, "@悄悄话 " + at.replace("嗶咔_", "@")) + "\n" + msg.replace("@悄悄话", "")
             else:
-                msg = "<font color=#1661ab>{}</font>".format(at.replace("嗶咔_", "@")) + "\n" + msg
-        # info.commentLabel.setText("<font color=#130c0e>{}</font>".format(msg))
+                msg = "<font color={}>{}</font>".format(mentionColor, at.replace("嗶咔_", "@")) + "\n" + msg
         info.commentLabel.setText("{}".format(msg.replace("\n", "<br/>")))
         info.nameLabel.setText(name)
-        info.levelLabel.setText("<font color=#130c0e>{}</font>".format(" LV"+str(level))+" ")
-        info.titleLabel.setText("<font color=#130c0e>{}</font>".format(" " + title + " "))
+        info.levelLabel.setText("LV" + str(level))
+        info.titleLabel.setText(title or "")
+        info.titleLabel.setVisible(bool(title))
         # info.indexLabel.setText("{}".format(str(self.indexMsgId + 1))+ Str.GetStr(Str.Floor))
         date = time.strftime("%H:%M:%S")
         info.indexLabel.setText(date)
@@ -255,7 +256,7 @@ class ChatRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
             replay = data.get("reply", "").replace("\n", "<br/>")
             replayName = data.get("reply_name", "")
             if replay and replayName:
-                info.replayLabel.setText("<font color=#1661ab>@{}</font>{}".format(replayName, "<br/>" + replay))
+                info.replayLabel.setText("<font color={}>@{}</font>{}".format(mentionColor, replayName, "<br/>" + replay))
                 info.replayWidget.setVisible(True)
             else:
                 info.replayWidget.setVisible(False)

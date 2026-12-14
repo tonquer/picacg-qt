@@ -28,6 +28,14 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
 
         self.saveButton.clicked.connect(self._ClickButton)
         self.closeButton.clicked.connect(self.close)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_3,
+            confirmButton=self.saveButton,
+            cancelButton=self.closeButton,
+            leadingWidgets=[self.tipLabel],
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
         self.tableWidget.cellDoubleClicked.connect(self._OnDoubleClick)
         self.searchEdit.textChanged.connect(self._FilterRows)
         self.algoFilter.currentIndexChanged.connect(self._FilterRows)

@@ -27,30 +27,11 @@ class Ui_ChatNewRoomMsg(object):
         if not ChatNewRoomMsg.objectName():
             ChatNewRoomMsg.setObjectName(u"ChatNewRoomMsg")
         ChatNewRoomMsg.resize(749, 299)
-        ChatNewRoomMsg.setStyleSheet(u"QWidget#widget{\n"
-"            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;\n"
-"			border-width: 45;\n"
-"			margin-top: -5;\n"
-"			margin-left: -5;\n"
-"			margin-right: -5;\n"
-"			margin-bottom: -5;\n"
-"            }\n"
-"\n"
-"QWidget#replayWidget\n"
-"{\n"
-"background: transparent;    \n"
-"            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;\n"
-"			border-width: 55;\n"
-"			margin-top: -5;\n"
-"			margin-left: -5;\n"
-"			margin-right: -5;\n"
-"			margin-bottom: -5;\n"
-"\n"
-"}")
         self.gridLayout_2 = QGridLayout(ChatNewRoomMsg)
-        self.gridLayout_2.setSpacing(1)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.gridLayout_2.setContentsMargins(-1, 1, -1, -1)
+        self.gridLayout_2.setHorizontalSpacing(10)
+        self.gridLayout_2.setVerticalSpacing(4)
+        self.gridLayout_2.setContentsMargins(8, 6, 8, 6)
         self.verticalLayout = QVBoxLayout()
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.picLabel = HeadLabel(ChatNewRoomMsg)
@@ -83,16 +64,14 @@ class Ui_ChatNewRoomMsg(object):
         self.levelLabel = QLabel(ChatNewRoomMsg)
         self.levelLabel.setObjectName(u"levelLabel")
         self.levelLabel.setMinimumSize(QSize(0, 20))
-        self.levelLabel.setMaximumSize(QSize(16777215, 20))
-        self.levelLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.levelLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.levelLabel)
 
         self.titleLabel = QLabel(ChatNewRoomMsg)
         self.titleLabel.setObjectName(u"titleLabel")
         self.titleLabel.setMinimumSize(QSize(0, 20))
-        self.titleLabel.setMaximumSize(QSize(16777215, 20))
-        self.titleLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.titleLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.titleLabel)
 
@@ -105,32 +84,28 @@ class Ui_ChatNewRoomMsg(object):
 
         self.widget = QWidget(ChatNewRoomMsg)
         self.widget.setObjectName(u"widget")
-        self.widget.setMinimumSize(QSize(0, 100))
         self.verticalLayout_3 = QVBoxLayout(self.widget)
+        self.verticalLayout_3.setSpacing(6)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.verticalLayout_3.setContentsMargins(12, 10, 12, 8)
         self.replayWidget = QWidget(self.widget)
         self.replayWidget.setObjectName(u"replayWidget")
-        self.replayWidget.setMinimumSize(QSize(0, 100))
         self.horizontalLayout_2 = QHBoxLayout(self.replayWidget)
         self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
-        self.horizontalLayout_2.setContentsMargins(0, 0, 0, 0)
+        self.horizontalLayout_2.setContentsMargins(10, 6, 10, 6)
         self.horizontalLayout_3 = QHBoxLayout()
+        self.horizontalLayout_3.setSpacing(8)
         self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
         self.replyPic = QLabel(self.replayWidget)
         self.replyPic.setObjectName(u"replyPic")
-        self.replyPic.setStyleSheet(u"padding-left:20px;\n"
-"padding-top:20px;")
 
         self.horizontalLayout_3.addWidget(self.replyPic)
 
         self.replayLabel = QLabel(self.replayWidget)
         self.replayLabel.setObjectName(u"replayLabel")
-        self.replayLabel.setMinimumSize(QSize(40, 50))
         font = QFont()
-        font.setPointSize(12)
+        font.setPointSize(10)
         self.replayLabel.setFont(font)
-        self.replayLabel.setStyleSheet(u"padding-left:20px;\n"
-"padding-right:10px;")
 
         self.horizontalLayout_3.addWidget(self.replayLabel)
 
@@ -142,34 +117,24 @@ class Ui_ChatNewRoomMsg(object):
 
         self.commentLabel = QLabel(self.widget)
         self.commentLabel.setObjectName(u"commentLabel")
-        self.commentLabel.setMinimumSize(QSize(0, 0))
-        self.commentLabel.setFont(font)
-        self.commentLabel.setStyleSheet(u"padding-left:10px;\n"
-"padding-top:25px;\n"
-"padding-right:10px;")
+        font1 = QFont()
+        font1.setPointSize(11)
+        self.commentLabel.setFont(font1)
 
         self.verticalLayout_3.addWidget(self.commentLabel)
 
         self.pic2Label = QLabel(self.widget)
         self.pic2Label.setObjectName(u"pic2Label")
-        self.pic2Label.setFont(font)
-        self.pic2Label.setStyleSheet(u"padding-left:10px;\n"
-"padding-top:25px;\n"
-"padding-right:10px;")
+        self.pic2Label.setFont(font1)
 
         self.verticalLayout_3.addWidget(self.pic2Label, 0, Qt.AlignHCenter|Qt.AlignVCenter)
 
         self.infoLabel = QLabel(self.widget)
         self.infoLabel.setObjectName(u"infoLabel")
-        font1 = QFont()
-        font1.setPointSize(8)
-        font1.setBold(True)
-        font1.setItalic(True)
-        font1.setUnderline(False)
-        self.infoLabel.setFont(font1)
-        self.infoLabel.setStyleSheet(u"color: #999999;\n"
-"padding-left:15px;\n"
-"padding-right:15px;")
+        font2 = QFont()
+        font2.setPointSize(8)
+        font2.setItalic(True)
+        self.infoLabel.setFont(font2)
         self.infoLabel.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
 
         self.verticalLayout_3.addWidget(self.infoLabel)
@@ -183,7 +148,9 @@ class Ui_ChatNewRoomMsg(object):
         self.nameLabel.setObjectName(u"nameLabel")
         self.nameLabel.setMinimumSize(QSize(0, 20))
         self.nameLabel.setMaximumSize(QSize(16777215, 30))
-        self.nameLabel.setFont(font)
+        font3 = QFont()
+        font3.setPointSize(12)
+        self.nameLabel.setFont(font3)
 
         self.horizontalLayout_4.addWidget(self.nameLabel)
 

@@ -29,7 +29,7 @@ class HeadLabel(QLabel):
 
         offset = 0
         if titleData:
-            offset = 20
+            offset = min(20, max(6, int(min(w, h) * 0.2)))
 
         targetW = max(1, w - offset)
         targetH = max(1, h - offset)

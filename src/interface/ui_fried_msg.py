@@ -56,8 +56,7 @@ class Ui_FriedMsg(object):
         self.nameLabel.setMinimumSize(QSize(0, 20))
         self.nameLabel.setMaximumSize(QSize(16777215, 30))
         font = QFont()
-        font.setFamilies([u"\u5fae\u8f6f\u96c5\u9ed1"])
-        font.setPointSize(12)
+        font.setPointSize(11)
         self.nameLabel.setFont(font)
 
         self.gridLayout.addWidget(self.nameLabel, 0, 0, 1, 1)
@@ -74,16 +73,14 @@ class Ui_FriedMsg(object):
         self.levelLabel = QLabel(FriedMsg)
         self.levelLabel.setObjectName(u"levelLabel")
         self.levelLabel.setMinimumSize(QSize(0, 20))
-        self.levelLabel.setMaximumSize(QSize(16777215, 20))
-        self.levelLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.levelLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.levelLabel)
 
         self.titleLabel = QLabel(FriedMsg)
         self.titleLabel.setObjectName(u"titleLabel")
         self.titleLabel.setMinimumSize(QSize(0, 20))
-        self.titleLabel.setMaximumSize(QSize(16777215, 20))
-        self.titleLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.titleLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.titleLabel)
 
@@ -97,7 +94,9 @@ class Ui_FriedMsg(object):
         self.widget = QWidget(FriedMsg)
         self.widget.setObjectName(u"widget")
         self.verticalLayout_3 = QVBoxLayout(self.widget)
+        self.verticalLayout_3.setSpacing(8)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.verticalLayout_3.setContentsMargins(12, 10, 12, 10)
         self.commentLabel = QLabel(self.widget)
         self.commentLabel.setObjectName(u"commentLabel")
         self.commentLabel.setFont(font)
@@ -113,13 +112,8 @@ class Ui_FriedMsg(object):
         self.infoLabel = QLabel(self.widget)
         self.infoLabel.setObjectName(u"infoLabel")
         font1 = QFont()
-        font1.setFamilies([u"\u5fae\u8f6f\u96c5\u9ed1"])
-        font1.setPointSize(12)
-        font1.setBold(False)
-        font1.setItalic(False)
-        font1.setUnderline(False)
+        font1.setPointSize(10)
         self.infoLabel.setFont(font1)
-        self.infoLabel.setStyleSheet(u"color: #999999;")
         self.infoLabel.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
 
         self.verticalLayout_3.addWidget(self.infoLabel)
@@ -132,13 +126,11 @@ class Ui_FriedMsg(object):
 
         self.likeButton = QToolButton(self.widget)
         self.likeButton.setObjectName(u"likeButton")
-        self.likeButton.setStyleSheet(u"background-color:transparent;")
 
         self.horizontalLayout_2.addWidget(self.likeButton)
 
         self.commentButton = QToolButton(self.widget)
         self.commentButton.setObjectName(u"commentButton")
-        self.commentButton.setStyleSheet(u"background-color:transparent;")
 
         self.horizontalLayout_2.addWidget(self.commentButton)
 
@@ -148,8 +140,6 @@ class Ui_FriedMsg(object):
         self.listWidget = UserListWidget(self.widget)
         self.listWidget.setObjectName(u"listWidget")
         self.listWidget.setMinimumSize(QSize(0, 400))
-        self.listWidget.setStyleSheet(u"QListWidget {background-color:transparent;}\n"
-"QListWidget::item { border-bottom: 1px solid black; }")
 
         self.verticalLayout_3.addWidget(self.listWidget)
 

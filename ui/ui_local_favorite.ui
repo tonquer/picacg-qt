@@ -14,9 +14,6 @@
    <string>收藏</string>
   </property>
   <layout class="QGridLayout" name="gridLayout_2">
-   <property name="spacing">
-    <number>10</number>
-   </property>
    <property name="leftMargin">
     <number>12</number>
    </property>
@@ -27,6 +24,9 @@
     <number>12</number>
    </property>
    <property name="bottomMargin">
+    <number>10</number>
+   </property>
+   <property name="spacing">
     <number>10</number>
    </property>
    <item row="0" column="0">
@@ -52,11 +52,11 @@
       </property>
       <item>
        <widget class="QLabel" name="label">
-        <property name="role" stdset="0">
-         <string notr="true">muted</string>
-        </property>
         <property name="text">
          <string>搜索：</string>
+        </property>
+        <property name="role" stdset="0">
+         <string notr="true">muted</string>
         </property>
        </widget>
       </item>
@@ -74,6 +74,13 @@
        <widget class="QLineEdit" name="lineEdit">
         <property name="clearButtonEnabled">
          <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="importButton">
+        <property name="text">
+         <string>从收藏导入</string>
         </property>
        </widget>
       </item>
@@ -159,7 +166,7 @@
        <item>
         <spacer name="horizontalSpacer">
          <property name="orientation">
-          <enum>Qt::Horizontal</enum>
+          <enum>Qt::Orientation::Horizontal</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -168,13 +175,6 @@
           </size>
          </property>
         </spacer>
-       </item>
-       <item>
-        <widget class="QPushButton" name="importButton">
-         <property name="text">
-          <string>从收藏导入</string>
-         </property>
-        </widget>
        </item>
        <item>
         <widget class="QLabel" name="tipText">
@@ -186,7 +186,7 @@
        <item>
         <widget class="Line" name="line_2">
          <property name="orientation">
-          <enum>Qt::Vertical</enum>
+          <enum>Qt::Orientation::Vertical</enum>
          </property>
         </widget>
        </item>
@@ -213,14 +213,14 @@
        <item>
         <widget class="Line" name="line">
          <property name="orientation">
-          <enum>Qt::Vertical</enum>
+          <enum>Qt::Orientation::Vertical</enum>
          </property>
         </widget>
        </item>
        <item>
         <widget class="Line" name="line_4">
          <property name="orientation">
-          <enum>Qt::Vertical</enum>
+          <enum>Qt::Orientation::Vertical</enum>
          </property>
         </widget>
        </item>
@@ -243,7 +243,7 @@
        <item>
         <widget class="Line" name="line_3">
          <property name="orientation">
-          <enum>Qt::Vertical</enum>
+          <enum>Qt::Orientation::Vertical</enum>
          </property>
         </widget>
        </item>

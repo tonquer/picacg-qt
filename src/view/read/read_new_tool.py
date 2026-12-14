@@ -32,17 +32,33 @@ class QtCustomSlider(QtWidgets.QSlider):
         QtWidgets.QSlider.__init__(self)
         self.label = QLabel(self)
         self._qtTool = weakref.ref(parent)
-        self.label.setFixedSize(QSize(28, 20))
-        self.label.setAutoFillBackground(True)
-        # palette = QPalette()
-        # palette.setColor(QPalette.Background, Qt.white)
-        # self.label.setPalette(palette)
+        self.label.setMinimumSize(QSize(32, 20))
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setVisible(False)
-        self.label.move(0, 3)
+        self.label.move(0, 1)
         self.setMaximum(100)
         self.setOrientation(Qt.Horizontal)
         self.setPageStep(0)
+
+    def _updateBadgeStyle(self):
+        isDark = Setting.ThemeIndex.autoValue == 1
+        bg = "#272B35" if isDark else "#FFFFFF"
+        fg = "#E8ECF2" if isDark else "#1E293B"
+        primary = QtOwner().GetThemeColorList(0)
+        self.label.setStyleSheet(
+            f"background-color: {bg}; color: {fg}; border: 1px solid {primary}; "
+            f"border-radius: 6px; padding: 0px 5px; font-size: 11px; font-weight: 600;"
+        )
+
+    def _positionBadge(self):
+        self.label.setText(str(self.value()))
+        self.label.adjustSize()
+        badgeW = max(32, self.label.width())
+        self.label.resize(badgeW, 20)
+        span = max(1, self.maximum() - self.minimum())
+        x = int((self.width() - badgeW) * (self.value() - self.minimum()) / span)
+        x = max(0, min(max(0, self.width() - badgeW), x))
+        self.label.move(x, max(0, (self.height() - 20) // 2))
 
     @property
     def qtTool(self) -> ReadNewTool:
@@ -50,6 +66,7 @@ class QtCustomSlider(QtWidgets.QSlider):
 
     def mousePressEvent(self, event):
         if not self.label.isVisible():
+            self._updateBadgeStyle()
             self.label.setVisible(True)
         x = event.pos().x()
         w = max(1, self.width())
@@ -60,9 +77,7 @@ class QtCustomSlider(QtWidgets.QSlider):
 
         if not (size - 5 <= x <= size + 5):
             self.setValue(int(round(pos * (self.maximum() - self.minimum()) + self.minimum())))
-            self.label.setText(str(self.value()))
-            size = int((self.width() - self.label.width()) * (self.value() - self.minimum()) / span)
-            self.label.move(size, 3)
+        self._positionBadge()
         super(self.__class__, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -72,10 +87,7 @@ class QtCustomSlider(QtWidgets.QSlider):
         super(self.__class__, self).mouseReleaseEvent(event)
 
     def mouseMoveEvent(self, event):
-        self.label.setText(str(self.value()))
-        span = max(1, self.maximum() - self.minimum())
-        size = int((self.width() - self.label.width()) * (self.value() - self.minimum()) / span)
-        self.label.move(size, 3)
+        self._positionBadge()
         super(self.__class__, self).mouseMoveEvent(event)
 
     def leaveEvent(self, event):
@@ -295,11 +307,11 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
         if waifuState or isInit:
             if waifuState == QtFileData.WaifuStateStart:
-                self.waifu2xStatus.setStyleSheet("color: #F59E0B;")
+                self.waifu2xStatus.setStyleSheet("color: {};".format(QtOwner().GetSemanticColor("warning")))
             elif waifuState == QtFileData.WaifuStateEnd:
-                self.waifu2xStatus.setStyleSheet("color: #10B981;")
+                self.waifu2xStatus.setStyleSheet("color: {};".format(QtOwner().GetSemanticColor("success")))
             elif waifuState == QtFileData.WaifuStateFail:
-                self.waifu2xStatus.setStyleSheet("color: #EF4444;")
+                self.waifu2xStatus.setStyleSheet("color: {};".format(QtOwner().GetSemanticColor("danger")))
             else:
                 self.waifu2xStatus.setStyleSheet("")
             if config.CanWaifu2x:

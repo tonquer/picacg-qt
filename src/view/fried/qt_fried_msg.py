@@ -38,18 +38,7 @@ class QtFriedMsg(QtWidgets.QWidget, Ui_FriedMsg, QtTaskBase):
         # self.picLabel.setScaledContents(True)
         # self.picLabel.setAttribute(Qt.WA_TranslucentBackground)
         self.commentLabel.setWordWrap(True)
-        # self.setStyleSheet("""
-        #     background:transparent;
-        #     border:2px solid red;
-        # """)
-        self.widget.setStyleSheet(""".QWidget{
-            border-image:url(resources/skin_aio_friend_bubble_pressed.9.png) 50;
-            border-top-width: 10px;
-            border-right-width: 10px;
-            border-bottom-width: 10px;
-            border-left-width: 10px;
-            }
-            """)
+        self.widget.setAttribute(Qt.WA_StyledBackground, True)
         self.replayLabel.setWordWrap(True)
         # self.replayLabel.setStyleSheet("""
         #     border-image:url(resources/skin_aio_friend_bubble_pressed.9.png) 50;

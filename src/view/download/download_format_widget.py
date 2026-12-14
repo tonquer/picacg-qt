@@ -26,21 +26,38 @@ class DownloadFormatWidget(BaseMaskDialog, Ui_FormatWidget):
     def __init__(self, parent):
         BaseMaskDialog.__init__(self, parent)
         Ui_FormatWidget.__init__(self)
-        self.widget.adjustSize()
         self.setupUi(self.widget)
+        self.widget.setMinimumSize(560, 420)
+
+        titleLabel, _, divider = self.BuildDialogHeader("输出格式转换规则")
+        self.verticalLayout.insertWidget(0, titleLabel)
+        self.verticalLayout.insertWidget(1, divider)
+
         self.tableWidget.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tableWidget.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tableWidget.setAlternatingRowColors(True)
+        self.tableWidget.setShowGrid(False)
+        self.tableWidget.verticalHeader().setVisible(False)
         self.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tableWidget.customContextMenuRequested.connect(self.SelectMenu)
         self.pushButton.clicked.connect(self.Add)
         self.saveButton.clicked.connect(self.Save)
-        self.tableWidget.verticalHeader().setDefaultSectionSize(35)
+        self.closeButton.clicked.connect(self.close)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_3,
+            confirmButton=self.saveButton,
+            cancelButton=self.closeButton,
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
+        self.tableWidget.verticalHeader().setDefaultSectionSize(38)
         self.tableWidget.resizeRowsToContents()
         self.typeList = ["全部", "下载", "超分"]
         self.formatList = ["*", "png", "jpg", "webp", "gif", "jxl", "avif", "bmp", "apng"]
         self.toFormatList = ["png", "jpg", "webp", "gif", "jxl", "avif", "bmp", "apng"]
         self._Load()
+        self.widget.adjustSize()
 
     def _Load(self):
         for v in Setting.DownloadConvertFmt.value.split(":"):
@@ -90,6 +107,7 @@ class DownloadFormatWidget(BaseMaskDialog, Ui_FormatWidget):
 
         combo_box = QPushButton()
         combo_box.setText(Str.GetStr(Str.Delete))
+        combo_box.setProperty("variant", "danger")
         combo_box.clicked.connect(partial(self.DeleteByButton, combo_box))
 
         self.tableWidget.setCellWidget(row_count, 3, combo_box)

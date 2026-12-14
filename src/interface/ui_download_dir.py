@@ -25,22 +25,24 @@ class Ui_DownloadDir(object):
             DownloadDir.setObjectName(u"DownloadDir")
         DownloadDir.resize(464, 330)
         self.verticalLayout = QVBoxLayout(DownloadDir)
+        self.verticalLayout.setSpacing(12)
         self.verticalLayout.setObjectName(u"verticalLayout")
-        self.verticalSpacer_2 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-
-        self.verticalLayout.addItem(self.verticalSpacer_2)
-
+        self.verticalLayout.setContentsMargins(24, 20, 24, 20)
         self.label = QLabel(DownloadDir)
         self.label.setObjectName(u"label")
+        self.label.setProperty(u"role", u"muted")
+        self.label.setWordWrap(True)
 
         self.verticalLayout.addWidget(self.label)
 
         self.label_2 = QLabel(DownloadDir)
         self.label_2.setObjectName(u"label_2")
+        self.label_2.setProperty(u"role", u"cardTitle")
 
         self.verticalLayout.addWidget(self.label_2)
 
         self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setSpacing(8)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.lineEdit = QLineEdit(DownloadDir)
         self.lineEdit.setObjectName(u"lineEdit")
@@ -50,6 +52,7 @@ class Ui_DownloadDir(object):
 
         self.selectDir = QPushButton(DownloadDir)
         self.selectDir.setObjectName(u"selectDir")
+        self.selectDir.setMinimumSize(QSize(88, 0))
 
         self.horizontalLayout.addWidget(self.selectDir)
 
@@ -154,14 +157,28 @@ class Ui_DownloadDir(object):
 
         self.verticalLayout.addLayout(self.horizontalLayout_3)
 
+        self.horizontalLayout_4 = QHBoxLayout()
+        self.horizontalLayout_4.setSpacing(10)
+        self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
+        self.footerSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_4.addItem(self.footerSpacer)
+
+        self.closeButton = QPushButton(DownloadDir)
+        self.closeButton.setObjectName(u"closeButton")
+        self.closeButton.setMinimumSize(QSize(92, 34))
+
+        self.horizontalLayout_4.addWidget(self.closeButton)
+
         self.saveDir = QPushButton(DownloadDir)
         self.saveDir.setObjectName(u"saveDir")
+        self.saveDir.setMinimumSize(QSize(92, 34))
+        self.saveDir.setProperty(u"variant", u"primary")
 
-        self.verticalLayout.addWidget(self.saveDir)
+        self.horizontalLayout_4.addWidget(self.saveDir)
 
-        self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
-        self.verticalLayout.addItem(self.verticalSpacer)
+        self.verticalLayout.addLayout(self.horizontalLayout_4)
 
 
         self.retranslateUi(DownloadDir)
@@ -172,8 +189,9 @@ class Ui_DownloadDir(object):
     def retranslateUi(self, DownloadDir):
         DownloadDir.setWindowTitle(QCoreApplication.translate("DownloadDir", u"Form", None))
         self.label.setText(QCoreApplication.translate("DownloadDir", u"\u4f60\u5fc5\u987b\u8bbe\u7f6e\u4e0b\u8f7d\u4e0e\u7f13\u5b58\u7684\u8def\u5f84\u624d\u80fd\u4f7f\u7528", None))
-        self.label_2.setText(QCoreApplication.translate("DownloadDir", u"\u76ee\u5f55", None))
-        self.selectDir.setText(QCoreApplication.translate("DownloadDir", u"...", None))
+        self.label_2.setText(QCoreApplication.translate("DownloadDir", u"\u4fdd\u5b58\u76ee\u5f55", None))
+        self.lineEdit.setPlaceholderText(QCoreApplication.translate("DownloadDir", u"\u8bf7\u9009\u62e9\u6216\u8f93\u5165\u4fdd\u5b58\u76ee\u5f55...", None))
+        self.selectDir.setText(QCoreApplication.translate("DownloadDir", u"\u9009\u62e9\u76ee\u5f55", None))
         self.label_3.setText(QCoreApplication.translate("DownloadDir", u"\u4e0b\u8f7d:", None))
         self.downloadDir.setText("")
         self.label_5.setText(QCoreApplication.translate("DownloadDir", u"\u7f13\u5b58:", None))
@@ -187,6 +205,7 @@ class Ui_DownloadDir(object):
         self.openDiskBox.setText(QCoreApplication.translate("DownloadDir", u"\u5f00\u542f\u78c1\u76d8\u7f13\u5b58", None))
         self.label_8.setText(QCoreApplication.translate("DownloadDir", u"\u5927\u5c0f(MB)\uff1a", None))
         self.label_9.setText(QCoreApplication.translate("DownloadDir", u"\u5929\u6570\uff1a", None))
+        self.closeButton.setText(QCoreApplication.translate("DownloadDir", u"\u53d6\u6d88", None))
         self.saveDir.setText(QCoreApplication.translate("DownloadDir", u"\u4fdd\u5b58", None))
     # retranslateUi
 

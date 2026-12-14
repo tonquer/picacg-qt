@@ -405,6 +405,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
                       (self.themeButton0, self.themeButton1, self.themeButton2),
                       lambda: self.SetTheme()),
             BindIndex(Setting.ThemeColorIndex, self.colorBox, after_save=lambda: self.SetTheme()),
+            BindIndex(Setting.DialogButtonStyle, self.dialogButtonStyleBox),
             BindRadio(Setting.Language, self.languageGroup,
                       (self.languageButton0, self.languageButton1, self.languageButton2, self.languageButton3),
                       lambda: self.SetLanguage()),
@@ -415,6 +416,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindRadio(Setting.SaveNameType, self.saveNameGroup,
                       (self.saveNameButton0, self.saveNameButton1, self.saveNameButton2)),
             BindRadio(Setting.ShowCloseType, self.showCloseButtonGroup, (self.showCloseButton0, self.showCloseButton1)),
+            BindCheck(Setting.IsNotShowCloseTip, self.notShowCloseTipBox),
             BindCheck(Setting.IsUseScaleFactor, self.mainScaleBox),
             BindCheck(Setting.IsUpdate, self.checkBox_IsUpdate),
             BindCheck(Setting.ChatProxy, self.chatProxy),
@@ -688,10 +690,21 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
                 ("localReadView", "RefreshTheme"),
                 ("bookInfoView", "RefreshTheme"),
                 ("bookInfoView2", "RefreshTheme"),
+                ("gameInfoView", "RefreshTheme"),
+                ("loginNewView", "RefreshTheme"),
+                ("helpView", "RefreshTheme"),
+                ("batchSrView", "RefreshTheme"),
             ):
                 view = getattr(owner, attr, None)
                 if view is not None and hasattr(view, method):
                     getattr(view, method)()
+            readView = getattr(owner, "readView", None)
+            if readView is not None:
+                scrollArea = getattr(readView, "scrollArea", None)
+                if scrollArea is not None and hasattr(scrollArea, "update_backgroud"):
+                    scrollArea.update_backgroud()
+            from component.label.comic_label import ComicLabel
+            ComicLabel.ResetThemeCache()
             if hasattr(owner, "RefreshTheme"):
                 owner.RefreshTheme()
 

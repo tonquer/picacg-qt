@@ -558,7 +558,7 @@ class Ui_LoginNew(object):
         font = QFont()
         font.setBold(False)
         self.checkLabel.setFont(font)
-        self.checkLabel.setStyleSheet(u"color:rgb(255, 0, 0)")
+        self.checkLabel.setProperty(u"role", u"danger")
 
         self.horizontalLayout_18.addWidget(self.checkLabel)
 
@@ -902,7 +902,7 @@ class Ui_LoginNew(object):
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
         self.label_25 = QLabel(self.scrollAreaWidgetContents_3)
         self.label_25.setObjectName(u"label_25")
-        self.label_25.setStyleSheet(u"color:rgb(255, 0, 0)")
+        self.label_25.setProperty(u"role", u"warning")
 
         self.verticalLayout_2.addWidget(self.label_25)
 

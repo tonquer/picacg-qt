@@ -27,22 +27,34 @@ class ForbidWordsItem(QWidget):
         self.text = text
         self.isDef = False
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        # self.lineEdit = QLineEdit(text, self)
-        # self.checkBox = QCheckBox(self)
+        layout.setContentsMargins(6, 2, 6, 2)
+        layout.setSpacing(8)
         if isDel:
             self.lineEdit = QLabel(text, self)
-            self.pushButton = QPushButton("x", self, clicked=self._DoDeleteItem)
+            self.pushButton = QPushButton(Str.GetStr(Str.Delete), self, clicked=self._DoDeleteItem)
+            self.pushButton.setProperty("variant", "danger")
+            self.pushButton.setMinimumWidth(58)
+            self.pushButton.setFixedHeight(28)
             self.SetEditEnable(False)
         else:
             self.lineEdit = QLineEdit(text, self)
-            self.lineEdit.setMinimumSize(100, 36)
+            self.lineEdit.setPlaceholderText("输入自定义屏蔽词...")
+            self.lineEdit.setMinimumHeight(34)
+            self.lineEdit.returnPressed.connect(self._DoDeleteItem)
             self.pushButton = QPushButton(Str.GetStr(Str.Save), self, clicked=self._DoDeleteItem)
+            self.pushButton.setProperty("variant", "primary")
+            self.pushButton.setMinimumWidth(68)
+            self.pushButton.setFixedHeight(32)
             self.SetEditEnable(True)
 
-        # layout.addWidget(self.checkBox)
-        layout.addWidget(self.lineEdit)
+        layout.addWidget(self.lineEdit, 1)
         layout.addWidget(self.pushButton)
+
+    def SetCheckedStyle(self, checked: bool):
+        if isinstance(self.lineEdit, QLabel):
+            font = self.lineEdit.font()
+            font.setBold(bool(checked))
+            self.lineEdit.setFont(font)
 
     def SetEditEnable(self, isEnable):
         if isEnable:
@@ -74,26 +86,42 @@ class ForbidWordsView(BaseMaskDialog, Ui_ForbidWords, QtTaskBase):
         QtTaskBase.__init__(self)
         self.owner = weakref.ref(owner)
         self.setupUi(self.widget)
-        self.setMinimumSize(400, 500)
-        # self.listWidget.setFlow(self.listWidget.LeftToRight)
+        self.widget.setMinimumSize(460, 500)
+        self.widget.setMaximumWidth(560)
+        titleLabel, subtitleLabel, divider = self.BuildDialogHeader(
+            "屏蔽词设置", "勾选生效范围与需要过滤的关键词"
+        )
+        self.verticalLayout.insertWidget(0, titleLabel)
+        self.verticalLayout.insertWidget(1, subtitleLabel)
+        self.verticalLayout.insertWidget(2, divider)
         self.listWidget.setSelectionMode(self.listWidget.SelectionMode.MultiSelection)
         self.listWidget.itemClicked.connect(self.SelectItem)
-        self.widget.adjustSize()
+        self.listWidget.itemSelectionChanged.connect(self._SyncAllCheckStates)
         self.closeButton.clicked.connect(self.close)
         self.saveButton.clicked.connect(self._MoveBookToFold)
         self.editButton.clicked.connect(self.SwitchEdit)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_2,
+            confirmButton=self.saveButton,
+            cancelButton=self.closeButton,
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
         self.InitBack.connect(self.Init)
         self.isEditMode = False
         self.bookId = bookId
         self.isFoldChange = False
-        # if not self.bookId:
-        #     self.saveButton.hide()
 
         self.Init()
+        self.widget.adjustSize()
         self.listWidget.setFocus()
         self.categoryBox.setChecked(Setting.IsForbidCategory.value)
         self.tagBox.setChecked(Setting.IsForbidTag.value)
         self.titleBox.setChecked(Setting.IsForbidTitle.value)
+
+    def _SyncActionTexts(self):
+        self.editButton.setText("完成编辑" if self.isEditMode else "编辑")
+        self.closeButton.setText("关闭" if self.saveButton.isHidden() else "取消")
 
     def Init(self):
         self.isEditMode = False
@@ -105,16 +133,30 @@ class ForbidWordsView(BaseMaskDialog, Ui_ForbidWords, QtTaskBase):
             self.AddItem(name, isDef=True)
         for name in Setting.AddForbidWords.value:
             self.AddItem(name, isDef=False)
+        self._SyncActionTexts()
         return
 
     def SelectItem(self, item):
         assert isinstance(item, QListWidgetItem)
-        # widget = self.bookList.itemWidget(item)
-        if item.isSelected():
-            item.setCheckState(Qt.Checked)
-        else:
-            item.setCheckState(Qt.Unchecked)
+        self._SyncItemVisual(item)
         return
+
+    def _SyncItemVisual(self, item):
+        if item is None:
+            return
+        selected = item.isSelected()
+        item.setCheckState(Qt.Checked if selected else Qt.Unchecked)
+        w = self.listWidget.itemWidget(item)
+        if w is not None and hasattr(w, "SetCheckedStyle"):
+            w.SetCheckedStyle(selected)
+
+    def _SyncAllCheckStates(self):
+        for i in range(self.listWidget.count()):
+            item = self.listWidget.item(i)
+            w = self.listWidget.itemWidget(item)
+            if w is not None and isinstance(getattr(w, "lineEdit", None), QLineEdit):
+                continue
+            self._SyncItemVisual(item)
 
     def SwitchEdit(self):
         self.isEditMode = not self.isEditMode
@@ -152,6 +194,7 @@ class ForbidWordsView(BaseMaskDialog, Ui_ForbidWords, QtTaskBase):
                 # if w.fid == self.fid:
                 #     item.setSelected(True)
 
+        self._SyncActionTexts()
         return
 
     def AddItem(self, name, isDef=False):
@@ -171,9 +214,11 @@ class ForbidWordsView(BaseMaskDialog, Ui_ForbidWords, QtTaskBase):
         if Converter('zh-hans').convert(name) in Setting.ForbidWords.value:
             item.setCheckState(Qt.Checked)
             item.setSelected(True)
+            widget.SetCheckedStyle(True)
         else:
             item.setCheckState(Qt.Unchecked)
             item.setSelected(False)
+            widget.SetCheckedStyle(False)
 
         # if widget.fid == self.fid:
         #     item.setSelected(True)

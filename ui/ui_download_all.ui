@@ -16,67 +16,56 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout_4">
+     <property name="spacing">
+      <number>10</number>
+     </property>
      <item>
       <widget class="QPushButton" name="selectAllButton">
-       <property name="maximumSize">
-        <size>
-         <width>150</width>
-         <height>30</height>
-        </size>
-       </property>
-       <property name="styleSheet">
-        <string notr="true"/>
-       </property>
        <property name="text">
         <string>一键全选/反选</string>
-       </property>
-       <property name="shortcut">
-        <string>Return</string>
        </property>
       </widget>
      </item>
      <item>
       <widget class="QPushButton" name="chipButton">
-       <property name="maximumSize">
-        <size>
-         <width>150</width>
-         <height>30</height>
-        </size>
-       </property>
        <property name="text">
         <string>一键全本/单章</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="downButton">
-       <property name="maximumSize">
-        <size>
-         <width>150</width>
-         <height>30</height>
-        </size>
-       </property>
-       <property name="styleSheet">
-        <string notr="true"/>
-       </property>
+      <widget class="QPushButton" name="uploadButton">
        <property name="text">
-        <string>开始下载</string>
-       </property>
-       <property name="shortcut">
-        <string>Return</string>
+        <string>网络存储</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="uploadButton">
-       <property name="maximumSize">
+      <spacer name="toolbarSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
         <size>
-         <width>150</width>
-         <height>30</height>
+         <width>40</width>
+         <height>20</height>
         </size>
        </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="downButton">
+       <property name="minimumSize">
+        <size>
+         <width>100</width>
+         <height>0</height>
+        </size>
+       </property>
+       <property name="variant" stdset="0">
+        <string notr="true">primary</string>
+       </property>
        <property name="text">
-        <string>网络存储</string>
+        <string>开始下载</string>
        </property>
       </widget>
      </item>

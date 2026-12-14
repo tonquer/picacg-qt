@@ -16,9 +16,9 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
-    QGridLayout, QHBoxLayout, QLabel, QLayout,
-    QLineEdit, QPushButton, QRadioButton, QSizePolicy,
-    QSpacerItem, QVBoxLayout, QWidget)
+    QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QRadioButton, QSizePolicy, QSpacerItem,
+    QVBoxLayout, QWidget)
 
 class Ui_NasAdd(object):
     def setupUi(self, NasAdd):
@@ -26,9 +26,13 @@ class Ui_NasAdd(object):
             NasAdd.setObjectName(u"NasAdd")
         NasAdd.resize(897, 519)
         self.verticalLayout = QVBoxLayout(NasAdd)
+        self.verticalLayout.setSpacing(12)
         self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setContentsMargins(24, 20, 24, 20)
         self.gridLayout_2 = QGridLayout()
         self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.gridLayout_2.setHorizontalSpacing(12)
+        self.gridLayout_2.setVerticalSpacing(10)
         self.comboBox = QComboBox(NasAdd)
         self.comboBox.addItem("")
         self.comboBox.addItem("")
@@ -83,7 +87,7 @@ class Ui_NasAdd(object):
 
         self.horizontalLayout.addWidget(self.compress2Radio)
 
-        self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.horizontalLayout.addItem(self.horizontalSpacer)
 
@@ -125,12 +129,13 @@ class Ui_NasAdd(object):
 
         self.passEdit = QLineEdit(NasAdd)
         self.passEdit.setObjectName(u"passEdit")
+        self.passEdit.setEchoMode(QLineEdit.Password)
 
         self.gridLayout_2.addWidget(self.passEdit, 7, 2, 1, 1)
 
         self.label_6 = QLabel(NasAdd)
         self.label_6.setObjectName(u"label_6")
-        self.label_6.setMinimumSize(QSize(80, 90))
+        self.label_6.setMinimumSize(QSize(80, 30))
 
         self.gridLayout_2.addWidget(self.label_6, 10, 0, 1, 1)
 
@@ -221,26 +226,30 @@ class Ui_NasAdd(object):
         self.verticalLayout.addWidget(self.label_7)
 
         self.horizontalLayout_3 = QHBoxLayout()
+        self.horizontalLayout_3.setSpacing(10)
         self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
-        self.horizontalLayout_3.setSizeConstraint(QLayout.SetDefaultConstraint)
-        self.saveButton = QPushButton(NasAdd)
-        self.saveButton.setObjectName(u"saveButton")
-        self.saveButton.setMaximumSize(QSize(150, 30))
-        self.saveButton.setStyleSheet(u"")
-
-        self.horizontalLayout_3.addWidget(self.saveButton)
-
         self.testButton = QPushButton(NasAdd)
         self.testButton.setObjectName(u"testButton")
-        self.testButton.setMaximumSize(QSize(150, 30))
+        self.testButton.setMinimumSize(QSize(92, 34))
 
         self.horizontalLayout_3.addWidget(self.testButton)
 
+        self.footerSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_3.addItem(self.footerSpacer)
+
         self.closeButton = QPushButton(NasAdd)
         self.closeButton.setObjectName(u"closeButton")
-        self.closeButton.setMaximumSize(QSize(150, 30))
+        self.closeButton.setMinimumSize(QSize(92, 34))
 
         self.horizontalLayout_3.addWidget(self.closeButton)
+
+        self.saveButton = QPushButton(NasAdd)
+        self.saveButton.setObjectName(u"saveButton")
+        self.saveButton.setMinimumSize(QSize(92, 34))
+        self.saveButton.setProperty(u"variant", u"primary")
+
+        self.horizontalLayout_3.addWidget(self.saveButton)
 
 
         self.verticalLayout.addLayout(self.horizontalLayout_3)
@@ -304,11 +313,8 @@ class Ui_NasAdd(object):
         self.label_10.setText(QCoreApplication.translate("NasAdd", u"\u76ee\u5f55\u8bbe\u7f6e", None))
         self.dirButton.setText(QCoreApplication.translate("NasAdd", u"\u9009\u62e9\u6587\u4ef6\u5939", None))
         self.label_7.setText("")
-        self.saveButton.setText(QCoreApplication.translate("NasAdd", u"\u786e\u5b9a", None))
-#if QT_CONFIG(shortcut)
-        self.saveButton.setShortcut(QCoreApplication.translate("NasAdd", u"Return", None))
-#endif // QT_CONFIG(shortcut)
         self.testButton.setText(QCoreApplication.translate("NasAdd", u"\u6d4b\u8bd5\u8fde\u63a5", None))
-        self.closeButton.setText(QCoreApplication.translate("NasAdd", u"\u5173\u95ed", None))
+        self.closeButton.setText(QCoreApplication.translate("NasAdd", u"\u53d6\u6d88", None))
+        self.saveButton.setText(QCoreApplication.translate("NasAdd", u"\u4fdd\u5b58", None))
     # retranslateUi
 

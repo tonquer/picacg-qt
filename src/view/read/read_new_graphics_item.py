@@ -430,8 +430,17 @@ class ReadNewGraphicsItem(QGraphicsItem):
         # view 开了 DontSavePainterState（Qt 不自动保存/恢复 painter 状态），
         # 这里改过的 pen/brush/font 必须自己 save+restore，否则会污染后画的 item
         painter.save()
-        painter.setPen(QColor(0, 0, 0, 25))
-        painter.setBrush(QColor(220, 60, 60, 25) if self._failed else QColor(0, 0, 0, 15))
+        isDark = Setting.ThemeIndex.autoValue == 1
+        if self._failed:
+            borderCol = QColor(239, 68, 68, 120) if isDark else QColor(220, 38, 38, 90)
+            fillCol = QColor(239, 68, 68, 32) if isDark else QColor(220, 38, 38, 22)
+            textCol = QColor("#FCA5A5") if isDark else QColor("#DC2626")
+        else:
+            borderCol = QColor("#2E333E") if isDark else QColor("#E2E8F0")
+            fillCol = QColor("#22252D") if isDark else QColor("#EEF1F5")
+            textCol = QColor("#94A3B8") if isDark else QColor("#64748B")
+        painter.setPen(borderCol)
+        painter.setBrush(fillCol)
         painter.drawRoundedRect(rect, 8, 8)
         if self._reply is not None:
             # 正在下载：画圆形进度环（比一行文字更直观，也顺便说明"卡在下载"）
@@ -442,7 +451,7 @@ class ReadNewGraphicsItem(QGraphicsItem):
             self._draw_progress_ring(painter, rect, self.SPIN_PHASE)
             painter.restore()
             return
-        painter.setPen(QColor(0, 0, 0, 90))
+        painter.setPen(textCol)
         f = painter.font()
         f.setPixelSize(13)
         painter.setFont(f)

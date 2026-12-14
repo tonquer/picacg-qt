@@ -311,15 +311,16 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
                 info.officialIcon.setVisible(True)
             elif i == "anchor":
                 pass
+        mentionColor = QtOwner().GetSemanticColor("accent")
         for at in userMentions:
             atName = at.get("name", "")
-            msg = "<font color=#1661ab>@{}</font>".format(atName) + "\n" + msg
+            msg = "<font color={}>@{}</font>".format(mentionColor, atName) + "\n" + msg
 
-        # info.commentLabel.setText("<font color=#130c0e>{}</font>".format(msg))
         info.commentLabel.setText("{}".format(msg.replace("\n", "<br/>")))
         info.nameLabel.setText(name)
-        info.levelLabel.setText("<font color=#130c0e>{}</font>".format(" LV"+str(level))+" ")
-        info.titleLabel.setText("<font color=#130c0e>{}</font>".format(" " + title + " "))
+        info.levelLabel.setText("LV" + str(level))
+        info.titleLabel.setText(title or "")
+        info.titleLabel.setVisible(bool(title))
         # info.indexLabel.setText("{}".format(str(self.indexMsgId + 1))+ Str.GetStr(Str.Floor))
         # date = time.strftime("%H:%M:%S")
         info.indexLabel.setText(strTime)
@@ -341,7 +342,7 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
                 replyData = oldWiget.rawMsg.data
 
             replyName = replyData.get("name", "")
-            info.replayLabel.setText("<font color=#1661ab>@{}</font>{}".format(replyName, "<br/>" + replyMsg))
+            info.replayLabel.setText("<font color={}>@{}</font>{}".format(mentionColor, replyName, "<br/>" + replyMsg))
             info.replayWidget.setVisible(True)
             if replyType == "TEXT_MESSAGE":
                 # replyMsg = replyData.get("message", {}).get("message", "")
@@ -353,7 +354,7 @@ class ChatNewRoomWidget(QWidget, Ui_ChatRoom, QtTaskBase):
                 info.SetReplyPictureDefault()
                 replayImage = reply.get("data", {}).get("media")
                 replyName = reply.get("data", {}).get("name", "")
-                info.replayLabel.setText("<font color=#1661ab>@{}</font>{}".format(replyName, "<br/>" + replyMsg))
+                info.replayLabel.setText("<font color={}>@{}</font>{}".format(mentionColor, replyName, "<br/>" + replyMsg))
                 if replayImage:
                     path = ToolUtil.GetMd5RealPath(replayImage, "chat2/img")
                     self.AddDownloadTask(replayImage, path, completeCallBack=self.LoadingReplyMsgImgComplete, backParam=self.indexMsgId)

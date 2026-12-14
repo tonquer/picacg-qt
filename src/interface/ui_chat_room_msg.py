@@ -27,30 +27,11 @@ class Ui_ChatRoomMsg(object):
         if not ChatRoomMsg.objectName():
             ChatRoomMsg.setObjectName(u"ChatRoomMsg")
         ChatRoomMsg.resize(636, 248)
-        ChatRoomMsg.setStyleSheet(u"QWidget#widget{\n"
-"            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;\n"
-"			border-width: 45;\n"
-"			margin-top: -5;\n"
-"			margin-left: -5;\n"
-"			margin-right: -5;\n"
-"			margin-bottom: -5;\n"
-"            }\n"
-"\n"
-"QWidget#replayWidget\n"
-"{\n"
-"background: transparent;    \n"
-"            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;\n"
-"			border-width: 55;\n"
-"			margin-top: -5;\n"
-"			margin-left: -5;\n"
-"			margin-right: -5;\n"
-"			margin-bottom: -5;\n"
-"\n"
-"}")
         self.gridLayout_2 = QGridLayout(ChatRoomMsg)
-        self.gridLayout_2.setSpacing(1)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.gridLayout_2.setContentsMargins(-1, 1, -1, -1)
+        self.gridLayout_2.setHorizontalSpacing(10)
+        self.gridLayout_2.setVerticalSpacing(4)
+        self.gridLayout_2.setContentsMargins(8, 6, 8, 6)
         self.verticalLayout = QVBoxLayout()
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.picLabel = HeadLabel(ChatRoomMsg)
@@ -93,16 +74,14 @@ class Ui_ChatRoomMsg(object):
         self.levelLabel = QLabel(ChatRoomMsg)
         self.levelLabel.setObjectName(u"levelLabel")
         self.levelLabel.setMinimumSize(QSize(0, 20))
-        self.levelLabel.setMaximumSize(QSize(16777215, 20))
-        self.levelLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.levelLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.levelLabel)
 
         self.titleLabel = QLabel(ChatRoomMsg)
         self.titleLabel.setObjectName(u"titleLabel")
         self.titleLabel.setMinimumSize(QSize(0, 20))
-        self.titleLabel.setMaximumSize(QSize(16777215, 20))
-        self.titleLabel.setStyleSheet(u"background:#eeA2A4;")
+        self.titleLabel.setMaximumSize(QSize(16777215, 22))
 
         self.horizontalLayout.addWidget(self.titleLabel)
 
@@ -115,21 +94,20 @@ class Ui_ChatRoomMsg(object):
 
         self.widget = QWidget(ChatRoomMsg)
         self.widget.setObjectName(u"widget")
-        self.widget.setMinimumSize(QSize(0, 100))
         self.verticalLayout_3 = QVBoxLayout(self.widget)
+        self.verticalLayout_3.setSpacing(6)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.verticalLayout_3.setContentsMargins(12, 10, 12, 8)
         self.replayWidget = QWidget(self.widget)
         self.replayWidget.setObjectName(u"replayWidget")
-        self.replayWidget.setMinimumSize(QSize(0, 100))
         self.horizontalLayout_2 = QHBoxLayout(self.replayWidget)
         self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
-        self.horizontalLayout_2.setContentsMargins(0, 0, 0, 0)
+        self.horizontalLayout_2.setContentsMargins(10, 6, 10, 6)
         self.replayLabel = QLabel(self.replayWidget)
         self.replayLabel.setObjectName(u"replayLabel")
-        self.replayLabel.setMinimumSize(QSize(40, 50))
-        self.replayLabel.setFont(font)
-        self.replayLabel.setStyleSheet(u"padding-left:20px;\n"
-"padding-right:10px;")
+        font1 = QFont()
+        font1.setPointSize(10)
+        self.replayLabel.setFont(font1)
 
         self.horizontalLayout_2.addWidget(self.replayLabel)
 
@@ -138,32 +116,23 @@ class Ui_ChatRoomMsg(object):
 
         self.commentLabel = QLabel(self.widget)
         self.commentLabel.setObjectName(u"commentLabel")
-        self.commentLabel.setMinimumSize(QSize(0, 0))
-        self.commentLabel.setFont(font)
-        self.commentLabel.setStyleSheet(u"padding-left:10px;\n"
-"padding-top:25px;\n"
-"padding-right:10px;")
+        font2 = QFont()
+        font2.setPointSize(11)
+        self.commentLabel.setFont(font2)
 
         self.verticalLayout_3.addWidget(self.commentLabel)
 
         self.toolButton = QToolButton(self.widget)
         self.toolButton.setObjectName(u"toolButton")
-        self.toolButton.setStyleSheet(u"padding-left:15px;\n"
-"padding-right:10px;")
 
         self.verticalLayout_3.addWidget(self.toolButton)
 
         self.infoLabel = QLabel(self.widget)
         self.infoLabel.setObjectName(u"infoLabel")
-        font1 = QFont()
-        font1.setPointSize(8)
-        font1.setBold(True)
-        font1.setItalic(True)
-        font1.setUnderline(False)
-        self.infoLabel.setFont(font1)
-        self.infoLabel.setStyleSheet(u"color: #999999;\n"
-"padding-left:15px;\n"
-"padding-right:15px;")
+        font3 = QFont()
+        font3.setPointSize(8)
+        font3.setItalic(True)
+        self.infoLabel.setFont(font3)
         self.infoLabel.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
 
         self.verticalLayout_3.addWidget(self.infoLabel)

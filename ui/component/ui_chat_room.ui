@@ -17,7 +17,7 @@
    <item row="3" column="0">
     <widget class="QPushButton" name="atLabel">
      <property name="text">
-      <string>PushButton</string>
+      <string/>
      </property>
      <property name="flat">
       <bool>true</bool>
@@ -122,7 +122,7 @@
    <item row="4" column="0">
     <widget class="QPushButton" name="replyLabel">
      <property name="text">
-      <string>PushButton</string>
+      <string/>
      </property>
      <property name="autoExclusive">
       <bool>false</bool>
@@ -134,34 +134,31 @@
    </item>
    <item row="6" column="0">
     <layout class="QHBoxLayout" name="horizontalLayout_2">
+     <property name="spacing">
+      <number>8</number>
+     </property>
      <item>
       <widget class="QTextEdit" name="textEdit">
        <property name="maximumSize">
         <size>
          <width>16777215</width>
-         <height>100</height>
+         <height>108</height>
         </size>
        </property>
        <property name="font">
         <font>
-         <pointsize>12</pointsize>
+         <pointsize>11</pointsize>
         </font>
-       </property>
-       <property name="styleSheet">
-        <string notr="true">background-color:transparent;</string>
        </property>
       </widget>
      </item>
      <item>
       <layout class="QVBoxLayout" name="verticalLayout">
+       <property name="spacing">
+        <number>6</number>
+       </property>
        <item>
         <widget class="QPushButton" name="pushButton">
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
          <property name="text">
           <string>表情</string>
          </property>
@@ -169,12 +166,6 @@
        </item>
        <item>
         <widget class="QPushButton" name="picButton">
-         <property name="maximumSize">
-          <size>
-           <width>16777215</width>
-           <height>20</height>
-          </size>
-         </property>
          <property name="text">
           <string>图片</string>
          </property>
@@ -183,15 +174,12 @@
        <item>
         <layout class="QHBoxLayout" name="horizontalLayout_4">
          <property name="spacing">
-          <number>0</number>
+          <number>4</number>
          </property>
          <item>
           <widget class="QPushButton" name="sendButton">
-           <property name="maximumSize">
-            <size>
-             <width>16777215</width>
-             <height>20</height>
-            </size>
+           <property name="variant" stdset="0">
+            <string notr="true">primary</string>
            </property>
            <property name="text">
             <string>发送</string>
@@ -202,8 +190,8 @@
           <widget class="QPushButton" name="toolButton">
            <property name="maximumSize">
             <size>
-             <width>16777215</width>
-             <height>20</height>
+             <width>32</width>
+             <height>16777215</height>
             </size>
            </property>
            <property name="text">
@@ -225,9 +213,6 @@
        <height>100</height>
       </size>
      </property>
-     <property name="styleSheet">
-      <string notr="true">background-color:transparent;</string>
-     </property>
     </widget>
    </item>
    <item row="0" column="0">
@@ -235,7 +220,7 @@
      <property name="maximumSize">
       <size>
        <width>16777215</width>
-       <height>40</height>
+       <height>0</height>
       </size>
      </property>
     </widget>

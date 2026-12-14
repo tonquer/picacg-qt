@@ -102,7 +102,8 @@ class LoginNewView(QtWidgets.QWidget, Ui_LoginNew, QtTaskBase):
             data = raw.get('data')
             if st != Str.Ok or not data:
                 self.echTick.setText("error")
-                self.echTick.setStyleSheet("background-color:transparent;color:{}".format("#d71345"))
+                self._echTickRole = "danger"
+                self.echTick.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetSemanticColor("danger")))
                 Log.Warn("not fetch ech config")
                 self.timer.stop()
                 self.timer.setInterval(1000*(1*60))
@@ -111,13 +112,19 @@ class LoginNewView(QtWidgets.QWidget, Ui_LoginNew, QtTaskBase):
                 QtOwner().echConfig = data
                 day = time.strftime(Str.GetStr(Str.UpdateTime)+'：%Y-%m-%d-%H:%M:%S', time.localtime(time.time()))
                 self.echTick.setText(day),
-                self.echTick.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetThemeColorList(0)))
+                self._echTickRole = "primary"
+                self.echTick.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetSemanticColor("primary")))
                 Log.Info(f"update ech config, {data}")
                 self.timer.stop()
                 self.timer.setInterval(1000 * (30 * 60))
                 self.timer.start()
         except Exception as es:
             Log.Error(es)
+
+    def RefreshTheme(self):
+        role = getattr(self, "_echTickRole", None)
+        if role:
+            self.echTick.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetSemanticColor(role)))
 
     def Stop(self):
         self.timer.stop()

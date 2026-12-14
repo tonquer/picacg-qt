@@ -16,8 +16,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel,
-    QPushButton, QSizePolicy, QTableWidgetItem, QVBoxLayout,
-    QWidget)
+    QPushButton, QSizePolicy, QSpacerItem, QTableWidgetItem,
+    QVBoxLayout, QWidget)
 
 from component.tab.base_table_widget import BaseTableWidget
 
@@ -29,32 +29,33 @@ class Ui_DownloadAll(object):
         self.verticalLayout = QVBoxLayout(DownloadAll)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.horizontalLayout_4 = QHBoxLayout()
+        self.horizontalLayout_4.setSpacing(10)
         self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
         self.selectAllButton = QPushButton(DownloadAll)
         self.selectAllButton.setObjectName(u"selectAllButton")
-        self.selectAllButton.setMaximumSize(QSize(150, 30))
-        self.selectAllButton.setStyleSheet(u"")
 
         self.horizontalLayout_4.addWidget(self.selectAllButton)
 
         self.chipButton = QPushButton(DownloadAll)
         self.chipButton.setObjectName(u"chipButton")
-        self.chipButton.setMaximumSize(QSize(150, 30))
 
         self.horizontalLayout_4.addWidget(self.chipButton)
 
-        self.downButton = QPushButton(DownloadAll)
-        self.downButton.setObjectName(u"downButton")
-        self.downButton.setMaximumSize(QSize(150, 30))
-        self.downButton.setStyleSheet(u"")
-
-        self.horizontalLayout_4.addWidget(self.downButton)
-
         self.uploadButton = QPushButton(DownloadAll)
         self.uploadButton.setObjectName(u"uploadButton")
-        self.uploadButton.setMaximumSize(QSize(150, 30))
 
         self.horizontalLayout_4.addWidget(self.uploadButton)
+
+        self.toolbarSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_4.addItem(self.toolbarSpacer)
+
+        self.downButton = QPushButton(DownloadAll)
+        self.downButton.setObjectName(u"downButton")
+        self.downButton.setMinimumSize(QSize(100, 0))
+        self.downButton.setProperty(u"variant", u"primary")
+
+        self.horizontalLayout_4.addWidget(self.downButton)
 
 
         self.verticalLayout.addLayout(self.horizontalLayout_4)
@@ -95,15 +96,9 @@ class Ui_DownloadAll(object):
     def retranslateUi(self, DownloadAll):
         DownloadAll.setWindowTitle(QCoreApplication.translate("DownloadAll", u"\u6279\u91cf\u4e0b\u8f7d", None))
         self.selectAllButton.setText(QCoreApplication.translate("DownloadAll", u"\u4e00\u952e\u5168\u9009/\u53cd\u9009", None))
-#if QT_CONFIG(shortcut)
-        self.selectAllButton.setShortcut(QCoreApplication.translate("DownloadAll", u"Return", None))
-#endif // QT_CONFIG(shortcut)
         self.chipButton.setText(QCoreApplication.translate("DownloadAll", u"\u4e00\u952e\u5168\u672c/\u5355\u7ae0", None))
-        self.downButton.setText(QCoreApplication.translate("DownloadAll", u"\u5f00\u59cb\u4e0b\u8f7d", None))
-#if QT_CONFIG(shortcut)
-        self.downButton.setShortcut(QCoreApplication.translate("DownloadAll", u"Return", None))
-#endif // QT_CONFIG(shortcut)
         self.uploadButton.setText(QCoreApplication.translate("DownloadAll", u"\u7f51\u7edc\u5b58\u50a8", None))
+        self.downButton.setText(QCoreApplication.translate("DownloadAll", u"\u5f00\u59cb\u4e0b\u8f7d", None))
         ___qtablewidgetitem = self.tableWidget.horizontalHeaderItem(0)
         ___qtablewidgetitem.setText(QCoreApplication.translate("DownloadAll", u"\u9009\u62e9", None));
         ___qtablewidgetitem1 = self.tableWidget.horizontalHeaderItem(1)

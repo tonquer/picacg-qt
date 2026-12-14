@@ -14,8 +14,29 @@
    <string>Form</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="spacing">
+    <number>12</number>
+   </property>
+   <property name="leftMargin">
+    <number>24</number>
+   </property>
+   <property name="topMargin">
+    <number>20</number>
+   </property>
+   <property name="rightMargin">
+    <number>24</number>
+   </property>
+   <property name="bottomMargin">
+    <number>20</number>
+   </property>
    <item>
     <layout class="QGridLayout" name="gridLayout_2">
+     <property name="horizontalSpacing">
+      <number>12</number>
+     </property>
+     <property name="verticalSpacing">
+      <number>10</number>
+     </property>
      <item row="0" column="2">
       <widget class="QComboBox" name="comboBox">
        <item>
@@ -127,7 +148,7 @@
        <item>
         <spacer name="horizontalSpacer">
          <property name="orientation">
-          <enum>Qt::Vertical</enum>
+          <enum>Qt::Horizontal</enum>
          </property>
          <property name="sizeHint" stdset="0">
           <size>
@@ -213,6 +234,9 @@
        <property name="text">
         <string>test</string>
        </property>
+       <property name="echoMode">
+        <enum>QLineEdit::Password</enum>
+       </property>
        <property name="placeholderText">
         <string/>
        </property>
@@ -223,7 +247,7 @@
        <property name="minimumSize">
         <size>
          <width>80</width>
-         <height>90</height>
+         <height>30</height>
         </size>
        </property>
        <property name="text">
@@ -364,34 +388,15 @@
    </item>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout_3">
-     <property name="sizeConstraint">
-      <enum>QLayout::SetDefaultConstraint</enum>
+     <property name="spacing">
+      <number>10</number>
      </property>
      <item>
-      <widget class="QPushButton" name="saveButton">
-       <property name="maximumSize">
-        <size>
-         <width>150</width>
-         <height>30</height>
-        </size>
-       </property>
-       <property name="styleSheet">
-        <string notr="true"/>
-       </property>
-       <property name="text">
-        <string>确定</string>
-       </property>
-       <property name="shortcut">
-        <string>Return</string>
-       </property>
-      </widget>
-     </item>
-     <item>
       <widget class="QPushButton" name="testButton">
-       <property name="maximumSize">
+       <property name="minimumSize">
         <size>
-         <width>150</width>
-         <height>30</height>
+         <width>92</width>
+         <height>34</height>
         </size>
        </property>
        <property name="text">
@@ -400,15 +405,44 @@
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="closeButton">
-       <property name="maximumSize">
+      <spacer name="footerSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
         <size>
-         <width>150</width>
-         <height>30</height>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="closeButton">
+       <property name="minimumSize">
+        <size>
+         <width>92</width>
+         <height>34</height>
         </size>
        </property>
        <property name="text">
-        <string>关闭</string>
+        <string>取消</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="saveButton">
+       <property name="minimumSize">
+        <size>
+         <width>92</width>
+         <height>34</height>
+        </size>
+       </property>
+       <property name="variant" stdset="0">
+        <string notr="true">primary</string>
+       </property>
+       <property name="text">
+        <string>保存</string>
        </property>
       </widget>
      </item>

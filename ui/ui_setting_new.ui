@@ -22,8 +22,8 @@
      <property name="enabled">
       <bool>true</bool>
      </property>
-     <property name="styleSheet">
-      <string notr="true">color: rgb(255, 0, 0);</string>
+     <property name="role" stdset="0">
+      <string notr="true">danger</string>
      </property>
      <property name="text">
       <string>你修改的部分设置，需要重启生效</string>
@@ -87,13 +87,7 @@
      <item>
       <widget class="SmoothScrollArea" name="scrollArea">
        <property name="styleSheet">
-        <string notr="true">.QFrame
-        {
-            background-color: rgb(253, 253, 253);
-            
-            border:2px solid rgb(234,234,234);
-            border-radius:5px
-        }        </string>
+        <string notr="true"/>
        </property>
        <property name="widgetResizable">
         <bool>true</bool>
@@ -297,6 +291,60 @@
               </item>
               <item>
                <spacer name="horizontalSpacer_theme_color">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
+            </item>
+            <item>
+             <widget class="QLabel" name="label_dialog_btn_style">
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>21</height>
+               </size>
+              </property>
+              <property name="font">
+               <font>
+                <pointsize>12</pointsize>
+               </font>
+              </property>
+              <property name="text">
+               <string>弹窗按钮顺序</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayout_dialog_btn_style">
+              <item>
+               <widget class="QComboBox" name="dialogButtonStyleBox">
+                <item>
+                 <property name="text">
+                  <string>跟随系统（Win左确定 / Mac右确定）</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>Windows 风格（左确定、右取消）</string>
+                 </property>
+                </item>
+                <item>
+                 <property name="text">
+                  <string>macOS 风格（左取消、右确定）</string>
+                 </property>
+                </item>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacer_dialog_btn_style">
                 <property name="orientation">
                  <enum>Qt::Orientation::Horizontal</enum>
                 </property>
@@ -718,6 +766,13 @@
               <attribute name="buttonGroup">
                <string notr="true">showCloseButtonGroup</string>
               </attribute>
+             </widget>
+            </item>
+            <item>
+             <widget class="QCheckBox" name="notShowCloseTipBox">
+              <property name="text">
+               <string>不再每次弹出关闭提示窗口</string>
+              </property>
              </widget>
             </item>
            </layout>
@@ -1184,8 +1239,8 @@
                 <property name="toolTip">
                  <string>设置当前页之后预取的图片数量，下载并发数固定为5</string>
                 </property>
-                <property name="styleSheet">
-                 <string notr="true">color: rgb(110, 110, 110); font-size: 16px;</string>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                 <property name="text">
                  <string>ⓘ</string>
@@ -1268,8 +1323,8 @@
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;滚动模式下，显示的范围，需小于预下载数量，调大滚动时可减少加载图的闪烁&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
-                <property name="styleSheet">
-                 <string notr="true">color: rgb(110, 110, 110); font-size: 16px;</string>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                 <property name="text">
                  <string>ⓘ</string>
@@ -1311,8 +1366,8 @@
                 <property name="toolTip">
                  <string>预取页数大于剩余页数时，提前预取下一章节</string>
                 </property>
-                <property name="styleSheet">
-                 <string notr="true">color: rgb(110, 110, 110); font-size: 16px;</string>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                 <property name="text">
                  <string>ⓘ</string>
@@ -1357,8 +1412,8 @@
                 <property name="toolTip">
                  <string>忽略预取数量限制，预取当前页之后直到本章末尾的全部图片</string>
                 </property>
-                <property name="styleSheet">
-                 <string notr="true">color: rgb(110, 110, 110); font-size: 16px;</string>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                 <property name="text">
                  <string>ⓘ</string>

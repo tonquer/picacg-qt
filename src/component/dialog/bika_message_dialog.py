@@ -41,28 +41,23 @@ class BikaMessageDialog(BaseMaskDialog):
         layout.addSpacing(4)
 
         btnLayout = QHBoxLayout()
-        btnLayout.setContentsMargins(0, 0, 0, 0)
-        btnLayout.setSpacing(10)
-        btnLayout.addStretch(1)
-
         self.cancelButton = None
         if cancelText:
             self.cancelButton = QPushButton(cancelText, self.widget)
             self.cancelButton.setObjectName("cancelButton")
-            self.cancelButton.setMinimumWidth(88)
-            self.cancelButton.setFixedHeight(34)
             self.cancelButton.clicked.connect(self.reject)
-            btnLayout.addWidget(self.cancelButton)
 
         self.confirmButton = QPushButton(confirmText or "确定", self.widget)
         self.confirmButton.setObjectName("confirmButton")
-        self.confirmButton.setProperty("variant", "primary")
-        self.confirmButton.setMinimumWidth(88)
-        self.confirmButton.setFixedHeight(34)
-        self.confirmButton.setDefault(True)
         self.confirmButton.clicked.connect(self._onConfirm)
-        btnLayout.addWidget(self.confirmButton)
 
+        self.ConfigureFooterButtons(
+            btnLayout,
+            confirmButton=self.confirmButton,
+            cancelButton=self.cancelButton,
+            minButtonWidth=88,
+            buttonHeight=34,
+        )
         layout.addLayout(btnLayout)
         self.widget.adjustSize()
 

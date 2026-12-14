@@ -565,11 +565,12 @@ class LoginProxyNewWidget(object):
         if st == Str.Ok:
             ipList = raw.get("list", [])    
             self.otherProxyIps = ipList
-            self.owner.proxyIpLabel.setText(f"<font color=#d71345>成功获取{len(ipList)}个proxyip节点</font>")
+            okColor = QtOwner().GetSemanticColor("success")
+            self.owner.proxyIpLabel.setText(f"<font color={okColor}>成功获取{len(ipList)}个proxyip节点</font>")
             Setting.ProxyIpLastList.SetValue(",".join(self.otherProxyIps))
         else:
-
-            self.owner.proxyIpLabel.setText("<font color=#d71345>{}</font>".format(Str.GetStr(st)))
+            errColor = QtOwner().GetSemanticColor("danger")
+            self.owner.proxyIpLabel.setText("<font color={}>{}</font>".format(errColor, Str.GetStr(st)))
             Setting.ProxyIpLastList.SetValue("")
         if not self.otherProxyIps:
             self.otherProxyIps = GlobalConfig.ProxyIpList.value[:]
@@ -584,10 +585,12 @@ class LoginProxyNewWidget(object):
         if st == Str.Ok:
             ipList = raw.get("list", [])    
             self.otherCDNIps = ipList
-            self.owner.proxyIpLabel.setText(self.owner.proxyIpLabel.text() + f" <font color=#d71345>成功获取{len(ipList)}个CDN节点</font>")
+            okColor = QtOwner().GetSemanticColor("success")
+            self.owner.proxyIpLabel.setText(self.owner.proxyIpLabel.text() + f" <font color={okColor}>成功获取{len(ipList)}个CDN节点</font>")
             Setting.BestCfIpLastList.SetValue(",".join(self.otherCDNIps))
         else:
-            self.owner.proxyIpLabel.setText(self.owner.proxyIpLabel.text() + " <font color=#d71345>{}</font>".format(Str.GetStr(st)))
+            errColor = QtOwner().GetSemanticColor("danger")
+            self.owner.proxyIpLabel.setText(self.owner.proxyIpLabel.text() + " <font color={}>{}</font>".format(errColor, Str.GetStr(st)))
             Setting.BestCfIpLastList.SetValue("")
         if not self.otherCDNIps:
             self.otherCDNIps = GlobalConfig.BestCfIpList.value[:]
@@ -881,12 +884,13 @@ class LoginProxyNewWidget(object):
             widget.setChecked(info.isSelect)
         self.owner.tableWidget.setItem(info.tableRow, 1, QTableWidgetItem(info.ip))
         parts = []
+        errColor = QtOwner().GetSemanticColor("danger")
         if info.isFail:
-            parts.append('<font color="#d71345">{}</font>'.format(Str.GetStr(info.st)))
+            parts.append('<font color="{}">{}</font>'.format(errColor, Str.GetStr(info.st)))
         elif info.delay:
             parts.append(str(int(float(info.delay))) + "ms")
         if info.downloadFail:
-            parts.append('<font color="#d71345">{}</font>'.format(Str.GetStr(info.downloadSt)))
+            parts.append('<font color="{}">{}</font>'.format(errColor, Str.GetStr(info.downloadSt)))
         elif info.downloadDelay:
             parts.append(str(int(float(info.downloadDelay))) + "ms")
         speedHtml = "/".join(parts)
@@ -969,10 +973,10 @@ class LoginProxyNewWidget(object):
         label = getattr(self.owner, "label_api_" + str(i))
         delay = self._ParseDelayMs(data)
         if delay > 0.0:
-            text = "<font color=#7fb80e>{}</font>".format(str(int(delay)) + "ms")
+            text = "<font color={}>{}</font>".format(QtOwner().GetSemanticColor("success"), str(int(delay)) + "ms")
             label.setText(text)
         else:
-            text = "<font color=#d71345>{}</font>".format(Str.GetStr(st))
+            text = "<font color={}>{}</font>".format(QtOwner().GetSemanticColor("danger"), Str.GetStr(st))
             label.setText(text)
         objectName = "label_api_" + str(i)
         self.lastResult[objectName] = text
@@ -1009,9 +1013,9 @@ class LoginProxyNewWidget(object):
         data = raw["data"]
         st = raw["st"]
         if not data:
-            data = "<font color=#d71345>{}</font>".format(Str.GetStr(st))
+            data = "<font color={}>{}</font>".format(QtOwner().GetSemanticColor("danger"), Str.GetStr(st))
         else:
-            data = "<font color=#7fb80e>{}</font>".format(data)
+            data = "<font color={}>{}</font>".format(QtOwner().GetSemanticColor("success"), data)
         objectName = "label_img_" + str(i)
         label = getattr(self.owner, "label_img_" + str(i))
         label.setText(data)

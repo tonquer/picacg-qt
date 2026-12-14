@@ -158,3 +158,4 @@ logs/
 codegraph.json
 *.db-wal
 *.db-shm
+AGENTS.md

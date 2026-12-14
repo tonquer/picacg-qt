@@ -699,6 +699,23 @@ class QtOwner(Singleton):
             return ["#F45B93", "rgba(244, 91, 147, 0.14)", "#F777A6"][index]
         return ["#EC4899", "#FDF2F8", "#DB2777"][index]
 
+    def GetSemanticColor(self, role: str) -> str:
+        from config.setting import Setting
+        isDark = Setting.ThemeIndex.autoValue == 1
+        if role == "primary":
+            return self.GetThemeColorList(0)
+        if role == "accent":
+            return self.GetThemeColorList(2)
+        if role == "danger":
+            return "#EF4444" if isDark else "#DC2626"
+        if role == "warning":
+            return "#F59E0B" if isDark else "#D97706"
+        if role == "success":
+            return "#10B981" if isDark else "#059669"
+        if role == "muted":
+            return "#94A3B8" if isDark else "#64748B"
+        return "#E8ECF2" if isDark else "#1E293B"
+
     @staticmethod
     def SetFont():
         try:

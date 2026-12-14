@@ -376,7 +376,7 @@
       <widget class="QPushButton" name="cancleButton">
        <property name="minimumSize">
         <size>
-         <width>76</width>
+         <width>88</width>
          <height>0</height>
         </size>
        </property>

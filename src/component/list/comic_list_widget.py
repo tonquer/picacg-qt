@@ -304,10 +304,11 @@ class ComicListWidget(BaseListWidget):
         widget.title = v.title
         widget.picNum = v.picCnt
         widget.url = v.file
+        accent = QtOwner().GetSemanticColor("accent")
         if len(v.eps) > 0:
-            fontColor = "<font color=#d5577c>{}</font>".format("(" + str(len(v.eps)) + "E)")
+            fontColor = "<font color={}>{}</font>".format(accent, "(" + str(len(v.eps)) + "E)")
         else:
-            fontColor = "<font color=#d5577c>{}</font>".format("(" + str(v.picCnt) + "P)")
+            fontColor = "<font color={}>{}</font>".format(accent, "(" + str(v.picCnt) + "P)")
         if v.lastReadTime:
             categories = "{} {}".format(ToolUtil.GetUpdateStrByTick(v.lastReadTime), Str.GetStr(Str.Looked))
 
@@ -455,7 +456,7 @@ class ComicListWidget(BaseListWidget):
             widget.starButton.setVisible(False)
         fontColor = ""
         if pagesCount:
-            fontColor += "<font color=#d5577c>{}</font>".format("("+str(pagesCount)+"P)")
+            fontColor += "<font color={}>{}</font>".format(QtOwner().GetSemanticColor("accent"), "("+str(pagesCount)+"P)")
         # if finished:
         #     fontColor += "<font color=#d5577c>{}</font>".format("({})".format(Str.GetStr(Str.ComicFinished)))
 

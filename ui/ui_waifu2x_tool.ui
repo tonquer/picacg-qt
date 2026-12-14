@@ -552,6 +552,9 @@
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="variant" stdset="0">
+                 <string notr="true">secondary</string>
+                </property>
                 <property name="text">
                  <string>保存图片</string>
                 </property>

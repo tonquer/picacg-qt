@@ -44,24 +44,17 @@ class ShowCloseDialog(BaseMaskDialog, Ui_Exit):
         self.verticalLayout.insertWidget(1, self.subtitleLabel)
         self.verticalLayout.insertWidget(2, divider)
 
-        self.checkBox.setText("不再每次弹出该窗口（可在设置中修改）")
-
-        self.horizontalLayout_3.setContentsMargins(0, 4, 0, 0)
-        self.horizontalLayout_3.setSpacing(10)
-        self.horizontalLayout_3.insertStretch(0, 1)
-
         self.cancelButton = QPushButton("取消", self.widget)
         self.cancelButton.setObjectName("cancelButton")
-        self.cancelButton.setMinimumWidth(96)
-        self.cancelButton.setFixedHeight(34)
         self.cancelButton.clicked.connect(self.close)
-        self.horizontalLayout_3.insertWidget(1, self.cancelButton)
 
-        self.button.setProperty("variant", "primary")
-        self.button.setMinimumWidth(96)
-        self.button.setMaximumSize(16777215, 34)
-        self.button.setFixedHeight(34)
-        self.button.setDefault(True)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_3,
+            confirmButton=self.button,
+            cancelButton=self.cancelButton,
+            minButtonWidth=96,
+            buttonHeight=34,
+        )
 
         self.buttonGroup.setId(self.radioButton1, 0)
         self.buttonGroup.setId(self.radioButton2, 1)
@@ -69,12 +62,20 @@ class ShowCloseDialog(BaseMaskDialog, Ui_Exit):
         self.checkBox.clicked.connect(self.SwitchCheckBox)
         self.widget.adjustSize()
 
+    def _SyncSettingView(self):
+        owner = QtOwner().owner
+        settingView = getattr(owner, "settingView", None) if owner is not None else None
+        if settingView is not None and hasattr(settingView, "InitSetting"):
+            settingView.InitSetting()
+
     def SwitchCheckBox(self, check):
         Setting.IsNotShowCloseTip.SetValue(int(self.checkBox.isChecked()))
+        self._SyncSettingView()
 
     def Click(self):
         if self.radioButton1.isChecked():
             Setting.ShowCloseType.SetValue(0)
+            self._SyncSettingView()
             self.close()
             QtOwner().closeType = 2
             QApplication.quit()
@@ -82,6 +83,7 @@ class ShowCloseDialog(BaseMaskDialog, Ui_Exit):
             QtOwner().app.setQuitOnLastWindowClosed(False)
             QtOwner().owner.myTrayIcon.show()
             Setting.ShowCloseType.SetValue(1)
+            self._SyncSettingView()
             self.close()
             QtOwner().owner.hide()
         return

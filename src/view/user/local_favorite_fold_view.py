@@ -19,21 +19,34 @@ class FavoriteFoldItem(QWidget):
         self.fid = ""
         self.text = text
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        # self.lineEdit = QLineEdit(text, self)
+        layout.setContentsMargins(6, 2, 6, 2)
+        layout.setSpacing(8)
         if isDel:
             self.lineEdit = QLabel(text, self)
-            self.pushButton = QPushButton("x", self, clicked=self._DoDeleteItem)
+            self.pushButton = QPushButton(Str.GetStr(Str.Delete), self, clicked=self._DoDeleteItem)
+            self.pushButton.setProperty("variant", "danger")
+            self.pushButton.setMinimumWidth(58)
+            self.pushButton.setFixedHeight(28)
             self.SetEditEnable(False)
         else:
             self.lineEdit = QLineEdit(text, self)
-            self.lineEdit.setStyleSheet(f"border: 2px solid #ff4081")
-            self.lineEdit.setMinimumSize(100, 40)
+            self.lineEdit.setPlaceholderText("输入新分类名...")
+            self.lineEdit.setMinimumHeight(34)
+            self.lineEdit.returnPressed.connect(self._DoDeleteItem)
             self.pushButton = QPushButton(Str.GetStr(Str.Save), self, clicked=self._DoDeleteItem)
+            self.pushButton.setProperty("variant", "primary")
+            self.pushButton.setMinimumWidth(68)
+            self.pushButton.setFixedHeight(32)
             self.SetEditEnable(True)
 
-        layout.addWidget(self.lineEdit)
+        layout.addWidget(self.lineEdit, 1)
         layout.addWidget(self.pushButton)
+
+    def SetCheckedStyle(self, checked: bool):
+        if isinstance(self.lineEdit, QLabel):
+            font = self.lineEdit.font()
+            font.setBold(bool(checked))
+            self.lineEdit.setFont(font)
 
     def SetEditEnable(self, isEnable):
         if isEnable:
@@ -61,13 +74,23 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
         BaseMaskDialog.__init__(self, parent)
         QtTaskBase.__init__(self)
         self.setupUi(self.widget)
-        self.setMinimumSize(400, 500)
-        # self.listWidget.setFlow(self.listWidget.LeftToRight)
+        self.widget.setMinimumSize(420, 460)
+        self.widget.setMaximumWidth(500)
+        _, _, divider = self.BuildDialogHeader("")
+        self.verticalLayout.insertWidget(1, divider)
         self.listWidget.setSelectionMode(self.listWidget.SelectionMode.MultiSelection)
-        self.widget.adjustSize()
+        self.listWidget.itemClicked.connect(self._SyncItemVisual)
+        self.listWidget.itemSelectionChanged.connect(self._SyncAllCheckStates)
         self.closeButton.clicked.connect(self.close)
         self.saveButton.clicked.connect(self._MoveBookToFold)
         self.editButton.clicked.connect(self.SwitchEdit)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_2,
+            confirmButton=self.saveButton,
+            cancelButton=self.closeButton,
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
         self.isEditMode = False
         self.bookList = []
         if isinstance(bookIds, list):
@@ -82,7 +105,30 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
 
         self.fids = set()
         self.Init()
+        self._SyncActionTexts()
+        self.widget.adjustSize()
         self.listWidget.setFocus()
+
+    def _SyncActionTexts(self):
+        self.editButton.setText("完成编辑" if self.isEditMode else "编辑")
+        self.closeButton.setText("关闭" if self.saveButton.isHidden() else "取消")
+
+    def _SyncItemVisual(self, item):
+        if item is None:
+            return
+        selected = item.isSelected()
+        item.setCheckState(Qt.Checked if selected else Qt.Unchecked)
+        w = self.listWidget.itemWidget(item)
+        if w is not None and hasattr(w, "SetCheckedStyle"):
+            w.SetCheckedStyle(selected)
+
+    def _SyncAllCheckStates(self):
+        for i in range(self.listWidget.count()):
+            item = self.listWidget.item(i)
+            w = self.listWidget.itemWidget(item)
+            if w is not None and isinstance(getattr(w, "lineEdit", None), QLineEdit):
+                continue
+            self._SyncItemVisual(item)
 
     def Init(self):
         self.fids.clear()
@@ -102,6 +148,8 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
 
         if self.isEditMode:
             self._SwitchEdit()
+        else:
+            self._SyncActionTexts()
         return
 
 
@@ -139,6 +187,7 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
                 if w.fid in self.fids:
                     item.setSelected(True)
 
+        self._SyncActionTexts()
         return
 
     def AddItem(self, name, fid):
@@ -149,8 +198,10 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
         widget.fid = fid
         item.setSizeHint(widget.sizeHint())
         self.listWidget.setItemWidget(item, widget)
-        if widget.fid in self.fids:
-            item.setSelected(True)
+        isChecked = widget.fid in self.fids
+        item.setCheckState(Qt.Checked if isChecked else Qt.Unchecked)
+        item.setSelected(isChecked)
+        widget.SetCheckedStyle(isChecked)
         return
 
     def AddEditItem(self, name):
@@ -167,8 +218,10 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
         widget = FavoriteFoldItem(Str.GetStr(Str.All), item, True, self.listWidget)
         item.setSizeHint(widget.sizeHint())
         self.listWidget.setItemWidget(item, widget)
-        if widget.fid in self.fids:
-            item.setSelected(True)
+        isChecked = widget.fid in self.fids
+        item.setCheckState(Qt.Checked if isChecked else Qt.Unchecked)
+        item.setSelected(isChecked)
+        widget.SetCheckedStyle(isChecked)
 
     def _DoAddItem(self, item):
         # 根据item得到它对应的行数

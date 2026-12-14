@@ -94,43 +94,42 @@ class Ui_ChatRoom(object):
         self.gridLayout.addWidget(self.replyLabel, 4, 0, 1, 1)
 
         self.horizontalLayout_2 = QHBoxLayout()
+        self.horizontalLayout_2.setSpacing(8)
         self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
         self.textEdit = QTextEdit(ChatRoom)
         self.textEdit.setObjectName(u"textEdit")
-        self.textEdit.setMaximumSize(QSize(16777215, 100))
+        self.textEdit.setMaximumSize(QSize(16777215, 108))
         font = QFont()
-        font.setPointSize(12)
+        font.setPointSize(11)
         self.textEdit.setFont(font)
-        self.textEdit.setStyleSheet(u"background-color:transparent;")
 
         self.horizontalLayout_2.addWidget(self.textEdit)
 
         self.verticalLayout = QVBoxLayout()
+        self.verticalLayout.setSpacing(6)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.pushButton = QPushButton(ChatRoom)
         self.pushButton.setObjectName(u"pushButton")
-        self.pushButton.setMaximumSize(QSize(16777215, 20))
 
         self.verticalLayout.addWidget(self.pushButton)
 
         self.picButton = QPushButton(ChatRoom)
         self.picButton.setObjectName(u"picButton")
-        self.picButton.setMaximumSize(QSize(16777215, 20))
 
         self.verticalLayout.addWidget(self.picButton)
 
         self.horizontalLayout_4 = QHBoxLayout()
-        self.horizontalLayout_4.setSpacing(0)
+        self.horizontalLayout_4.setSpacing(4)
         self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
         self.sendButton = QPushButton(ChatRoom)
         self.sendButton.setObjectName(u"sendButton")
-        self.sendButton.setMaximumSize(QSize(16777215, 20))
+        self.sendButton.setProperty(u"variant", u"primary")
 
         self.horizontalLayout_4.addWidget(self.sendButton)
 
         self.toolButton = QPushButton(ChatRoom)
         self.toolButton.setObjectName(u"toolButton")
-        self.toolButton.setMaximumSize(QSize(16777215, 20))
+        self.toolButton.setMaximumSize(QSize(32, 16777215))
 
         self.horizontalLayout_4.addWidget(self.toolButton)
 
@@ -146,13 +145,12 @@ class Ui_ChatRoom(object):
         self.listWidget = QListWidget(ChatRoom)
         self.listWidget.setObjectName(u"listWidget")
         self.listWidget.setMaximumSize(QSize(16777215, 100))
-        self.listWidget.setStyleSheet(u"background-color:transparent;")
 
         self.gridLayout.addWidget(self.listWidget, 5, 0, 1, 1)
 
         self.widget = QWidget(ChatRoom)
         self.widget.setObjectName(u"widget")
-        self.widget.setMaximumSize(QSize(16777215, 40))
+        self.widget.setMaximumSize(QSize(16777215, 0))
 
         self.gridLayout.addWidget(self.widget, 0, 0, 1, 1)
 
@@ -169,12 +167,12 @@ class Ui_ChatRoom(object):
 
     def retranslateUi(self, ChatRoom):
         ChatRoom.setWindowTitle(QCoreApplication.translate("ChatRoom", u"\u804a\u5929\u5ba4", None))
-        self.atLabel.setText(QCoreApplication.translate("ChatRoom", u"PushButton", None))
+        self.atLabel.setText("")
         self.nameLabel.setText(QCoreApplication.translate("ChatRoom", u"TextLabel", None))
         self.label.setText(QCoreApplication.translate("ChatRoom", u"\u5728\u7ebf\u4eba\u6570\uff1a", None))
         self.onlineNum.setText(QCoreApplication.translate("ChatRoom", u"0", None))
         self.numLabel.setText("")
-        self.replyLabel.setText(QCoreApplication.translate("ChatRoom", u"PushButton", None))
+        self.replyLabel.setText("")
         self.pushButton.setText(QCoreApplication.translate("ChatRoom", u"\u8868\u60c5", None))
         self.picButton.setText(QCoreApplication.translate("ChatRoom", u"\u56fe\u7247", None))
         self.sendButton.setText(QCoreApplication.translate("ChatRoom", u"\u53d1\u9001", None))

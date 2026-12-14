@@ -207,7 +207,7 @@ class Ui_BatchSrTool(object):
 
         self.cancleButton = QPushButton(BatchSrTool)
         self.cancleButton.setObjectName(u"cancleButton")
-        self.cancleButton.setMinimumSize(QSize(76, 0))
+        self.cancleButton.setMinimumSize(QSize(88, 0))
 
         self.horizontalLayout_4.addWidget(self.cancleButton)
 

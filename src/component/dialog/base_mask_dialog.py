@@ -1,8 +1,11 @@
 # coding:utf-8
+import sys
 from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, Signal
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QDialog, QGraphicsDropShadowEffect,
-                               QGraphicsOpacityEffect, QLabel, QWidget, QSpacerItem, QSizePolicy, QVBoxLayout, QApplication)
+from PySide6.QtGui import QKeySequence, QPixmap
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame,
+                               QGraphicsDropShadowEffect, QGraphicsOpacityEffect,
+                               QLabel, QPushButton, QSizePolicy, QSpacerItem,
+                               QStyle, QVBoxLayout, QWidget)
 
 from config.setting import Setting
 
@@ -25,6 +28,7 @@ class BaseMaskDialog(QDialog):
         self.setAttribute(Qt.WA_QuitOnClose, False)
         self._mascotLabel = None
         self._mascotOverlap = 6
+        self._footerConfig = None
         self._syncHostGeometry()
 
         self._updateMaskStyle()
@@ -97,6 +101,124 @@ class BaseMaskDialog(QDialog):
         label.move(x, y)
         label.raise_()
 
+    @staticmethod
+    def IsConfirmOnLeft() -> bool:
+        """Return True for Windows layout (Confirm left, Cancel right), False for macOS layout."""
+        mode = int(getattr(Setting.DialogButtonStyle, "value", 0) or 0)
+        if mode == 1:
+            return True
+        if mode == 2:
+            return False
+        if sys.platform == "win32":
+            return True
+        if sys.platform == "darwin":
+            return False
+        app = QApplication.instance()
+        if app is not None and app.style() is not None:
+            layoutPolicy = int(app.style().styleHint(QStyle.StyleHint.SH_DialogButtonLayout))
+            return layoutPolicy in (
+                int(QDialogButtonBox.ButtonLayout.WinLayout),
+                int(QDialogButtonBox.ButtonLayout.KdeLayout),
+            )
+        return False
+
+    def BuildDialogHeader(self, title: str, subtitle: str = ""):
+        """Create standardized dialog title, optional muted subtitle, and divider."""
+        titleLabel = QLabel(title, self.widget)
+        titleLabel.setObjectName("bikaMsgTitle")
+        titleLabel.setProperty("role", "pageTitle")
+        titleLabel.setWordWrap(True)
+
+        subtitleLabel = None
+        if subtitle:
+            subtitleLabel = QLabel(subtitle, self.widget)
+            subtitleLabel.setObjectName("exitDialogSubtitle")
+            subtitleLabel.setProperty("role", "muted")
+            subtitleLabel.setWordWrap(True)
+
+        divider = QFrame(self.widget)
+        divider.setObjectName("bikaDialogDivider")
+        divider.setFrameShape(QFrame.Shape.NoFrame)
+        divider.setFixedHeight(1)
+        return titleLabel, subtitleLabel, divider
+
+    def ConfigureFooterButtons(
+        self,
+        layout,
+        confirmButton=None,
+        cancelButton=None,
+        leadingWidgets=None,
+        minButtonWidth: int = 92,
+        buttonHeight: int = 34,
+        confirmVariant: str = "primary",
+    ):
+        """Standardize dialog footer button sizes, styling, shortcuts, and Win/Mac ordering."""
+        leading = [w for w in (leadingWidgets or []) if w is not None]
+        self._footerConfig = (layout, confirmButton, cancelButton, leading, minButtonWidth, buttonHeight)
+
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(10)
+
+        def _repolish(btn):
+            if btn.style() is not None:
+                btn.style().unpolish(btn)
+                btn.style().polish(btn)
+
+        for widget in leading:
+            if isinstance(widget, QPushButton):
+                widget.setMinimumWidth(minButtonWidth)
+                widget.setMaximumSize(16777215, buttonHeight)
+                widget.setFixedHeight(buttonHeight)
+                widget.setShortcut(QKeySequence())
+                widget.setDefault(False)
+                widget.setAutoDefault(True)
+
+        if cancelButton is not None:
+            cancelButton.setMinimumWidth(minButtonWidth)
+            cancelButton.setMaximumSize(16777215, buttonHeight)
+            cancelButton.setFixedHeight(buttonHeight)
+            cancelButton.setShortcut(QKeySequence())
+            cancelButton.setDefault(False)
+            cancelButton.setAutoDefault(True)
+
+        if confirmButton is not None:
+            if confirmVariant:
+                confirmButton.setProperty("variant", confirmVariant)
+            confirmButton.setMinimumWidth(minButtonWidth)
+            confirmButton.setMaximumSize(16777215, buttonHeight)
+            confirmButton.setFixedHeight(buttonHeight)
+            confirmButton.setShortcut(QKeySequence())
+            confirmButton.setAutoDefault(True)
+            confirmButton.setDefault(True)
+            _repolish(confirmButton)
+
+        self.SyncFooterButtonOrder()
+
+    def SyncFooterButtonOrder(self):
+        """Reorder configured footer buttons according to Setting.DialogButtonStyle."""
+        if not self._footerConfig:
+            return
+        layout, confirmButton, cancelButton, leading, _, _ = self._footerConfig
+        while layout.count():
+            layout.takeAt(0)
+
+        for widget in leading:
+            layout.addWidget(widget)
+        layout.addStretch(1)
+
+        ordered = (
+            [confirmButton, cancelButton]
+            if self.IsConfirmOnLeft()
+            else [cancelButton, confirmButton]
+        )
+        ordered = [btn for btn in ordered if btn is not None]
+        for btn in ordered:
+            layout.addWidget(btn)
+
+        tabChain = [w for w in leading if isinstance(w, QPushButton)] + ordered
+        for first, second in zip(tabChain, tabChain[1:]):
+            QWidget.setTabOrder(first, second)
+
     def _updateMaskStyle(self):
         isDark = Setting.ThemeIndex.autoValue == 1
         maskBg = 'rgba(0, 0, 0, 0.58)' if isDark else 'rgba(15, 23, 42, 0.32)'
@@ -119,6 +241,7 @@ class BaseMaskDialog(QDialog):
     def showEvent(self, e):
         """ 淡入 """
         self._updateMaskStyle()
+        self.SyncFooterButtonOrder()
         self._syncHostGeometry()
         opacityEffect = QGraphicsOpacityEffect(self)
         self.setGraphicsEffect(opacityEffect)

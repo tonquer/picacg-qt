@@ -5,10 +5,8 @@ from PySide6.QtGui import Qt
 from PySide6.QtWidgets import QFileDialog, QHeaderView, QAbstractItemView
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
-from component.label.gif_label import GifLabel
 from config import config
 from config.setting import Setting
-from interface.ui_download_dir import Ui_DownloadDir
 from interface.ui_nas_add import Ui_NasAdd
 from qt_owner import QtOwner
 from task.qt_task import QtTaskBase
@@ -24,11 +22,29 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         BaseMaskDialog.__init__(self, parent)
         Ui_NasAdd.__init__(self)
         QtTaskBase.__init__(self)
-        self.widget.adjustSize()
         self.setupUi(self.widget)
+        self.widget.setMinimumWidth(560)
+        self.widget.setMaximumWidth(640)
+
+        self.dialogTitleLabel, self.dialogSubtitleLabel, divider = self.BuildDialogHeader(
+            "添加网络存储", "支持 WebDAV、SMB / SMBv3 与本地目录备份"
+        )
+        self.verticalLayout.insertWidget(0, self.dialogTitleLabel)
+        self.verticalLayout.insertWidget(1, self.dialogSubtitleLabel)
+        self.verticalLayout.insertWidget(2, divider)
+        self.label_7.hide()
+
         self.closeButton.clicked.connect(self.close)
         self.testButton.clicked.connect(self.TestLink)
         self.saveButton.clicked.connect(self.Save)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_3,
+            confirmButton=self.saveButton,
+            cancelButton=self.closeButton,
+            leadingWidgets=[self.testButton],
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
         self.nextId = nextID
         self.buttonGroup.setId(self.dir1Radio, 0)
         self.buttonGroup.setId(self.dir2Radio, 1)
@@ -36,14 +52,11 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         self.compressGroup.setId(self.compress1Radio, 0)
         self.compressGroup.setId(self.compress2Radio, 1)
 
-        self.loadingDialog = GifLabel(self)
-        self.loadingDialog.Init(QtOwner().GetFileData(":/png/icon/loading_gif.gif"), 256)
-        self.loadingDialog.setAlignment(Qt.AlignCenter)
-        self.loadingDialog.close()
         self.dirButton.clicked.connect(self.SelectSavePath)
         self.comboBox.currentIndexChanged.connect(self.SwitchTips)
         self.nasInfo = None
         self.SwitchTips()
+        self.widget.adjustSize()
 
     def SelectSavePath(self):
         url = QFileDialog.getExistingDirectory(self, Str.GetStr(Str.SelectFold))
@@ -51,36 +64,37 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
             self.pathEdit.setText(url)
 
     def SwitchTips(self):
-
-        self.userEdit.setVisible(True)
-        self.passEdit.setVisible(True)
-        self.addressEdit.setVisible(True)
-        self.portEdit.setVisible(True)
-        self.dirButton.setVisible(False)
-        self.label_select.setVisible(False)
+        isLocal = self.comboBox.currentIndex() == 2
+        for w in (
+            self.label_user,
+            self.userEdit,
+            self.label_pass,
+            self.passEdit,
+            self.label_address,
+            self.addressEdit,
+            self.label_port,
+            self.portEdit,
+        ):
+            w.setVisible(not isLocal)
+        self.dirButton.setVisible(isLocal)
+        self.label_select.setVisible(isLocal)
 
         if self.comboBox.currentIndex() == 0:
             self.addressEdit.setText("http://192.168.31.28")
             self.portEdit.setText("5005")
-
         elif self.comboBox.currentIndex() == 1 or self.comboBox.currentIndex() == 3:
             self.addressEdit.setText("192.168.31.28")
             self.portEdit.setText("0")
         else:
             self.addressEdit.setText("")
             self.portEdit.setText("")
-
-            self.userEdit.setVisible(False)
-            self.passEdit.setVisible(False)
-            self.addressEdit.setVisible(False)
-            self.portEdit.setVisible(False)
-            self.dirButton.setVisible(True)
-            self.label_select.setVisible(True)
         if self.nasInfo:
             self.UpdateText(self.nasInfo)
+        self.widget.adjustSize()
 
     def Init(self, nasInfo):
         self.nasInfo = nasInfo
+        self.dialogTitleLabel.setText("编辑网络存储")
         assert isinstance(nasInfo, NasInfoItem)
         self.addressEdit.setText(nasInfo.address)
         self.titleEdit.setText(nasInfo.title)

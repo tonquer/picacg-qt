@@ -10,6 +10,7 @@ class SubCommentView(QWidget, Ui_SubComment):
         Ui_SubComment.__init__(self)
         self.setupUi(self)
         self.commentList.InitReq(req.GetCommentsChildrenReq, req.SendCommentChildrenReq, req.CommentsLikeReq, req.CommentsReportReq)
+        self.commentList.enableInlineSubComment = False
 
     def SwitchCurrent(self, **kwargs):
         return self.commentList.SwitchCurrent(**kwargs)
@@ -24,3 +25,4 @@ class SubCommentView(QWidget, Ui_SubComment):
         self.comment.picIcon.setPixmap(widget.picIcon.pixmap())
         self.comment.commentLabel.setText(widget.commentLabel.text())
         self.comment.levelLabel.setText(widget.levelLabel.text())
+        self.comment.UpdateContentWidth(max(self.width() - 24, 520))

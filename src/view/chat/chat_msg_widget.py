@@ -14,6 +14,8 @@ class ChatMsgWidget(QtWidgets.QWidget, Ui_ChatRoomMsg):
         super(self.__class__, self).__init__()
         Ui_ChatRoomMsg.__init__(self)
         self.setupUi(self)
+        self.widget.setAttribute(Qt.WA_StyledBackground, True)
+        self.replayWidget.setAttribute(Qt.WA_StyledBackground, True)
         # self.setWindowFlag(Qt.FramelessWindowHint)
         # self.setWindowFlag(Qt.Dialog)
         self.resize(400, 100)

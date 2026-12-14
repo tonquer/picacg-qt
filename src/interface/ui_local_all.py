@@ -16,8 +16,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel,
-    QPushButton, QSizePolicy, QTableWidgetItem, QVBoxLayout,
-    QWidget)
+    QPushButton, QSizePolicy, QSpacerItem, QTableWidgetItem,
+    QVBoxLayout, QWidget)
 
 from component.tab.base_table_widget import BaseTableWidget
 
@@ -29,18 +29,21 @@ class Ui_LocalAll(object):
         self.verticalLayout = QVBoxLayout(LocalAll)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.horizontalLayout_4 = QHBoxLayout()
+        self.horizontalLayout_4.setSpacing(10)
         self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
         self.selectAllButton = QPushButton(LocalAll)
         self.selectAllButton.setObjectName(u"selectAllButton")
-        self.selectAllButton.setMaximumSize(QSize(150, 30))
-        self.selectAllButton.setStyleSheet(u"")
 
         self.horizontalLayout_4.addWidget(self.selectAllButton)
 
+        self.toolbarSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_4.addItem(self.toolbarSpacer)
+
         self.downButton = QPushButton(LocalAll)
         self.downButton.setObjectName(u"downButton")
-        self.downButton.setMaximumSize(QSize(150, 30))
-        self.downButton.setStyleSheet(u"")
+        self.downButton.setMinimumSize(QSize(96, 0))
+        self.downButton.setProperty(u"variant", u"danger")
 
         self.horizontalLayout_4.addWidget(self.downButton)
 
@@ -85,15 +88,9 @@ class Ui_LocalAll(object):
     # setupUi
 
     def retranslateUi(self, LocalAll):
-        LocalAll.setWindowTitle(QCoreApplication.translate("LocalAll", u"\u6279\u91cf\u4e0b\u8f7d", None))
+        LocalAll.setWindowTitle(QCoreApplication.translate("LocalAll", u"\u6279\u91cf\u5220\u9664\u672c\u5730\u6f2b\u753b", None))
         self.selectAllButton.setText(QCoreApplication.translate("LocalAll", u"\u4e00\u952e\u5168\u9009/\u53cd\u9009", None))
-#if QT_CONFIG(shortcut)
-        self.selectAllButton.setShortcut(QCoreApplication.translate("LocalAll", u"Return", None))
-#endif // QT_CONFIG(shortcut)
         self.downButton.setText(QCoreApplication.translate("LocalAll", u"\u5220\u9664", None))
-#if QT_CONFIG(shortcut)
-        self.downButton.setShortcut(QCoreApplication.translate("LocalAll", u"Return", None))
-#endif // QT_CONFIG(shortcut)
         ___qtablewidgetitem = self.tableWidget.horizontalHeaderItem(0)
         ___qtablewidgetitem.setText(QCoreApplication.translate("LocalAll", u"\u9009\u62e9", None));
         ___qtablewidgetitem1 = self.tableWidget.horizontalHeaderItem(1)

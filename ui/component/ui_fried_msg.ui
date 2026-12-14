@@ -77,8 +77,7 @@
        </property>
        <property name="font">
         <font>
-         <family>微软雅黑</family>
-         <pointsize>12</pointsize>
+         <pointsize>11</pointsize>
         </font>
        </property>
        <property name="text">
@@ -115,11 +114,8 @@
          <property name="maximumSize">
           <size>
            <width>16777215</width>
-           <height>20</height>
+           <height>22</height>
           </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#eeA2A4;</string>
          </property>
          <property name="text">
           <string>LV</string>
@@ -137,11 +133,8 @@
          <property name="maximumSize">
           <size>
            <width>16777215</width>
-           <height>20</height>
+           <height>22</height>
           </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#eeA2A4;</string>
          </property>
          <property name="text">
           <string>TextLabel</string>
@@ -166,12 +159,26 @@
      <item row="4" column="0">
       <widget class="QWidget" name="widget" native="true">
        <layout class="QVBoxLayout" name="verticalLayout_3">
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>10</number>
+        </property>
         <item>
          <widget class="QLabel" name="commentLabel">
           <property name="font">
            <font>
-            <family>微软雅黑</family>
-            <pointsize>12</pointsize>
+            <pointsize>11</pointsize>
            </font>
           </property>
           <property name="text">
@@ -183,8 +190,7 @@
          <widget class="AutoPictureLabel" name="replayLabel">
           <property name="font">
            <font>
-            <family>微软雅黑</family>
-            <pointsize>12</pointsize>
+            <pointsize>11</pointsize>
            </font>
           </property>
           <property name="text">
@@ -196,15 +202,8 @@
          <widget class="QLabel" name="infoLabel">
           <property name="font">
            <font>
-            <family>微软雅黑</family>
-            <pointsize>12</pointsize>
-            <italic>false</italic>
-            <bold>false</bold>
-            <underline>false</underline>
+            <pointsize>10</pointsize>
            </font>
-          </property>
-          <property name="styleSheet">
-           <string notr="true">color: #999999;</string>
           </property>
           <property name="text">
            <string>TextLabel</string>
@@ -231,9 +230,6 @@
           </item>
           <item>
            <widget class="QToolButton" name="likeButton">
-            <property name="styleSheet">
-             <string notr="true">background-color:transparent;</string>
-            </property>
             <property name="text">
              <string>(0)</string>
             </property>
@@ -241,9 +237,6 @@
           </item>
           <item>
            <widget class="QToolButton" name="commentButton">
-            <property name="styleSheet">
-             <string notr="true">background-color:transparent;</string>
-            </property>
             <property name="text">
              <string>(0)</string>
             </property>
@@ -258,10 +251,6 @@
             <width>0</width>
             <height>400</height>
            </size>
-          </property>
-          <property name="styleSheet">
-           <string notr="true">QListWidget {background-color:transparent;}
-QListWidget::item { border-bottom: 1px solid black; }</string>
           </property>
          </widget>
         </item>

@@ -19,10 +19,30 @@ class DownloadDirView(BaseMaskDialog, Ui_DownloadDir, QtTaskBase):
         BaseMaskDialog.__init__(self, parent)
         Ui_DownloadDir.__init__(self)
         QtTaskBase.__init__(self)
-        self.widget.adjustSize()
         self.setupUi(self.widget)
+        self.widget.setMinimumWidth(520)
+        self.widget.setMaximumWidth(620)
+
+        titleLabel, subtitleLabel, divider = self.BuildDialogHeader(
+            "存储与缓存目录", "首次使用请设置下载与缓存保存目录"
+        )
+        self.verticalLayout.insertWidget(0, titleLabel)
+        self.verticalLayout.insertWidget(1, subtitleLabel)
+        self.verticalLayout.insertWidget(2, divider)
+        self.label.hide()
+        for lbl in (self.label_3, self.label_5, self.label_7, self.label_4):
+            lbl.setProperty("role", "muted")
+
         self.selectDir.clicked.connect(self.SelectSavePath)
         self.saveDir.clicked.connect(self.SavePath)
+        self.closeButton.clicked.connect(self.close)
+        self.ConfigureFooterButtons(
+            self.horizontalLayout_4,
+            confirmButton=self.saveDir,
+            cancelButton=self.closeButton,
+            minButtonWidth=92,
+            buttonHeight=34,
+        )
         self.openMemBox.setChecked(bool(Setting.IsOpenMemCache.value))
         self.openDiskBox.setChecked(bool(Setting.IsOpenDiskCache.value))
         self.memBox.setValue(Setting.MemCacheSize.value)
@@ -34,6 +54,7 @@ class DownloadDirView(BaseMaskDialog, Ui_DownloadDir, QtTaskBase):
             self.chatDir.setText(os.path.join(Setting.GetCachePath(), config.ChatSavePath))
             self.cacheDir.setText(Setting.GetCachePath())
             self.waifu2xDir.setText(os.path.join(Setting.GetCachePath(), config.Waifu2xPath))
+        self.widget.adjustSize()
 
     def SelectSavePath(self):
         url = QFileDialog.getExistingDirectory(self, Str.GetStr(Str.SelectFold))

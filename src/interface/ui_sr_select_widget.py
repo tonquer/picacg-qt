@@ -122,13 +122,14 @@ class Ui_SrSelect(object):
 
         self.closeButton = QPushButton(SrSelect)
         self.closeButton.setObjectName(u"closeButton")
-        self.closeButton.setMinimumSize(QSize(88, 0))
+        self.closeButton.setMinimumSize(QSize(92, 34))
 
         self.horizontalLayout_3.addWidget(self.closeButton)
 
         self.saveButton = QPushButton(SrSelect)
         self.saveButton.setObjectName(u"saveButton")
-        self.saveButton.setMinimumSize(QSize(96, 0))
+        self.saveButton.setMinimumSize(QSize(92, 34))
+        self.saveButton.setProperty(u"variant", u"primary")
 
         self.horizontalLayout_3.addWidget(self.saveButton)
 
@@ -161,10 +162,7 @@ class Ui_SrSelect(object):
         ___qtablewidgetitem3 = self.tableWidget.horizontalHeaderItem(3)
         ___qtablewidgetitem3.setText(QCoreApplication.translate("SrSelect", u"\u63cf\u8ff0", None));
         self.tipLabel.setText(QCoreApplication.translate("SrSelect", u"\u63d0\u793a\uff1a\u53cc\u51fb\u884c\u53ef\u76f4\u63a5\u786e\u8ba4\u9009\u62e9", None))
-        self.closeButton.setText(QCoreApplication.translate("SrSelect", u"\u5173\u95ed", None))
+        self.closeButton.setText(QCoreApplication.translate("SrSelect", u"\u53d6\u6d88", None))
         self.saveButton.setText(QCoreApplication.translate("SrSelect", u"\u786e\u5b9a", None))
-#if QT_CONFIG(shortcut)
-        self.saveButton.setShortcut(QCoreApplication.translate("SrSelect", u"Return", None))
-#endif // QT_CONFIG(shortcut)
     # retranslateUi
 

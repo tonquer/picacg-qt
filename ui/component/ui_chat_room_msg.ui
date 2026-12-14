@@ -13,34 +13,24 @@
   <property name="windowTitle">
    <string>Form</string>
   </property>
-  <property name="styleSheet">
-   <string notr="true">QWidget#widget{
-            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;
-			border-width: 45;
-			margin-top: -5;
-			margin-left: -5;
-			margin-right: -5;
-			margin-bottom: -5;
-            }
-
-QWidget#replayWidget
-{
-background: transparent;    
-            border-image:url(:png/icon/skin_aio_friend_bubble_pressed.9.png) 50;
-			border-width: 55;
-			margin-top: -5;
-			margin-left: -5;
-			margin-right: -5;
-			margin-bottom: -5;
-
-}</string>
-  </property>
   <layout class="QGridLayout" name="gridLayout_2">
-   <property name="topMargin">
-    <number>1</number>
+   <property name="leftMargin">
+    <number>8</number>
    </property>
-   <property name="spacing">
-    <number>1</number>
+   <property name="topMargin">
+    <number>6</number>
+   </property>
+   <property name="rightMargin">
+    <number>8</number>
+   </property>
+   <property name="bottomMargin">
+    <number>6</number>
+   </property>
+   <property name="horizontalSpacing">
+    <number>10</number>
+   </property>
+   <property name="verticalSpacing">
+    <number>4</number>
    </property>
    <item row="0" column="0">
     <layout class="QVBoxLayout" name="verticalLayout">
@@ -139,11 +129,8 @@ background: transparent;
          <property name="maximumSize">
           <size>
            <width>16777215</width>
-           <height>20</height>
+           <height>22</height>
           </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#eeA2A4;</string>
          </property>
          <property name="text">
           <string>LV</string>
@@ -161,11 +148,8 @@ background: transparent;
          <property name="maximumSize">
           <size>
            <width>16777215</width>
-           <height>20</height>
+           <height>22</height>
           </size>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#eeA2A4;</string>
          </property>
          <property name="text">
           <string>TextLabel</string>
@@ -189,50 +173,43 @@ background: transparent;
      </item>
      <item row="4" column="0">
       <widget class="QWidget" name="widget" native="true">
-       <property name="minimumSize">
-        <size>
-         <width>0</width>
-         <height>100</height>
-        </size>
-       </property>
        <layout class="QVBoxLayout" name="verticalLayout_3">
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <property name="leftMargin">
+         <number>12</number>
+        </property>
+        <property name="topMargin">
+         <number>10</number>
+        </property>
+        <property name="rightMargin">
+         <number>12</number>
+        </property>
+        <property name="bottomMargin">
+         <number>8</number>
+        </property>
         <item>
          <widget class="QWidget" name="replayWidget" native="true">
-          <property name="minimumSize">
-           <size>
-            <width>0</width>
-            <height>100</height>
-           </size>
-          </property>
           <layout class="QHBoxLayout" name="horizontalLayout_2">
            <property name="leftMargin">
-            <number>0</number>
+            <number>10</number>
            </property>
            <property name="topMargin">
-            <number>0</number>
+            <number>6</number>
            </property>
            <property name="rightMargin">
-            <number>0</number>
+            <number>10</number>
            </property>
            <property name="bottomMargin">
-            <number>0</number>
+            <number>6</number>
            </property>
            <item>
             <widget class="QLabel" name="replayLabel">
-             <property name="minimumSize">
-              <size>
-               <width>40</width>
-               <height>50</height>
-              </size>
-             </property>
              <property name="font">
               <font>
-               <pointsize>12</pointsize>
+               <pointsize>10</pointsize>
               </font>
-             </property>
-             <property name="styleSheet">
-              <string notr="true">padding-left:20px;
-padding-right:10px;</string>
              </property>
              <property name="text">
               <string>TextLabel</string>
@@ -244,21 +221,10 @@ padding-right:10px;</string>
         </item>
         <item>
          <widget class="QLabel" name="commentLabel">
-          <property name="minimumSize">
-           <size>
-            <width>0</width>
-            <height>0</height>
-           </size>
-          </property>
           <property name="font">
            <font>
-            <pointsize>12</pointsize>
+            <pointsize>11</pointsize>
            </font>
-          </property>
-          <property name="styleSheet">
-           <string notr="true">padding-left:10px;
-padding-top:25px;
-padding-right:10px;</string>
           </property>
           <property name="text">
            <string>TextLabel</string>
@@ -267,10 +233,6 @@ padding-right:10px;</string>
         </item>
         <item>
          <widget class="QToolButton" name="toolButton">
-          <property name="styleSheet">
-           <string notr="true">padding-left:15px;
-padding-right:10px;</string>
-          </property>
           <property name="text">
            <string>...</string>
           </property>
@@ -282,14 +244,7 @@ padding-right:10px;</string>
            <font>
             <pointsize>8</pointsize>
             <italic>true</italic>
-            <bold>true</bold>
-            <underline>false</underline>
            </font>
-          </property>
-          <property name="styleSheet">
-           <string notr="true">color: #999999;
-padding-left:15px;
-padding-right:15px;</string>
           </property>
           <property name="text">
            <string>TextLabel</string>

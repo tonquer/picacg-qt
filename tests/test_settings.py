@@ -139,6 +139,7 @@ class SettingViewTests(unittest.TestCase):
 
     def test_checkboxes_keep_pending_values_on_reentry(self):
         controls = (
+            ("notShowCloseTipBox", "IsNotShowCloseTip"),
             ("mainScaleBox", "IsUseScaleFactor"), ("checkBox_IsUpdate", "IsUpdate"),
             ("chatProxy", "ChatProxy"), ("readCheckBox", "IsOpenWaifu"),
             ("preDownWaifu2x", "PreDownWaifu2x"), ("coverCheckBox", "CoverIsOpenWaifu"),
@@ -183,6 +184,7 @@ class SettingViewTests(unittest.TestCase):
 
     def test_combo_boxes_keep_wire_values_and_pending_choices(self):
         controls = (
+            ("dialogButtonStyleBox", "DialogButtonStyle", 2, 2),
             ("coverLvBox", "DownloadCoverLv", 3, 3),
             ("threadSelect", "Waifu2xCpuCore", 3, 3),
             ("titleLineBox", "TitleLine", 4, 4),
@@ -375,6 +377,27 @@ class SettingViewTests(unittest.TestCase):
         checkbox.click()
         self.save.assert_called_once_with(Setting.EnableEch)
         self.assertEqual(0, Setting.EnableEch.value)
+
+    def test_show_close_dialog_syncs_not_show_close_tip_with_setting_view(self):
+        from component.dialog import show_close_dialog
+
+        owner_holder = Mock()
+        owner_holder.owner = Mock(settingView=self.view)
+        with patch.object(show_close_dialog, "QtOwner", return_value=owner_holder):
+            dialog = show_close_dialog.ShowCloseDialog(self.view)
+            self.addCleanup(dialog.deleteLater)
+            dialog.LoadSetting()
+            self.assertFalse(dialog.checkBox.isChecked())
+            self.assertFalse(self.view.notShowCloseTipBox.isChecked())
+
+            dialog.checkBox.click()
+            self.assertEqual(1, Setting.IsNotShowCloseTip.value)
+            self.assertTrue(self.view.notShowCloseTipBox.isChecked())
+
+            self.view.notShowCloseTipBox.click()
+            self.assertEqual(0, Setting.IsNotShowCloseTip.value)
+            dialog.LoadSetting()
+            self.assertFalse(dialog.checkBox.isChecked())
 
 
 if __name__ == "__main__":

@@ -191,7 +191,8 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         # QtOwner().ShowLoading()
 
     def SetTipText(self, str):
-        self.msgLabel.setStyleSheet("background-color:transparent;color:{}".format("#d71345"))
+        self.msgLabel.setProperty("role", "danger")
+        self.msgLabel.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetSemanticColor("danger")))
         self.msgLabel.setText(str)
 
     def JumpPage(self):

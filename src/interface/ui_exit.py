@@ -58,8 +58,8 @@ class Ui_Exit(object):
         self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
         self.button = QPushButton(Exit)
         self.button.setObjectName(u"button")
-        self.button.setMaximumSize(QSize(150, 30))
-        self.button.setStyleSheet(u"")
+        self.button.setMinimumSize(QSize(96, 34))
+        self.button.setProperty(u"variant", u"primary")
 
         self.horizontalLayout_3.addWidget(self.button)
 
@@ -76,10 +76,7 @@ class Ui_Exit(object):
         Exit.setWindowTitle(QCoreApplication.translate("Exit", u"Form", None))
         self.radioButton1.setText(QCoreApplication.translate("Exit", u"\u9000\u51fa", None))
         self.radioButton2.setText(QCoreApplication.translate("Exit", u"\u6700\u5c0f\u5316\u5230\u4efb\u52a1\u680f", None))
-        self.checkBox.setText(QCoreApplication.translate("Exit", u"\u4e0d\u5728\u6bcf\u6b21\u5f39\u51fa\u8be5\u7a97\u53e3\uff08\u53ef\u5728\u8bbe\u7f6e\u4e2d\u8bbe\u7f6e\uff09", None))
+        self.checkBox.setText(QCoreApplication.translate("Exit", u"\u4e0d\u518d\u6bcf\u6b21\u5f39\u51fa\u8be5\u7a97\u53e3\uff08\u53ef\u5728\u8bbe\u7f6e\u4e2d\u4fee\u6539\uff09", None))
         self.button.setText(QCoreApplication.translate("Exit", u"\u786e\u5b9a", None))
-#if QT_CONFIG(shortcut)
-        self.button.setShortcut(QCoreApplication.translate("Exit", u"Return", None))
-#endif // QT_CONFIG(shortcut)
     # retranslateUi
 

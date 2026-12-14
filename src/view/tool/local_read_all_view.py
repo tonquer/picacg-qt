@@ -4,6 +4,7 @@ from PySide6 import QtWidgets
 from PySide6.QtGui import Qt, QAction, QCursor
 from PySide6.QtWidgets import QHeaderView, QTableWidgetItem, QAbstractItemView, QMenu
 
+from component.dialog.bika_message_dialog import BikaMessageDialog
 from interface.ui_local_all import Ui_LocalAll
 from qt_owner import QtOwner
 from server import req, Status
@@ -26,8 +27,12 @@ class LocalReadAllView(QtWidgets.QWidget, Ui_LocalAll, QtTaskBase):
         self.tableWidget.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tableWidget.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tableWidget.setAlternatingRowColors(True)
+        self.tableWidget.setShowGrid(False)
+        self.tableWidget.verticalHeader().setVisible(False)
+        self.tableWidget.verticalHeader().setDefaultSectionSize(34)
         self.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.tableWidget.horizontalHeader().setStretchLastSection(True)
         self.tableWidget.customContextMenuRequested.connect(self.SelectMenu)
         self.tableWidget.setColumnWidth(1, 300)
         # self.tableWidget.installEventFilter(self)
@@ -53,7 +58,6 @@ class LocalReadAllView(QtWidgets.QWidget, Ui_LocalAll, QtTaskBase):
         return
 
     def StartDel(self):
-        QtOwner().ShowLoading()
         rowCont = self.tableWidget.rowCount()
         delBookIds = []
         for i in range(0, rowCont):
@@ -62,6 +66,11 @@ class LocalReadAllView(QtWidgets.QWidget, Ui_LocalAll, QtTaskBase):
             id = self.tableWidget.item(i, 6).text()
             if check == Qt.Checked:
                 delBookIds.append(id)
+        if not delBookIds:
+            return
+        if not BikaMessageDialog.Confirm(self, "删除记录", "是否删除选中的 {} 条本地漫画记录？".format(len(delBookIds))):
+            return
+        QtOwner().ShowLoading()
         QtOwner().localReadView.DelLocalReadAll(delBookIds)
         self.InitBooks()
         QtOwner().CloseLoading()

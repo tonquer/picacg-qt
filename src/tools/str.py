@@ -318,6 +318,14 @@ class Str:
     RepeatRule = 204            # 重复规则
     NotOpenLocal = 205            # 重复规则
     HistoryNum = 206            # 记录数
+    SubCommentExpand = 207      # 展开子评论
+    SubCommentCollapse = 208    # 收起
+    SubCommentLoading = 209     # 正在加载子评论...
+    SubCommentEmpty = 210       # 暂无子评论
+    SubCommentLoadMore = 211    # 加载更多回复 ({}/{})
+    SubCommentReplyPlaceholder = 212  # 回复子评论...
+    SubCommentReply = 213       # 回复
+    SubCommentRefresh = 214     # 刷新
 
     @classmethod
     def Reload(cls):
@@ -622,6 +630,14 @@ class Str:
         cls.strDict[cls.RepeatRule] = QCoreApplication.translate("cls.obj", "重复规则", None)
         cls.strDict[cls.NotOpenLocal] = QCoreApplication.translate("cls.obj", "帮助界面未启用本地库", None)
         cls.strDict[cls.HistoryNum] = QCoreApplication.translate("cls.obj", "记录数", None)
+        cls.strDict[cls.SubCommentExpand] = QCoreApplication.translate("cls.obj", "展开子评论", None)
+        cls.strDict[cls.SubCommentCollapse] = QCoreApplication.translate("cls.obj", "收起", None)
+        cls.strDict[cls.SubCommentLoading] = QCoreApplication.translate("cls.obj", "正在加载子评论...", None)
+        cls.strDict[cls.SubCommentEmpty] = QCoreApplication.translate("cls.obj", "暂无子评论", None)
+        cls.strDict[cls.SubCommentLoadMore] = QCoreApplication.translate("cls.obj", "加载更多回复 ({}/{})", None)
+        cls.strDict[cls.SubCommentReplyPlaceholder] = QCoreApplication.translate("cls.obj", "回复子评论...", None)
+        cls.strDict[cls.SubCommentReply] = QCoreApplication.translate("cls.obj", "回复", None)
+        cls.strDict[cls.SubCommentRefresh] = QCoreApplication.translate("cls.obj", "刷新", None)
 
 
     @classmethod

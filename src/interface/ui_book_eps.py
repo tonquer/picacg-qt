@@ -56,6 +56,7 @@ class Ui_BookEps(object):
 
         self.downloadButton = QPushButton(BookEps)
         self.downloadButton.setObjectName(u"downloadButton")
+        self.downloadButton.setProperty(u"variant", u"primary")
 
         self.horizontalLayout.addWidget(self.downloadButton)
 

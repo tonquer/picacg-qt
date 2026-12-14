@@ -25,8 +25,11 @@ class Ui_ForbidWords(object):
             ForbidWords.setObjectName(u"ForbidWords")
         ForbidWords.resize(400, 300)
         self.verticalLayout = QVBoxLayout(ForbidWords)
+        self.verticalLayout.setSpacing(12)
         self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setContentsMargins(24, 20, 24, 20)
         self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setSpacing(10)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.categoryBox = QCheckBox(ForbidWords)
         self.categoryBox.setObjectName(u"categoryBox")
@@ -62,16 +65,24 @@ class Ui_ForbidWords(object):
         self.verticalLayout.addWidget(self.listWidget)
 
         self.horizontalLayout_2 = QHBoxLayout()
+        self.horizontalLayout_2.setSpacing(10)
         self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
-        self.saveButton = QPushButton(ForbidWords)
-        self.saveButton.setObjectName(u"saveButton")
+        self.footerSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.horizontalLayout_2.addWidget(self.saveButton)
+        self.horizontalLayout_2.addItem(self.footerSpacer)
 
         self.closeButton = QPushButton(ForbidWords)
         self.closeButton.setObjectName(u"closeButton")
+        self.closeButton.setMinimumSize(QSize(92, 34))
 
         self.horizontalLayout_2.addWidget(self.closeButton)
+
+        self.saveButton = QPushButton(ForbidWords)
+        self.saveButton.setObjectName(u"saveButton")
+        self.saveButton.setMinimumSize(QSize(92, 34))
+        self.saveButton.setProperty(u"variant", u"primary")
+
+        self.horizontalLayout_2.addWidget(self.saveButton)
 
 
         self.verticalLayout.addLayout(self.horizontalLayout_2)
@@ -88,7 +99,7 @@ class Ui_ForbidWords(object):
         self.tagBox.setText(QCoreApplication.translate("ForbidWords", u"Tag\u5c4f\u853d", None))
         self.titleBox.setText(QCoreApplication.translate("ForbidWords", u"\u6807\u9898\u5c4f\u853d", None))
         self.editButton.setText(QCoreApplication.translate("ForbidWords", u"\u7f16\u8f91", None))
-        self.saveButton.setText(QCoreApplication.translate("ForbidWords", u"\u4fdd\u5b58", None))
         self.closeButton.setText(QCoreApplication.translate("ForbidWords", u"\u53d6\u6d88", None))
+        self.saveButton.setText(QCoreApplication.translate("ForbidWords", u"\u4fdd\u5b58", None))
     # retranslateUi
 

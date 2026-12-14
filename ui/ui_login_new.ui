@@ -872,8 +872,8 @@
                    <bold>false</bold>
                   </font>
                  </property>
-                 <property name="styleSheet">
-                  <string notr="true">color:rgb(255, 0, 0)</string>
+                 <property name="role" stdset="0">
+                  <string notr="true">danger</string>
                  </property>
                  <property name="text">
                   <string>未检测到系统代理</string>
@@ -1390,8 +1390,8 @@
               <layout class="QVBoxLayout" name="verticalLayout_2">
                <item>
                 <widget class="QLabel" name="label_25">
-                 <property name="styleSheet">
-                  <string notr="true">color:rgb(255, 0, 0)</string>
+                 <property name="role" stdset="0">
+                  <string notr="true">warning</string>
                  </property>
                  <property name="text">
                   <string>*使用代理时IP分流不生效，推荐开启ECH功能</string>

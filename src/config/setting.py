@@ -102,6 +102,7 @@ class Setting:
     Language = SettingValue("GeneraSetting", 0, False, ["Auto", "zh", "hk", "en"])  # ch-zh ch-hk eu
     ThemeIndex = SettingValue("GeneraSetting", 0, False, ["Auto", "dark", "light"])  #
     ThemeColorIndex = SettingValue("GeneraSetting", 1, False)  # 0:橙色, 1:粉色(默认)
+    DialogButtonStyle = SettingValue("GeneraSetting", 0, False, ["Auto", "win", "mac"])  # 0:跟随系统, 1:Windows(左确定右取消), 2:macOS(左取消右确定)
     LogIndex = SettingValue("GeneraSetting", 0, False, ["warn", "info", "debug"])  # Warn Info Debug
 
     LogDirPath = SettingValue("GeneraSetting", "", False)

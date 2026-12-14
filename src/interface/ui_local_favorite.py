@@ -56,6 +56,11 @@ class Ui_LocalFavorite(object):
 
         self.horizontalLayout_2.addWidget(self.lineEdit)
 
+        self.importButton = QPushButton(self.widget)
+        self.importButton.setObjectName(u"importButton")
+
+        self.horizontalLayout_2.addWidget(self.importButton)
+
 
         self.gridLayout_2.addWidget(self.widget, 0, 0, 1, 1)
 
@@ -93,11 +98,6 @@ class Ui_LocalFavorite(object):
         self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.horizontalLayout.addItem(self.horizontalSpacer)
-
-        self.importButton = QPushButton(LocalFavorite)
-        self.importButton.setObjectName(u"importButton")
-
-        self.horizontalLayout.addWidget(self.importButton)
 
         self.tipText = QLabel(LocalFavorite)
         self.tipText.setObjectName(u"tipText")
@@ -189,6 +189,7 @@ class Ui_LocalFavorite(object):
     def retranslateUi(self, LocalFavorite):
         LocalFavorite.setWindowTitle(QCoreApplication.translate("LocalFavorite", u"\u6536\u85cf", None))
         self.label.setText(QCoreApplication.translate("LocalFavorite", u"\u641c\u7d22\uff1a", None))
+        self.importButton.setText(QCoreApplication.translate("LocalFavorite", u"\u4ece\u6536\u85cf\u5bfc\u5165", None))
         self.msgLabel.setText("")
         self.sortKeyCombox.setItemText(0, QCoreApplication.translate("LocalFavorite", u"\u6536\u85cf\u65f6\u95f4", None))
         self.sortKeyCombox.setItemText(1, QCoreApplication.translate("LocalFavorite", u"\u66f4\u65b0\u65f6\u95f4", None))
@@ -201,7 +202,6 @@ class Ui_LocalFavorite(object):
         self.sortIdCombox.setItemText(0, QCoreApplication.translate("LocalFavorite", u"\u964d\u5e8f", None))
         self.sortIdCombox.setItemText(1, QCoreApplication.translate("LocalFavorite", u"\u5347\u5e8f", None))
 
-        self.importButton.setText(QCoreApplication.translate("LocalFavorite", u"\u4ece\u6536\u85cf\u5bfc\u5165", None))
         self.tipText.setText("")
         self.nums.setText(QCoreApplication.translate("LocalFavorite", u"\u6536\u85cf\u6570\uff1a", None))
         self.pages.setText(QCoreApplication.translate("LocalFavorite", u"\u9875", None))

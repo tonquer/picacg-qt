@@ -371,12 +371,14 @@ class ReadNewGraphics(QGraphicsView):
 
     def _default_bg(self) -> QColor:
         if Setting.ThemeIndex.autoValue == 1:
-            return QColor("#31363B")
+            return QColor("#181A1F")
         else:
-            return QColor("#F3F3F3")
+            return QColor("#F8F9FB")
 
     def update_backgroud(self):
         self.set_background(self._default_bg())
+        if getattr(self, "_scene", None) is not None:
+            self._scene.update()
 
     def set_background(self, color):
         """设置图片之外的空白区颜色（看漫画常用黑，看图片流常用白）。

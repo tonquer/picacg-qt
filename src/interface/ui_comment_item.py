@@ -55,7 +55,9 @@ class Ui_CommentItem(object):
 "}")
         self.gridLayout = QGridLayout(CommentItem)
         self.gridLayout.setObjectName(u"gridLayout")
+        self.gridLayout.setContentsMargins(10, 10, 10, 10)
         self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setSpacing(12)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.verticalLayout = QVBoxLayout()
         self.verticalLayout.setObjectName(u"verticalLayout")
@@ -93,17 +95,21 @@ class Ui_CommentItem(object):
 
         self.verticalLayout.addWidget(self.dateLabel)
 
+        self.avatarBottomSpacer = QSpacerItem(20, 4, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.verticalLayout.addItem(self.avatarBottomSpacer)
+
 
         self.horizontalLayout.addLayout(self.verticalLayout)
 
         self.verticalLayout_2 = QVBoxLayout()
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
         self.verticalLayout_3 = QVBoxLayout()
+        self.verticalLayout_3.setSpacing(6)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
         self.nameLabel = QLabel(CommentItem)
         self.nameLabel.setObjectName(u"nameLabel")
-        self.nameLabel.setMinimumSize(QSize(0, 20))
-        self.nameLabel.setMaximumSize(QSize(16777215, 20))
+        self.nameLabel.setMinimumSize(QSize(0, 22))
         self.nameLabel.setFont(font)
         self.nameLabel.setLayoutDirection(Qt.LeftToRight)
         self.nameLabel.setStyleSheet(u"")
@@ -115,15 +121,13 @@ class Ui_CommentItem(object):
         self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
         self.levelLabel = QLabel(CommentItem)
         self.levelLabel.setObjectName(u"levelLabel")
-        self.levelLabel.setMinimumSize(QSize(0, 20))
-        self.levelLabel.setMaximumSize(QSize(16777215, 20))
+        self.levelLabel.setMinimumSize(QSize(0, 22))
 
         self.horizontalLayout_4.addWidget(self.levelLabel)
 
         self.titleLabel = QLabel(CommentItem)
         self.titleLabel.setObjectName(u"titleLabel")
-        self.titleLabel.setMinimumSize(QSize(0, 20))
-        self.titleLabel.setMaximumSize(QSize(16777215, 20))
+        self.titleLabel.setMinimumSize(QSize(0, 22))
 
         self.horizontalLayout_4.addWidget(self.titleLabel)
 
@@ -141,9 +145,16 @@ class Ui_CommentItem(object):
 
         self.commentLabel = QLabel(CommentItem)
         self.commentLabel.setObjectName(u"commentLabel")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.commentLabel.sizePolicy().hasHeightForWidth())
+        self.commentLabel.setSizePolicy(sizePolicy)
         font1 = QFont()
         font1.setPointSize(12)
         self.commentLabel.setFont(font1)
+        self.commentLabel.setAlignment(Qt.AlignLeading|Qt.AlignLeft|Qt.AlignTop)
+        self.commentLabel.setWordWrap(True)
 
         self.verticalLayout_3.addWidget(self.commentLabel)
 
@@ -176,7 +187,9 @@ class Ui_CommentItem(object):
 
         self.linkLabel = QLabel(CommentItem)
         self.linkLabel.setObjectName(u"linkLabel")
-        self.linkLabel.setMaximumSize(QSize(16777215, 40))
+        sizePolicy.setHeightForWidth(self.linkLabel.sizePolicy().hasHeightForWidth())
+        self.linkLabel.setSizePolicy(sizePolicy)
+        self.linkLabel.setWordWrap(True)
 
         self.verticalLayout_2.addWidget(self.linkLabel)
 

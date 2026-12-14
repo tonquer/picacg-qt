@@ -512,7 +512,8 @@ class LocalFavoriteView(QtWidgets.QWidget, Ui_LocalFavorite, QtTaskBase):
         return
 
     def SetTipText(self, str):
-        self.tipText.setStyleSheet("background-color:transparent;color:{}".format("#d71345"))
+        self.tipText.setProperty("role", "danger")
+        self.tipText.setStyleSheet("background-color:transparent;color:{}".format(QtOwner().GetSemanticColor("danger")))
         self.tipText.setText(str)
 
     def SetEnable(self, enable):
