@@ -92,7 +92,8 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         self.sortCombox.setVisible(not isLocal)
         self.sortIdCombox.setVisible(isLocal)
         self.sortKeyCombox.setVisible(isLocal)
-        self.widget.setVisible(isLocal)
+        self.label.setEnabled(isLocal)
+        self.lineEdit.setEnabled(isLocal)
         return
 
     def UpdatePageNum(self, maxNum=0):

@@ -29,7 +29,48 @@ class Ui_Favorite(object):
             Favorite.setObjectName(u"Favorite")
         Favorite.resize(628, 334)
         self.gridLayout_2 = QGridLayout(Favorite)
+        self.gridLayout_2.setSpacing(10)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.gridLayout_2.setContentsMargins(12, 10, 12, 10)
+        self.widget = QFrame(Favorite)
+        self.widget.setObjectName(u"widget")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.widget.sizePolicy().hasHeightForWidth())
+        self.widget.setSizePolicy(sizePolicy)
+        self.widget.setProperty(u"role", u"card")
+        self.horizontalLayout_2 = QHBoxLayout(self.widget)
+        self.horizontalLayout_2.setSpacing(8)
+        self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
+        self.horizontalLayout_2.setContentsMargins(12, 10, 12, 10)
+        self.label = QLabel(self.widget)
+        self.label.setObjectName(u"label")
+        self.label.setProperty(u"role", u"muted")
+
+        self.horizontalLayout_2.addWidget(self.label)
+
+        self.lineEdit = QLineEdit(self.widget)
+        self.lineEdit.setObjectName(u"lineEdit")
+        self.lineEdit.setClearButtonEnabled(True)
+
+        self.horizontalLayout_2.addWidget(self.lineEdit)
+
+        self.label_2 = QLabel(self.widget)
+        self.label_2.setObjectName(u"label_2")
+        self.label_2.setProperty(u"role", u"muted")
+
+        self.horizontalLayout_2.addWidget(self.label_2)
+
+        self.localWidget = SwitchButton(self.widget)
+        self.localWidget.setObjectName(u"localWidget")
+        self.localWidget.setMinimumSize(QSize(75, 25))
+
+        self.horizontalLayout_2.addWidget(self.localWidget)
+
+
+        self.gridLayout_2.addWidget(self.widget, 0, 0, 1, 1)
+
         self.gridLayout_3 = QGridLayout()
         self.gridLayout_3.setObjectName(u"gridLayout_3")
         self.bookList = ComicListWidget(Favorite)
@@ -39,7 +80,7 @@ class Ui_Favorite(object):
         self.gridLayout_3.addWidget(self.bookList, 0, 0, 1, 1)
 
 
-        self.gridLayout_2.addLayout(self.gridLayout_3, 2, 0, 1, 1)
+        self.gridLayout_2.addLayout(self.gridLayout_3, 1, 0, 1, 1)
 
         self.gridLayout_4 = QGridLayout()
         self.gridLayout_4.setObjectName(u"gridLayout_4")
@@ -142,44 +183,7 @@ class Ui_Favorite(object):
         self.gridLayout_4.addLayout(self.horizontalLayout, 0, 0, 1, 1)
 
 
-        self.gridLayout_2.addLayout(self.gridLayout_4, 3, 0, 1, 1)
-
-        self.horizontalLayout_3 = QHBoxLayout()
-        self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
-        self.widget = QWidget(Favorite)
-        self.widget.setObjectName(u"widget")
-        self.horizontalLayout_2 = QHBoxLayout(self.widget)
-        self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
-        self.label = QLabel(self.widget)
-        self.label.setObjectName(u"label")
-
-        self.horizontalLayout_2.addWidget(self.label)
-
-        self.lineEdit = QLineEdit(self.widget)
-        self.lineEdit.setObjectName(u"lineEdit")
-
-        self.horizontalLayout_2.addWidget(self.lineEdit)
-
-
-        self.horizontalLayout_3.addWidget(self.widget)
-
-        self.horizontalSpacer_2 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_3.addItem(self.horizontalSpacer_2)
-
-        self.label_2 = QLabel(Favorite)
-        self.label_2.setObjectName(u"label_2")
-
-        self.horizontalLayout_3.addWidget(self.label_2)
-
-        self.localWidget = SwitchButton(Favorite)
-        self.localWidget.setObjectName(u"localWidget")
-        self.localWidget.setMinimumSize(QSize(75, 25))
-
-        self.horizontalLayout_3.addWidget(self.localWidget)
-
-
-        self.gridLayout_2.addLayout(self.horizontalLayout_3, 1, 0, 1, 1)
+        self.gridLayout_2.addLayout(self.gridLayout_4, 2, 0, 1, 1)
 
 
         self.retranslateUi(Favorite)
@@ -190,6 +194,8 @@ class Ui_Favorite(object):
 
     def retranslateUi(self, Favorite):
         Favorite.setWindowTitle(QCoreApplication.translate("Favorite", u"\u6536\u85cf", None))
+        self.label.setText(QCoreApplication.translate("Favorite", u"\u641c\u7d22\uff1a", None))
+        self.label_2.setText(QCoreApplication.translate("Favorite", u"\u662f\u5426\u672c\u5730\u5316\uff1a", None))
         self.sortKeyCombox.setItemText(0, QCoreApplication.translate("Favorite", u"\u6536\u85cf\u65f6\u95f4", None))
         self.sortKeyCombox.setItemText(1, QCoreApplication.translate("Favorite", u"\u66f4\u65b0\u65f6\u95f4", None))
         self.sortKeyCombox.setItemText(2, QCoreApplication.translate("Favorite", u"\u521b\u5efa\u65f6\u95f4", None))
@@ -213,7 +219,5 @@ class Ui_Favorite(object):
 #if QT_CONFIG(shortcut)
         self.jumpButton.setShortcut(QCoreApplication.translate("Favorite", u"Return", None))
 #endif // QT_CONFIG(shortcut)
-        self.label.setText(QCoreApplication.translate("Favorite", u"\u641c\u7d22\uff1a", None))
-        self.label_2.setText(QCoreApplication.translate("Favorite", u"\u662f\u5426\u672c\u5730\u5316\uff1a", None))
     # retranslateUi
 

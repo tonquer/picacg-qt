@@ -224,6 +224,7 @@ class SearchView(QWidget, Ui_Search, QtTaskBase):
             self.widget.setVisible(False)
             self.saveButton.setVisible(False)
             self.selectAllButton.setVisible(False)
+        self.searchWidget.updateGeometry()
         return
 
     def InitWord(self):

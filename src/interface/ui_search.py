@@ -29,7 +29,9 @@ class Ui_Search(object):
         Search.resize(740, 459)
         Search.setMinimumSize(QSize(80, 0))
         self.verticalLayout = QVBoxLayout(Search)
+        self.verticalLayout.setSpacing(10)
         self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setContentsMargins(12, 10, 12, 10)
         self.searchTab = QLabel(Search)
         self.searchTab.setObjectName(u"searchTab")
         self.searchTab.setEnabled(True)
@@ -37,17 +39,19 @@ class Ui_Search(object):
 
         self.verticalLayout.addWidget(self.searchTab)
 
-        self.searchWidget = QWidget(Search)
+        self.searchWidget = QFrame(Search)
         self.searchWidget.setObjectName(u"searchWidget")
+        self.searchWidget.setProperty(u"role", u"card")
         self.verticalLayout_3 = QVBoxLayout(self.searchWidget)
+        self.verticalLayout_3.setSpacing(8)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
-        self.verticalLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_3.setContentsMargins(12, 10, 12, 10)
         self.searchLayout = QHBoxLayout()
+        self.searchLayout.setSpacing(8)
         self.searchLayout.setObjectName(u"searchLayout")
         self.searchLabel1 = QLabel(self.searchWidget)
         self.searchLabel1.setObjectName(u"searchLabel1")
-        self.searchLabel1.setMinimumSize(QSize(60, 0))
-        self.searchLabel1.setMaximumSize(QSize(60, 40))
+        self.searchLabel1.setProperty(u"role", u"muted")
 
         self.searchLayout.addWidget(self.searchLabel1)
 
@@ -56,13 +60,13 @@ class Ui_Search(object):
         self.searchLabel.setMinimumSize(QSize(20, 0))
         self.searchLabel.setMaximumSize(QSize(20, 16777215))
         self.searchLabel.setToolTipDuration(-1)
-        self.searchLabel.setAlignment(Qt.AlignLeading|Qt.AlignLeft|Qt.AlignVCenter)
+        self.searchLabel.setAlignment(Qt.AlignCenter)
+        self.searchLabel.setProperty(u"role", u"helpIcon")
 
         self.searchLayout.addWidget(self.searchLabel)
 
         self.lineEdit = SearchLineEdit(self.searchWidget)
         self.lineEdit.setObjectName(u"lineEdit")
-        self.lineEdit.setMinimumSize(QSize(40, 40))
         self.lineEdit.setClearButtonEnabled(True)
 
         self.searchLayout.addWidget(self.lineEdit)
@@ -75,43 +79,44 @@ class Ui_Search(object):
 
         self.verticalLayout_3.addLayout(self.searchLayout)
 
-
-        self.verticalLayout.addWidget(self.searchWidget)
-
         self.horizontalLayout_4 = QHBoxLayout()
         self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
         self.verticalLayout_2 = QVBoxLayout()
+        self.verticalLayout_2.setSpacing(8)
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
         self.horizontalLayout_6 = QHBoxLayout()
+        self.horizontalLayout_6.setSpacing(8)
         self.horizontalLayout_6.setObjectName(u"horizontalLayout_6")
-        self.cateLabel = QLabel(Search)
+        self.cateLabel = QLabel(self.searchWidget)
         self.cateLabel.setObjectName(u"cateLabel")
-        self.cateLabel.setMinimumSize(QSize(80, 40))
+        self.cateLabel.setProperty(u"role", u"muted")
 
         self.horizontalLayout_6.addWidget(self.cateLabel)
 
-        self.unfoldButton = QPushButton(Search)
+        self.unfoldButton = QPushButton(self.searchWidget)
         self.unfoldButton.setObjectName(u"unfoldButton")
 
         self.horizontalLayout_6.addWidget(self.unfoldButton)
 
-        self.selectAllButton = QPushButton(Search)
+        self.selectAllButton = QPushButton(self.searchWidget)
         self.selectAllButton.setObjectName(u"selectAllButton")
 
         self.horizontalLayout_6.addWidget(self.selectAllButton)
 
-        self.saveButton = QPushButton(Search)
+        self.saveButton = QPushButton(self.searchWidget)
         self.saveButton.setObjectName(u"saveButton")
 
         self.horizontalLayout_6.addWidget(self.saveButton)
 
-        self.categoryNum = QLabel(Search)
+        self.categoryNum = QLabel(self.searchWidget)
         self.categoryNum.setObjectName(u"categoryNum")
+        self.categoryNum.setProperty(u"role", u"muted")
 
         self.horizontalLayout_6.addWidget(self.categoryNum)
 
-        self.hideLabel = QLabel(Search)
+        self.hideLabel = QLabel(self.searchWidget)
         self.hideLabel.setObjectName(u"hideLabel")
+        self.hideLabel.setProperty(u"role", u"muted")
 
         self.horizontalLayout_6.addWidget(self.hideLabel)
 
@@ -122,8 +127,9 @@ class Ui_Search(object):
 
         self.verticalLayout_2.addLayout(self.horizontalLayout_6)
 
-        self.widget = QWidget(Search)
+        self.widget = QWidget(self.searchWidget)
         self.widget.setObjectName(u"widget")
+        self.widget.setStyleSheet(u"QWidget#widget { background: transparent; border: none; }")
 
         self.verticalLayout_2.addWidget(self.widget)
 
@@ -131,7 +137,10 @@ class Ui_Search(object):
         self.horizontalLayout_4.addLayout(self.verticalLayout_2)
 
 
-        self.verticalLayout.addLayout(self.horizontalLayout_4)
+        self.verticalLayout_3.addLayout(self.horizontalLayout_4)
+
+
+        self.verticalLayout.addWidget(self.searchWidget)
 
         self.bookList = ComicListWidget(Search)
         self.bookList.setObjectName(u"bookList")

@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.modules.setdefault("images_rc", ModuleType("images_rc"))
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame
 
 from component.list.base_list_widget import BaseListWidget
 from qt_owner import QtOwner
@@ -21,6 +21,7 @@ from server.book_query import BookQuery, FavoriteQuery, books_by_ids_statement, 
 from server.sql_server import DbBook as CompatibilityDbBook, SqlServer
 from tools.page_result import PageRequest, PageResult
 from tools.status import Status
+from view.search.search_view import SearchView
 from view.user.favorite_view import FavoriteView
 from view.user.local_favorite_db import LocalFavoriteItem
 from tests import test_tasks
@@ -207,6 +208,64 @@ class OnlineFavoritePaginationTests(unittest.TestCase):
             self.assertFalse(view.bookList.isLoadingPage)
             view.bookList.RequestNextPage()
             self.assertEqual(requests[-1][0], 3)
+
+
+class SearchAndFavoriteBarUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_favorite_search_bar_card_and_disabled_when_not_local(self):
+        with patch.object(BaseListWidget, "ClearTask"):
+            view = FavoriteView()
+            self.addCleanup(view.close)
+            self.assertIsInstance(view.widget, QFrame)
+            self.assertEqual(view.widget.property("role"), "card")
+            self.assertEqual(view.label.property("role"), "muted")
+            self.assertEqual(view.label_2.property("role"), "muted")
+            self.assertTrue(view.lineEdit.isClearButtonEnabled())
+
+            view.SetLocal(False)
+            self.assertFalse(view.widget.isHidden())
+            self.assertFalse(view.lineEdit.isEnabled())
+            self.assertFalse(view.label.isEnabled())
+            self.assertTrue(view.localWidget.isEnabled())
+
+            view.SetLocal(True)
+            self.assertFalse(view.widget.isHidden())
+            self.assertTrue(view.lineEdit.isEnabled())
+            self.assertTrue(view.label.isEnabled())
+            self.assertTrue(view.localWidget.isEnabled())
+
+    def test_search_bar_card_style_and_expand_collapse(self):
+        with patch.object(BaseListWidget, "ClearTask"):
+            view = SearchView()
+            self.addCleanup(view.close)
+            self.assertIsInstance(view.searchWidget, QFrame)
+            self.assertEqual(view.searchWidget.property("role"), "card")
+            self.assertEqual(view.searchLabel1.property("role"), "muted")
+            self.assertEqual(view.searchLabel.property("role"), "helpIcon")
+            self.assertEqual(view.cateLabel.property("role"), "muted")
+            self.assertTrue(view.lineEdit.isClearButtonEnabled())
+            self.assertIs(view.cateLabel.parentWidget(), view.searchWidget)
+            self.assertIs(view.widget.parentWidget(), view.searchWidget)
+
+            view.resize(900, 600)
+            view.show()
+            self.app.processEvents()
+            collapsed_height = view.searchWidget.height()
+            self.assertLess(collapsed_height, view.bookList.height())
+
+            view.CheckShowWidget()
+            self.app.processEvents()
+            expanded_height = view.searchWidget.height()
+            self.assertFalse(view.widget.isHidden())
+            self.assertGreater(expanded_height, collapsed_height)
+
+            view.CheckShowWidget()
+            self.app.processEvents()
+            self.assertTrue(view.widget.isHidden())
+            self.assertEqual(view.searchWidget.height(), collapsed_height)
 
 
 if __name__ == "__main__":
