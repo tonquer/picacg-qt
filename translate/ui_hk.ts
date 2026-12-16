@@ -2,6 +2,114 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_HK" sourcelanguage="zh_CN">
 <context>
+    <name>AuthorUpdate</name>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="14"/>
+        <source>作者更新</source>
+        <translation>作者更新</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="67"/>
+        <source>搜索：</source>
+        <translation>搜索：</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="80"/>
+        <source>搜索作者 / 标题 / 分类…</source>
+        <translation>搜索作者 / 標題 / 分類…</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="87"/>
+        <source>刷新</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="101"/>
+        <source>作者过滤：</source>
+        <translation>作者過濾：</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="111"/>
+        <source>展开</source>
+        <translation>展開</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="118"/>
+        <source>全选</source>
+        <translation>全選</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="125"/>
+        <source>确定</source>
+        <translation>確定</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="268"/>
+        <source>检测收藏上限：</source>
+        <translation>檢測收藏上限：</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="287"/>
+        <source> 页</source>
+        <translation> 頁</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="306"/>
+        <source>检测作者上限：</source>
+        <translation>檢測作者上限：</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="325"/>
+        <source> 位</source>
+        <translation> 位</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="227"/>
+        <source>最近7天</source>
+        <translation>最近7天</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="232"/>
+        <source>最近30天</source>
+        <translation>最近30天</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="237"/>
+        <source>最近90天</source>
+        <translation>最近90天</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="242"/>
+        <source>全部</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="284"/>
+        <source>非本地模式下最多读取的云端收藏页数（每页 20 本），修改后点刷新生效</source>
+        <translation>非本地模式下最多讀取的雲端收藏頁數（每頁 20 本），修改後點刷新生效</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="322"/>
+        <source>非本地模式下最多检测的作者数量（优先按收藏数与近期收藏排序），修改后点刷新生效</source>
+        <translation>非本地模式下最多檢測的作者數量（優先按收藏數與近期收藏排序），修改後點刷新生效</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="347"/>
+        <source>隐藏已收藏</source>
+        <translation>隱藏已收藏</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="373"/>
+        <source>页</source>
+        <translation>頁</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="416"/>
+        <source>跳转</source>
+        <translation>跳轉</translation>
+    </message>
+</context>
+<context>
     <name>BatchSrTool</name>
     <message>
         <location filename="../ui/ui_batch_sr.ui" line="14"/>

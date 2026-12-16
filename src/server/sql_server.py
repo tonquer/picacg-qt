@@ -21,7 +21,8 @@ from tools.status import Status
 from tools.tool import time_me
 # 保留 DbBook 的旧导入路径和历史序列化兼容性。
 from server.book_mapping import DbBook, book_projection, books_from_cursor
-from server.book_query import BookQuery, SqlStatement, books_by_ids_statement, execute_statement
+from server.book_query import BookQuery, SqlStatement, books_by_ids_statement, execute_statement, normalize_author
+from tools.langconv import ToZhHans
 from tools.page_result import PageRequest, PageResult
 
 
@@ -42,6 +43,7 @@ class SqlServer(Singleton):
     TaskTypeSelectBookPage = 108  # 查询书籍与分页总数
 
     TaskTypeSelectBookAllIds = 109  # 获取所有bookIds
+    TaskTypeSelectAuthorUpdates = 110  # 按关注作者查询本地书库作品
     TaskTypeUpdateBook = 2
     TaskTypeUpdateFavorite = 3
     TaskTypeClose = 4
@@ -176,6 +178,8 @@ class SqlServer(Singleton):
                                 result = self._UpdateBookInfo(conn, data, backId)
                             elif taskType == self.TaskTypeSelectBookAllIds:
                                 result = self._SelectBookAllIds(conn)
+                            elif taskType == self.TaskTypeSelectAuthorUpdates:
+                                result = self._SelectAuthorUpdates(conn, data, backId)
                         response = pickle.dumps(result)
                     except Exception as es:
                         Log.Error(es)
@@ -190,6 +194,12 @@ class SqlServer(Singleton):
                 cache = getattr(self, "_shareIdCache", None)
                 if isinstance(cache, dict):
                     cache.pop(conn, None)
+                authorCache = getattr(self, "_authorNormCache", None)
+                if isinstance(authorCache, dict):
+                    authorCache.pop(conn, None)
+                snapCache = getattr(self, "_authorSnapshotCache", None)
+                if isinstance(snapCache, dict):
+                    snapCache.pop(conn, None)
                 try:
                     conn.close()
                 except Exception as es:
@@ -291,6 +301,252 @@ class SqlServer(Singleton):
             cur.execute("select id, sortId from favorite where user = ?", (Setting.UserId.value,))
             return [(data[0], data[1]) for data in cur.fetchall()]
 
+    def _GetRawAuthorNormCache(self, conn):
+        cache = getattr(self, "_authorNormCache", None)
+        if cache is None:
+            cache = {}
+            self._authorNormCache = cache
+        normMap = cache.get(conn)
+        if normMap is None:
+            normMap = {}
+            cache[conn] = normMap
+        return normMap
+
+    @staticmethod
+    def _NormAuthorCached(rawAuthor, normMap):
+        if not rawAuthor:
+            return ""
+        key = normMap.get(rawAuthor)
+        if key is None:
+            key = normalize_author(rawAuthor)
+            normMap[rawAuthor] = key
+        return key
+
+    @staticmethod
+    def _MatchesAuthorSearch(authorDisplay, rawAuthor, title, title2, categories, tags, keywords):
+        haystack = " ".join(
+            str(part) for part in (authorDisplay, rawAuthor, title, title2, categories, tags) if part
+        )
+        if not haystack:
+            return False
+        try:
+            haystack = ToZhHans(haystack)
+        except Exception:
+            pass
+        haystack = haystack.lower()
+        return all(word in haystack for word in keywords)
+
+    def _SelectAuthorUpdates(self, conn, data, backId):
+        payload = data if isinstance(data, dict) else {}
+        normMap = self._GetRawAuthorNormCache(conn)
+        snapCache = getattr(self, "_authorSnapshotCache", None)
+        if snapCache is None:
+            snapCache = {}
+            self._authorSnapshotCache = snapCache
+
+        useSnapshot = bool(payload.get("use_cached_snapshot"))
+        cachedSnap = snapCache.get(conn) if useSnapshot else None
+        if useSnapshot and cachedSnap is None:
+            return {"snapshot_expired": True}
+        if cachedSnap is not None:
+            authors, favoriteIds, dbFavCount = cachedSnap
+        else:
+            authors = {}
+            for rawKey, rawName in (payload.get("authors") or {}).items():
+                key = self._NormAuthorCached(rawName or rawKey, normMap)
+                if key and key not in authors:
+                    authors[key] = str(rawName or rawKey).strip()
+            favoriteIds = {str(bookId) for bookId in (payload.get("favorite_ids") or ()) if bookId}
+            dbFavCount = 0
+
+            dbFavUser = payload.get("db_favorite_user") or ""
+            if dbFavUser:
+                try:
+                    with closing(conn.execute(
+                        "SELECT f.id, b.author FROM favorite f LEFT JOIN book b ON f.id = b.id "
+                        "WHERE f.user = ? ORDER BY f.sortId DESC",
+                        (dbFavUser,),
+                    )) as cur:
+                        for bookId, author in cur.fetchall():
+                            dbFavCount += 1
+                            if bookId:
+                                favoriteIds.add(str(bookId))
+                            key = self._NormAuthorCached(author, normMap)
+                            if key and key not in authors:
+                                authors[key] = author.strip()
+                except sqlite3.OperationalError as es:
+                    Log.Warn("db: select favorite authors skipped: {}".format(es))
+
+            missingIds = [str(bookId) for bookId in (payload.get("missing_author_ids") or ()) if bookId]
+            for i in range(0, len(missingIds), 500):
+                chunk = missingIds[i:i + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                with closing(conn.execute(
+                    "SELECT id, author FROM book WHERE id IN ({})".format(placeholders),
+                    tuple(chunk),
+                )) as cur:
+                    for _, author in cur.fetchall():
+                        key = self._NormAuthorCached(author, normMap)
+                        if key and key not in authors:
+                            authors[key] = author.strip()
+
+            snapCache[conn] = (authors, favoriteIds, dbFavCount)
+
+        page = max(1, int(payload.get("page") or 1))
+        pageSize = int(payload.get("page_size", 40))
+        minIso = str(payload.get("min_iso") or "")
+        newSinceIso = str(payload.get("new_since_iso") or "")
+        hideFavorite = bool(payload.get("hide_favorite"))
+        searchKeywords = [str(w).lower() for w in (payload.get("search_keywords") or ()) if w]
+        selectedAuthors = {str(k) for k in (payload.get("selected_authors") or ()) if k}
+        facetLimit = max(0, int(payload.get("facet_limit", 150)))
+        includeMeta = bool(payload.get("include_meta"))
+
+        if not authors:
+            res = {
+                "books": [],
+                "book_authors": {},
+                "book_is_fav": set(),
+                "book_is_new": set(),
+                "total": 0,
+                "new_count": 0,
+                "page": 1,
+                "pages": 1,
+                "author_total": 0,
+                "author_facets": [],
+                "author_facet_total": 0,
+                "db_favorite_count": dbFavCount,
+            }
+            if includeMeta:
+                res["authors"] = authors
+                res["favorite_ids"] = favoriteIds
+            return res
+
+        # 轻量化筛选与排序：先只读取关键列，最后仅对当前页的 <= pageSize 本书拉取完整 DbBook
+        whereClauses = ["author IS NOT NULL", "author != ''"]
+        params = []
+        if minIso:
+            whereClauses.append("(updated_at >= ? OR ((updated_at IS NULL OR updated_at = '') AND created_at >= ?))")
+            params.extend((minIso, minIso))
+
+        if searchKeywords:
+            selectCols = "id, author, updated_at, created_at, title, title2, categories, tags"
+        else:
+            selectCols = "id, author, updated_at, created_at"
+
+        sql = "SELECT {} FROM book WHERE {}".format(selectCols, " AND ".join(whereClauses))
+        matched = []
+        facetStats = {}  # key -> [displayName, count, latestIso]
+        newCount = 0
+        with closing(conn.execute(sql, tuple(params))) as cur:
+            for row in cur:
+                bookId = row[0]
+                if not bookId:
+                    continue
+                bid = str(bookId)
+                if hideFavorite and bid in favoriteIds:
+                    continue
+                rawAuthor = row[1]
+                key = self._NormAuthorCached(rawAuthor, normMap)
+                authorDisplay = authors.get(key)
+                if authorDisplay is None:
+                    continue
+                if searchKeywords:
+                    if not self._MatchesAuthorSearch(
+                        authorDisplay, rawAuthor, row[4], row[5], row[6], row[7], searchKeywords
+                    ):
+                        continue
+                sortIso = (row[2] or row[3] or "")
+                stat = facetStats.get(key)
+                if stat is None:
+                    facetStats[key] = [authorDisplay, 1, sortIso]
+                else:
+                    stat[1] += 1
+                    if sortIso > stat[2]:
+                        stat[2] = sortIso
+                if selectedAuthors and key not in selectedAuthors:
+                    continue
+                isNew = bool(newSinceIso and sortIso and sortIso[:19] > newSinceIso)
+                if isNew:
+                    newCount += 1
+                matched.append((sortIso, bid, authorDisplay, isNew))
+
+        sortedFacets = sorted(
+            facetStats.items(),
+            key=lambda kv: (kv[1][2], kv[1][1], kv[1][0]),
+            reverse=True,
+        )
+        facetTotal = len(sortedFacets)
+        topFacets = sortedFacets[:facetLimit] if facetLimit else sortedFacets
+        if selectedAuthors and facetLimit:
+            shownKeys = {k for k, _ in topFacets}
+            for k, info in sortedFacets[facetLimit:]:
+                if k in selectedAuthors and k not in shownKeys:
+                    topFacets.append((k, info))
+                    shownKeys.add(k)
+        authorFacets = [(k, info[0], info[1]) for k, info in topFacets]
+
+        matched.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        total = len(matched)
+        if pageSize > 0:
+            totalPages = max(1, (total + pageSize - 1) // pageSize)
+            page = min(page, totalPages)
+            start = (page - 1) * pageSize
+            pageSlice = matched[start:start + pageSize]
+        else:
+            totalPages = 1
+            page = 1
+            pageSlice = matched
+
+        pageBooks = []
+        bookAuthors = {}
+        bookIsFav = set()
+        bookIsNew = set()
+        if pageSlice:
+            pageIds = [item[1] for item in pageSlice]
+            hasShareId = self._HasShareId(conn)
+            projection = book_projection(hasShareId)
+            booksById = {}
+            for i in range(0, len(pageIds), 500):
+                chunk = pageIds[i:i + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                stmt = SqlStatement(
+                    "SELECT {} FROM book WHERE id IN ({})".format(projection, placeholders),
+                    tuple(chunk),
+                )
+                with closing(execute_statement(conn, stmt)) as cur:
+                    for book in books_from_cursor(cur):
+                        booksById[str(book.id)] = book
+            for _, bid, authorDisplay, isNew in pageSlice:
+                book = booksById.get(bid)
+                if book is None:
+                    continue
+                pageBooks.append(book)
+                bookAuthors[bid] = authorDisplay
+                if bid in favoriteIds:
+                    bookIsFav.add(bid)
+                if isNew:
+                    bookIsNew.add(bid)
+
+        res = {
+            "books": pageBooks,
+            "book_authors": bookAuthors,
+            "book_is_fav": bookIsFav,
+            "book_is_new": bookIsNew,
+            "total": total,
+            "new_count": newCount,
+            "page": page,
+            "pages": totalPages,
+            "author_total": len(authors),
+            "author_facets": authorFacets,
+            "author_facet_total": facetTotal,
+            "db_favorite_count": dbFavCount,
+        }
+        if includeMeta:
+            res["authors"] = authors
+            res["favorite_ids"] = favoriteIds
+        return res
+
     def _SelectCacheBook(self, conn, bookId, backId):
         hasShareId = self._HasShareId(conn)
         if isinstance(bookId, int) and not hasShareId:
@@ -370,6 +626,12 @@ class SqlServer(Singleton):
                 )
 
                 Log.Info("db: update database, len:{}, version:{}, tick:{} ".format(len(addData), tick, version))
+        authorCache = getattr(self, "_authorNormCache", None)
+        if isinstance(authorCache, dict):
+            authorCache.pop(conn, None)
+        snapCache = getattr(self, "_authorSnapshotCache", None)
+        if isinstance(snapCache, dict):
+            snapCache.pop(conn, None)
         return {"st": Status.Ok}
 
     def _UpdateFavorite(self, conn, addData, backId):

@@ -4,7 +4,7 @@ from contextlib import closing
 
 from config.setting import Setting
 from server.book_mapping import DbBook, book_from_row
-from server.book_query import FavoriteQuery
+from server.book_query import FavoriteQuery, normalize_author
 from server.state_db import AsyncSqliteDb
 from tools.book import Book
 from tools.langconv import ToZhHans
@@ -165,6 +165,40 @@ class LocalFavoriteDb(AsyncSqliteDb):
 
     def LoadMetaAsync(self, callback, errorCallback=None):
         self.Submit(self._LoadMetaImpl, callback=callback, errorCallback=errorCallback)
+
+    @staticmethod
+    def _LoadAuthorSummaryImpl(conn):
+        favoriteIds = set()
+        authors = {}
+        authorCount = {}
+        authorOrder = {}
+        missingAuthorIds = set()
+        with closing(conn.execute("SELECT bookId, author FROM favorite ORDER BY tick DESC")) as cur:
+            for bookId, author in cur:
+                bid = str(bookId) if bookId is not None else ""
+                if bid:
+                    favoriteIds.add(bid)
+                key = normalize_author(author)
+                if key:
+                    if key not in authors:
+                        authors[key] = author.strip()
+                        authorOrder[key] = len(authorOrder)
+                    authorCount[key] = authorCount.get(key, 0) + 1
+                elif bid:
+                    missingAuthorIds.add(bid)
+        return {
+            "favorite_ids": favoriteIds,
+            "authors": authors,
+            "author_count": authorCount,
+            "author_order": authorOrder,
+            "missing_author_ids": missingAuthorIds,
+        }
+
+    def LoadAuthorSummary(self):
+        return self.RunSync(self._LoadAuthorSummaryImpl)
+
+    def LoadAuthorSummaryAsync(self, callback, errorCallback=None):
+        self.Submit(self._LoadAuthorSummaryImpl, callback=callback, errorCallback=errorCallback)
 
     @staticmethod
     def _DelFavoritesImpl(conn, bookIds):

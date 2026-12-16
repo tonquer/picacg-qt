@@ -2,6 +2,114 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US" sourcelanguage="zh_CN">
 <context>
+    <name>AuthorUpdate</name>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="14"/>
+        <source>作者更新</source>
+        <translation>Author Updates</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="67"/>
+        <source>搜索：</source>
+        <translation>Search:</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="80"/>
+        <source>搜索作者 / 标题 / 分类…</source>
+        <translation>Search author / title / category...</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="87"/>
+        <source>刷新</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="101"/>
+        <source>作者过滤：</source>
+        <translation>Author filter:</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="111"/>
+        <source>展开</source>
+        <translation>Expand</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="118"/>
+        <source>全选</source>
+        <translation>Select All</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="125"/>
+        <source>确定</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="268"/>
+        <source>检测收藏上限：</source>
+        <translation>Max favorite pages:</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="287"/>
+        <source> 页</source>
+        <translation> pages</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="306"/>
+        <source>检测作者上限：</source>
+        <translation>Max authors:</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="325"/>
+        <source> 位</source>
+        <translation> authors</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="227"/>
+        <source>最近7天</source>
+        <translation>Last 7 days</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="232"/>
+        <source>最近30天</source>
+        <translation>Last 30 days</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="237"/>
+        <source>最近90天</source>
+        <translation>Last 90 days</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="242"/>
+        <source>全部</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="284"/>
+        <source>非本地模式下最多读取的云端收藏页数（每页 20 本），修改后点刷新生效</source>
+        <translation>Max cloud favorite pages to fetch in online mode (20 comics per page); click Refresh to apply</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="322"/>
+        <source>非本地模式下最多检测的作者数量（优先按收藏数与近期收藏排序），修改后点刷新生效</source>
+        <translation>Max authors to check in online mode (prioritized by favorite count and recency); click Refresh to apply</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="347"/>
+        <source>隐藏已收藏</source>
+        <translation>Hide favorited</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="373"/>
+        <source>页</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <location filename="../ui/ui_author_update.ui" line="416"/>
+        <source>跳转</source>
+        <translation>Go</translation>
+    </message>
+</context>
+<context>
     <name>BatchSrTool</name>
     <message>
         <location filename="../ui/ui_batch_sr.ui" line="14"/>

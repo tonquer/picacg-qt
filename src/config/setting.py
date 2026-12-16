@@ -249,6 +249,8 @@ class Setting:
     IsSkipPic = SettingValue("Other", 0, False)
     IsOpenLocalFavorite = SettingValue("Other", False, False)
     AuthorUpdateLastTick = SettingValue("Other", 0, False)   # 作者更新页上次检查完成的时间
+    AuthorUpdateMaxFavPages = SettingValue("Other", 20, False)  # 作者更新页非本地模式云端收藏最多读取页数
+    AuthorUpdateMaxAuthors = SettingValue("Other", 50, False)   # 作者更新页非本地模式最多检测作者数
     IsOpenLocal = SettingValue("Other", True, False)
 
     @staticmethod

@@ -14,6 +14,26 @@ SEARCH_FIELDS = {
     "categories": ("categories",),
     "creator": ("creator",),
 }
+IGNORED_AUTHORS = frozenset({
+    "无", "未知", "不明", "佚名", "n/a", "none", "unknown", "null", "-", "—",
+})
+
+
+def normalize_author(name):
+    """作者名归一化：去空白、转简体、小写；无效占位作者返回空字符串。"""
+    if not isinstance(name, str):
+        return ""
+    name = name.strip()
+    if not name:
+        return ""
+    try:
+        name = ToZhHans(name)
+    except Exception:
+        pass
+    key = name.lower()
+    if key in IGNORED_AUTHORS:
+        return ""
+    return key
 SORT_FIELDS = ("updated_at", "created_at", "totalLikes", "totalViews", "epsCount", "pages", "book.id")
 
 FAVORITE_SORT_FIELDS = ("favorite.sortId", "updated_at", "created_at", "totalLikes", "totalViews", "epsCount", "pages", "book.id")
