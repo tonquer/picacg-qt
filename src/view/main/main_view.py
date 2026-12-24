@@ -252,6 +252,7 @@ class MainView(Main, QtTaskBase):
         Server().Init()
         if config.CanWaifu2x:
             from sr_vulkan import sr_vulkan as sr
+            from tools.sr_models import SrModelManager
             stat = sr.init()
             if os.environ.get("PYCHARM_HOSTED") == "1":
                 sr.setDebug(True)
@@ -270,11 +271,12 @@ class MainView(Main, QtTaskBase):
             if not gpuInfo:
                 gpuInfo = []
             self.settingView.SetGpuInfos(gpuInfo, cpuNum)
-            if Setting.ProcThreadNum.GetIndexV()> 0:
+            _, effectiveModelPath = SrModelManager.ApplyModelPath()
+            if Setting.ProcThreadNum.GetIndexV() > 0:
                 procNum = max(1, Setting.ProcThreadNum.GetIndexV())
                 encodeThread = max(1, Setting.ProcThreadNum.GetIndexV())
                 decodeThread = max(1, Setting.ProcThreadNum.GetIndexV())
-                sr.setThreadNum(decodeThread, encodeThread, procNum)
+                sr.setThreadNum(decodeThread, procNum, encodeThread)
 
             # if not gpuInfo or (gpuInfo and config.Encode < 0) or (gpuInfo and config.Encode >= len(gpuInfo)):
             #     config.Encode = 0
@@ -285,9 +287,12 @@ class MainView(Main, QtTaskBase):
             version = sr.getVersion()
             config.Waifu2xVersion = version
             self.helpView.waifu2x.setText(config.Waifu2xVersion)
+            self.settingView.UpdateSrModelPathStatus()
+            availModels, totalModels = SrModelManager.CountAvailableModels()
             import sys, os
-            Log.Warn("Waifu2x init:{}, encode:{}, version:{}, code:{}, cpuNum:{}/{}, gpuNum:{}, gpuList:{}".format(
-                stat, config.Encode, version, sts, config.UseCpuNum, cpuNum, gpuNum, gpuInfo
+            Log.Warn("Waifu2x init:{}, encode:{}, version:{}, code:{}, cpuNum:{}/{}, gpuNum:{}, gpuList:{}, modelPath:'{}', models:{}/{}".format(
+                stat, config.Encode, version, sts, config.UseCpuNum, cpuNum, gpuNum, gpuInfo,
+                effectiveModelPath or "<default>", availModels, totalModels
             ))
 
         else:

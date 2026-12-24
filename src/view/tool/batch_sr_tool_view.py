@@ -128,8 +128,8 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         QtOwner().OpenSrSelectModel(modelName, self.CheckOpenSrSelectCoverBack)
 
     def CheckOpenSrSelectCoverBack(self, modelName):
-        self.coverModelName.setText(ToolUtil.GetShowModelName(modelName))
-        self.coverModelName.setToolTip(modelName)
+        from tools.sr_models import SrModelManager
+        SrModelManager.SetModelButtonText(self.coverModelName, modelName, fallback_width=200)
         Setting.BatchSrModelName.SetValue(modelName)
         return modelName
 
@@ -143,11 +143,11 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
             self.LineEditEvent(Setting.BatchSrExportDir, self.exportDir)
 
     def retranslateUi(self, SettingNew):
+        from tools.sr_models import SrModelManager
         oldModel = self.coverModelName.toolTip()
         Ui_BatchSrTool.retranslateUi(self, SettingNew)
         if oldModel:
-            self.coverModelName.setText(ToolUtil.GetShowModelName(oldModel))
-            self.coverModelName.setToolTip(oldModel)
+            SrModelManager.SetModelButtonText(self.coverModelName, oldModel, fallback_width=200)
 
     def SwitchCurrent(self, **kwargs):
         refresh = kwargs.get("refresh")
@@ -184,8 +184,8 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         self.inputDir.setText(self.inputDirPath)
         fmtIdx = self.fmtBox.findData(Setting.BatchSrFmt.value)
         self.fmtBox.setCurrentIndex(fmtIdx if fmtIdx >= 0 else 0)
-        self.coverModelName.setText(ToolUtil.GetShowModelName(Setting.BatchSrModelName.value))
-        self.coverModelName.setToolTip(Setting.BatchSrModelName.value)
+        from tools.sr_models import SrModelManager
+        SrModelManager.SetModelButtonText(self.coverModelName, Setting.BatchSrModelName.value, fallback_width=200)
         self.coverScale.setValue(Setting.BatchSrScale.value)
 
         if self.curState == self.StartImport:
@@ -385,6 +385,11 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         if self.curState == self.StartConvert:
             self.PauseItemConvert()
         else:
+            from tools.sr_models import SrModelManager
+            _, errMsg = SrModelManager.ValidateModelForRun(Setting.BatchSrModelName.value)
+            if errMsg:
+                QtOwner().ShowError(errMsg)
+                return
             self.SwitchState(self.StartConvert)
             if not self.timer.isActive():
                 self.timer.start()
@@ -496,7 +501,7 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         self.db.AddBatchSrItemAsync(task)
         return
 
-    def StartItemConvertBack(self, data, st, index, tick):
+    def StartItemConvertBack(self, data, st, index, tick, modelIndex=0):
         if index not in self.allItem:
             return
         task = self.allItem.get(index)

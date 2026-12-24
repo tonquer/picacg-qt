@@ -37,7 +37,7 @@
      <item>
       <widget class="QRadioButton" name="showWaifu2x">
        <property name="text">
-        <string>只显示Waifu2x</string>
+        <string>只显示超分</string>
        </property>
       </widget>
      </item>

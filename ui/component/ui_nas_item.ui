@@ -64,7 +64,7 @@
      <item>
       <widget class="QLabel" name="waifu2x">
        <property name="text">
-        <string>waifu2x</string>
+        <string>超分</string>
        </property>
       </widget>
      </item>

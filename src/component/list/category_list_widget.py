@@ -138,7 +138,7 @@ class CategoryListWidget(BaseListWidget):
             widget.SetPicture(widget.picData)
             self.ConvertQImage(widget, widget.picData, indexModel)
 
-    def Waifu2xPictureBack(self, data, waifuId, indexModel, tick):
+    def Waifu2xPictureBack(self, data, waifuId, indexModel, tick, modelIndex=0):
         widget = self.indexWidget(indexModel)
         if data and widget:
             assert isinstance(widget, ComicItemWidget)

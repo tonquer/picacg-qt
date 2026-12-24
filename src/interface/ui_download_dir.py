@@ -198,7 +198,7 @@ class Ui_DownloadDir(object):
         self.cacheDir.setText("")
         self.label_7.setText(QCoreApplication.translate("DownloadDir", u"\u804a\u5929:", None))
         self.chatDir.setText("")
-        self.label_4.setText(QCoreApplication.translate("DownloadDir", u"waifu2x\u7f13\u5b58:", None))
+        self.label_4.setText(QCoreApplication.translate("DownloadDir", u"\u8d85\u5206\u7f13\u5b58:", None))
         self.waifu2xDir.setText("")
         self.openMemBox.setText(QCoreApplication.translate("DownloadDir", u"\u5f00\u542f\u5185\u5b58\u7f13\u5b58", None))
         self.label_6.setText(QCoreApplication.translate("DownloadDir", u"\u5927\u5c0f(MB)\uff1a", None))

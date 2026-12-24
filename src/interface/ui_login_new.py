@@ -660,6 +660,16 @@ class Ui_LoginNew(object):
 
         self.horizontalLayout_23.addWidget(self.dohBox)
 
+        self.dohIpv6Box = QCheckBox(self.scrollAreaWidgetContents_3)
+        self.dohIpv6Box.setObjectName(u"dohIpv6Box")
+        self.dohIpv6Box.setChecked(False)
+
+        self.horizontalLayout_23.addWidget(self.dohIpv6Box)
+
+        self.horizontalSpacer_doh = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_23.addItem(self.horizontalSpacer_doh)
+
 
         self.verticalLayout_10.addLayout(self.horizontalLayout_23)
 
@@ -1043,7 +1053,8 @@ class Ui_LoginNew(object):
         QWidget.setTabOrder(self.apiTimeout, self.imgTimeout)
         QWidget.setTabOrder(self.imgTimeout, self.echBox)
         QWidget.setTabOrder(self.echBox, self.dohBox)
-        QWidget.setTabOrder(self.dohBox, self.dohLine)
+        QWidget.setTabOrder(self.dohBox, self.dohIpv6Box)
+        QWidget.setTabOrder(self.dohIpv6Box, self.dohLine)
         QWidget.setTabOrder(self.dohLine, self.dohTool)
         QWidget.setTabOrder(self.dohTool, self.testSpeedButton)
         QWidget.setTabOrder(self.testSpeedButton, self.radioButton_3)
@@ -1133,6 +1144,7 @@ class Ui_LoginNew(object):
         self.echBox.setText(QCoreApplication.translate("LoginNew", u"\u542f\u7528ECH\uff08Encrypted Client Hello\uff09", None))
         self.echTick.setText("")
         self.dohBox.setText(QCoreApplication.translate("LoginNew", u"\u5206\u6d41\u4f7f\u7528DOH\u67e5\u8be2DNS", None))
+        self.dohIpv6Box.setText(QCoreApplication.translate("LoginNew", u"\u4f18\u5148\u4f7f\u7528IPv6", None))
         self.label_17.setText(QCoreApplication.translate("LoginNew", u"DOH\u5730\u5740\uff1a", None))
         self.dohTool.setText("")
         self.testSpeedButton.setText(QCoreApplication.translate("LoginNew", u"\u6d4b\u901f", None))

@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from PySide6.QtCore import QSettings, QTranslator
+from PySide6.QtCore import QSettings, QTranslator, QUrl
 from PySide6.QtWidgets import QApplication, QButtonGroup, QCheckBox, QLineEdit, QRadioButton
 
 from config import config
@@ -245,6 +245,25 @@ class SettingViewTests(unittest.TestCase):
                 control.editingFinished.emit()
                 self.save.assert_called_once_with(item)
                 self.assert_refresh_preserves(item, control.text(), control.text(), control.text)
+
+    def test_sr_model_path_line_saves_and_applies_model_path(self):
+        with patch("tools.sr_models.SrModelManager.ApplyModelPath", return_value=(True, r"D:\models")) as apply_mock:
+            control = self.view.waifu2xModelPathEdit
+            item = Setting.Waifu2xModelPath
+            self.save.reset_mock()
+            control.setText(r"D:\models")
+            self.save.assert_not_called()
+            control.editingFinished.emit()
+            self.save.assert_called_once_with(item)
+            apply_mock.assert_called_once_with()
+            self.assert_refresh_preserves(item, r"D:\models", r"D:\models", control.text)
+
+    def test_sr_model_download_button_opens_repo_url(self):
+        self.assertEqual("https://github.com/moecodelab/sr-ncnn-vulkan-models", config.SrModelDownloadUrl)
+        self.assertEqual(config.SrModelDownloadUrl, self.view.downloadModelButton.toolTip())
+        with patch.object(setting_view.QDesktopServices, "openUrl", return_value=True) as open_mock:
+            self.view.downloadModelButton.click()
+            open_mock.assert_called_once_with(QUrl(config.SrModelDownloadUrl))
 
     def test_default_font_values_are_independent_of_translated_labels(self):
         for label in ("默认", "默認", "Default"):

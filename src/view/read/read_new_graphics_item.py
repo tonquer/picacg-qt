@@ -94,11 +94,17 @@ class ReadNewGraphicsItem(QGraphicsItem):
 
         self._got_bytes = 0                   # 已下载字节数（进度 >100% 时显示它）
         # self._is_waifu2x = False
-        self._cur_is_waifu2x_px = False       # 当前是否使用了waifu2x pixmap
+        self._cur_is_waifu2x_px = False       # 当前是否使用了超分 pixmap
         self._waifu2x_state = 0               # 0 == auto, -1 == close, 1 == open
         self._waifu_reply = None              # 正在进行的超分请求（None = 没在下载）
         self._waifu_tick = 0
         self.waifu_file_data: FileData = None
+        self._waifu_model_name = ""
+        self._waifu_actual_model_name = ""
+        self._waifu_scale = 0.0
+        self._waifu_rule_name = ""
+        self._waifu_rule_reason = ""
+        self._waifu_skipped_by_rule = False
 
         self._fit = False                     # True = 页模式：图片等比缩放画在矩形里（信箱留白）；
                                               # False = 连续模式：拉伸填满整个矩形（无缝拼接）
@@ -159,11 +165,17 @@ class ReadNewGraphicsItem(QGraphicsItem):
                                               # 此时进度环画成不停转圈的"不确定态"
 
         self._got_bytes = 0                   # 已下载字节数（进度 >100% 时显示它）
-        self._cur_is_waifu2x_px = False       # 当前是否使用了waifu2x pixmap
+        self._cur_is_waifu2x_px = False       # 当前是否使用了超分 pixmap
         self._waifu2x_state = 0               # 0 == auto, -1 == close, 1 == open
         self._waifu_reply = None              # 正在进行的超分请求（None = 没在下载）
         self._waifu_tick = 0
         self.waifu_file_data: FileData = None
+        self._waifu_model_name = ""
+        self._waifu_actual_model_name = ""
+        self._waifu_scale = 0.0
+        self._waifu_rule_name = ""
+        self._waifu_rule_reason = ""
+        self._waifu_skipped_by_rule = False
 
         self._fit = False                     # True = 页模式：图片等比缩放居中画在矩形里（周围留白）；
         self._fit_align = (0, 0)              # _fit 模式下内容在矩形里的对齐 (ax, ay)：

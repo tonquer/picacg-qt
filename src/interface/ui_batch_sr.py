@@ -107,6 +107,7 @@ class Ui_BatchSrTool(object):
         self.coverModelName = QPushButton(self.configCard)
         self.coverModelName.setObjectName(u"coverModelName")
         self.coverModelName.setMinimumSize(QSize(140, 0))
+        self.coverModelName.setMaximumSize(QSize(220, 16777215))
 
         self.horizontalLayout_5.addWidget(self.coverModelName)
 

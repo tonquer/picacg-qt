@@ -1,18 +1,17 @@
 PySide6==6.9.3
 websocket-client==0.59.0
-sr-vulkan>=2.2.1
-sr-vulkan-model-waifu2x
-sr-vulkan-model-realcugan
-sr-vulkan-model-realesrgan
+sr-vulkan>=3.0.0
 pillow
 pillow-jxl-plugin
 pillow-avif-plugin
 Pysocks
+cryptography==44.0.3; sys_platform == "darwin"
 natsort
 webdavclient3
 tqdm
 pysmb
 lxml
+cryptography==44.0.3; sys_platform == "darwin"
 smbprotocol
-curl_cffi>=0.13.0,<=0.16.4
+curl_cffi>=0.13.0,<=0.17.1
 cachetools

@@ -3072,10 +3072,25 @@ class ReadNewGraphics(QGraphicsView):
         if item.is_need_waifu2x:
             w = item._size.width() if (item._size and item._size.isValid()) else 0
             h = item._size.height() if (item._size and item._size.isValid()) else 0
-            model = ToolUtil.GetLookScaleModel(self.read_view.category, w, h, item.fmt)
+            model = ToolUtil.GetLookScaleModel(
+                self.read_view.category, w, h, item.fmt,
+                tags=self.read_view.tags,
+                manualOverride=self.qtTool.GetManualSrOverride(),
+            )
             if not model or item.isAnima:
                 item._waifu2x_state = -1
+                item._waifu_skipped_by_rule = (not item.isAnima and bool(Setting.LookUseSrRules.value))
+                if item._waifu_skipped_by_rule:
+                    from tools.sr_rules import SrRuleEngine
+                    m = SrRuleEngine.Evaluate(w, h, categories=self.read_view.category, tags=self.read_view.tags, scene="look", check_availability=False)
+                    item._waifu_rule_name = m.rule_name
+                    item._waifu_rule_reason = m.reason
             else:
+                item._waifu_skipped_by_rule = False
+                item._waifu_model_name = model.get("model_name", "")
+                item._waifu_scale = float(model.get("scale", 0) or 0)
+                item._waifu_rule_name = model.get("rule_name", "")
+                item._waifu_rule_reason = model.get("rule_reason", "")
                 self._download_around_current()      # 腾出名额：按优先级补下一个
                 self._waifu2x_around_current()
                 return
@@ -3151,9 +3166,19 @@ class ReadNewGraphics(QGraphicsView):
             item._progress = None  # 请求刚发出、还不知道总大小：先转圈
             w = item._size.width() if (item._size and item._size.isValid()) else 0
             h = item._size.height() if (item._size and item._size.isValid()) else 0
-            model = ToolUtil.GetLookScaleModel(self.read_view.category, w, h, item.fmt)
+            model = ToolUtil.GetLookScaleModel(
+                self.read_view.category, w, h, item.fmt,
+                tags=self.read_view.tags,
+                manualOverride=self.qtTool.GetManualSrOverride(),
+            )
             if not model or item.isAnima:
                 item._waifu2x_state = -1
+                item._waifu_skipped_by_rule = (not item.isAnima and bool(Setting.LookUseSrRules.value))
+                if item._waifu_skipped_by_rule:
+                    from tools.sr_rules import SrRuleEngine
+                    m = SrRuleEngine.Evaluate(w, h, categories=self.read_view.category, tags=self.read_view.tags, scene="look", check_availability=False)
+                    item._waifu_rule_name = m.rule_name
+                    item._waifu_rule_reason = m.reason
                 self._active_waifu2x = max(0, self._active_waifu2x - 1)
                 gen = self._session_gen
 
@@ -3163,6 +3188,11 @@ class ReadNewGraphics(QGraphicsView):
 
                 QTimer.singleShot(0, _emitFallbackDecode)
             else:
+                item._waifu_skipped_by_rule = False
+                item._waifu_model_name = model.get("model_name", "")
+                item._waifu_scale = float(model.get("scale", 0) or 0)
+                item._waifu_rule_name = model.get("rule_name", "")
+                item._waifu_rule_reason = model.get("rule_reason", "")
                 item._waifu_reply = self.read_task.AddCovertData(item.index, item._buf, model, self._on_waifu_finished)
                 self._spin_timer.start()
 
@@ -3171,7 +3201,7 @@ class ReadNewGraphics(QGraphicsView):
             return True
 
     @timed
-    def _on_waifu_finished(self, fileData: FileData, st, index, tick):
+    def _on_waifu_finished(self, fileData: FileData, st, index, tick, modelIndex=0):
         if index >= len(self._items):
             return
         item = self._items[index]
@@ -3193,6 +3223,12 @@ class ReadNewGraphics(QGraphicsView):
         reply, item._waifu_reply = item._waifu_reply, None
         item.waifu_file_data = fileData
         item._waifu_tick = tick
+        if modelIndex:
+            from tools.sr_models import SrModelManager
+            actual_name = SrModelManager.GetModelNameByIndex(int(modelIndex))
+            if actual_name:
+                item._waifu_actual_model_name = actual_name
+        self.update_tool_label(item.index)
         if item._decoding:
             self.read_task.ClearQImageTaskById(item._decoding)
             item._decoding = None
@@ -3715,6 +3751,25 @@ class ReadNewGraphics(QGraphicsView):
             waifuState = QtFileData.WaifuStateStart
 
         self.qtTool.SetData(size, dataLen, status, waifuSize, waifuDataLen, waifuState, item._waifu_tick)
+        if item._waifu_skipped_by_rule:
+            self.qtTool.UpdateText({
+                "skip_sr": True,
+                "scale": 0,
+                "model_name": "",
+                "actual_model_name": "",
+                "rule_name": item._waifu_rule_name,
+                "rule_reason": item._waifu_rule_reason,
+            })
+        elif item._waifu_model_name or item._waifu_actual_model_name:
+            self.qtTool.UpdateText({
+                "scale": item._waifu_scale,
+                "model_name": item._waifu_model_name,
+                "actual_model_name": item._waifu_actual_model_name,
+                "rule_name": item._waifu_rule_name,
+                "rule_reason": item._waifu_rule_reason,
+            })
+        else:
+            self.qtTool.UpdateText(None)
         self.update_cur_waifu2x_state()
 
     def update_cur_waifu2x_state(self):
@@ -3905,6 +3960,14 @@ class ReadNewGraphics(QGraphicsView):
             item._waifu_failed = False
             item.waifu_file_data = None
             item._waifu_tick = 0
+            item._waifu_model_name = ""
+            item._waifu_actual_model_name = ""
+            item._waifu_scale = 0.0
+            item._waifu_rule_name = ""
+            item._waifu_rule_reason = ""
+            if item._waifu_skipped_by_rule and item._waifu2x_state == -1:
+                item._waifu2x_state = 0
+            item._waifu_skipped_by_rule = False
             item._pending_decode = True
         self._load_visible()
 

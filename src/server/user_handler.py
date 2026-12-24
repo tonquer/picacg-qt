@@ -577,8 +577,10 @@ class GetRawHandler(object):
 @handler(req.DnsOverHttpsReq)
 class DnsOverHttpsReqHandler(object):
     def __call__(self, task):
-        data = {"st": task.status, "data": task.res.GetText()}
+        recordType = getattr(task.req, "recordType", "A")
+        data = {"st": task.status, "data": task.res.GetText(), "recordType": recordType}
         isReset = False
+        fallbackDirect = False
         try:
             if task.status != Status.Ok:
                 return
@@ -587,9 +589,24 @@ class DnsOverHttpsReqHandler(object):
                 isReset = True
                 return
             info = json.loads(task.res.raw.content)
+            if not isinstance(info, dict):
+                data["st"] = Status.ParseError
+                isReset = True
+                return
             answer = info.get("Answer")
             data['Answer'] = answer
-            if not req.DnsOverHttpsReq.ParseAnswerIps(answer):
+            ips = req.DnsOverHttpsReq.ParseAnswerIps(answer, recordType)
+            if not ips:
+                dnsStatus = info.get("Status", 0)
+                if recordType == "AAAA" and getattr(task.req, "fallbackToIpv4", False):
+                    ipv4Ips = req.DnsOverHttpsReq.ParseAnswerIps(answer, "A")
+                    if ipv4Ips:
+                        data["recordType"] = "A"
+                        return
+                    if dnsStatus in (0, None):
+                        fallbackDirect = True
+                        data["st"] = Status.Error
+                        return
                 data["st"] = Status.Error
                 isReset = True
         except Exception as es:
@@ -597,7 +614,15 @@ class DnsOverHttpsReqHandler(object):
             isReset = True
             Log.Error(es)
         finally:
+            if fallbackDirect and task.req.FallbackToIpv4(preferCurrentDoh=True):
+                task.req.isReset = True
+                Server().Send(task.req, backParam=task.backParam)
+                return
             if isReset and task.req.resetCnt >= 0 and task.req.ResetToSwitchNextUrl():
+                task.req.isReset = True
+                Server().Send(task.req, backParam=task.backParam)
+                return
+            if isReset and task.req.FallbackToIpv4(preferCurrentDoh=False):
                 task.req.isReset = True
                 Server().Send(task.req, backParam=task.backParam)
                 return

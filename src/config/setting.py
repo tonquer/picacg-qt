@@ -70,6 +70,8 @@ class SettingValue:
                     return float(v)
                 elif isinstance(defV, list) and isinstance(v, str):
                     return [v] if v else defV
+                elif isinstance(defV, str) and isinstance(v, list):
+                    return ",".join(str(x) for x in v)
                 else:
                     return v
             return defV
@@ -153,6 +155,7 @@ class Setting:
     IsOpenDoh = SettingValue("ProxySetting", 0, False)
     DohAddress = SettingValue("ProxySetting", "https://parse.jpacg.cc/parse", False)
     EnableDoh = SettingValue("ProxySetting", 1, False)
+    DohPreferIpv6 = SettingValue("ProxySetting", 0, False)
     EnableEch = SettingValue("ProxySetting", 1, False)
     # EchValue = SettingValue("ProxySetting", "", False)
     # IsOpenHTTP3 = SettingValue("ProxySetting", 0, False)
@@ -169,13 +172,14 @@ class Setting:
     DiskCacheDay = SettingValue("DownloadSetting", 30, False)
     DownloadConvertFmt = SettingValue("DownloadSetting", "", False)
 
-    # Waifu2x设置
+    # 超分设置
+    Waifu2xModelPath = SettingValue("Waifu2xSetting", "", False)
     SelectEncodeGpu = SettingValue("Waifu2xSetting", "", True)
     Waifu2xCpuCore = SettingValue("Waifu2xSetting", 0, True)
     Waifu2xTileSize = SettingValue("Waifu2xSetting", 0, False, [0, 200, 100, 32])
     ProcThreadNum = SettingValue("Waifu2xSetting", 0, False, [0, 1, 2, 3, 4, 5, 6, 7, 8])
 
-    # 封面 Waifu2x
+    # 封面超分
     CoverIsOpenWaifu = SettingValue("Waifu2xSetting", 0, False)
     CoverMaxNum = SettingValue("Waifu2xSetting", 400, False)
     CoverLookModel = SettingValue("Waifu2xSetting", 0, False)
@@ -190,12 +194,16 @@ class Setting:
     # LookModel = SettingValue("Waifu2xSetting", 0, False)
     # LookNoise = SettingValue("Waifu2xSetting", 3, False)
     LookScale = SettingValue("Waifu2xSetting", 2.0, False)
+    LookUseSrRules = SettingValue("Waifu2xSetting", 1, False)
+    LookSrRules = SettingValue("Waifu2xSetting", "", False)
 
     DownloadAuto = SettingValue("Waifu2xSetting", 0, False)
     DownloadModelName = SettingValue("Waifu2xSetting", "MODEL_WAIFU2X_CUNET_UP2X_DENOISE3X", False)
     # DownloadModel = SettingValue("Waifu2xSetting", 1, False)
     # DownloadNoise = SettingValue("Waifu2xSetting", 3, False)
     DownloadScale = SettingValue("Waifu2xSetting", 2.0, False)
+    DownloadUseSrRules = SettingValue("Waifu2xSetting", 1, False)
+    DownloadSrRules = SettingValue("Waifu2xSetting", "", False)
 
     # 看图设置
     LookReadMode = SettingValue("ReadSetting", 1, False)

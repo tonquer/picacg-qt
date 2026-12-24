@@ -971,6 +971,46 @@ class Ui_SettingNew(object):
         self.frame_10.setStyleSheet(u"")
         self.verticalLayout_12 = QVBoxLayout(self.frame_10)
         self.verticalLayout_12.setObjectName(u"verticalLayout_12")
+        self.label_sr_model_path = QLabel(self.frame_10)
+        self.label_sr_model_path.setObjectName(u"label_sr_model_path")
+        self.label_sr_model_path.setFont(font1)
+
+        self.verticalLayout_12.addWidget(self.label_sr_model_path)
+
+        self.horizontalLayout_sr_model_path = QHBoxLayout()
+        self.horizontalLayout_sr_model_path.setObjectName(u"horizontalLayout_sr_model_path")
+        self.waifu2xModelPathEdit = QLineEdit(self.frame_10)
+        self.waifu2xModelPathEdit.setObjectName(u"waifu2xModelPathEdit")
+        self.waifu2xModelPathEdit.setMinimumSize(QSize(260, 0))
+        self.waifu2xModelPathEdit.setClearButtonEnabled(True)
+
+        self.horizontalLayout_sr_model_path.addWidget(self.waifu2xModelPathEdit)
+
+        self.setModelPathButton = QPushButton(self.frame_10)
+        self.setModelPathButton.setObjectName(u"setModelPathButton")
+
+        self.horizontalLayout_sr_model_path.addWidget(self.setModelPathButton)
+
+        self.openModelPathButton = QPushButton(self.frame_10)
+        self.openModelPathButton.setObjectName(u"openModelPathButton")
+
+        self.horizontalLayout_sr_model_path.addWidget(self.openModelPathButton)
+
+        self.downloadModelButton = QPushButton(self.frame_10)
+        self.downloadModelButton.setObjectName(u"downloadModelButton")
+
+        self.horizontalLayout_sr_model_path.addWidget(self.downloadModelButton)
+
+
+        self.verticalLayout_12.addLayout(self.horizontalLayout_sr_model_path)
+
+        self.modelPathStatusLabel = QLabel(self.frame_10)
+        self.modelPathStatusLabel.setObjectName(u"modelPathStatusLabel")
+        self.modelPathStatusLabel.setProperty(u"role", u"muted")
+        self.modelPathStatusLabel.setWordWrap(True)
+
+        self.verticalLayout_12.addWidget(self.modelPathStatusLabel)
+
         self.label_20 = QLabel(self.frame_10)
         self.label_20.setObjectName(u"label_20")
         self.label_20.setMaximumSize(QSize(16777215, 21))
@@ -1091,6 +1131,26 @@ class Ui_SettingNew(object):
 
         self.verticalLayout_10.addWidget(self.readCheckBox)
 
+        self.horizontalLayout_readRules = QHBoxLayout()
+        self.horizontalLayout_readRules.setObjectName(u"horizontalLayout_readRules")
+        self.readUseRulesCheck = QCheckBox(self.frame_8)
+        self.readUseRulesCheck.setObjectName(u"readUseRulesCheck")
+        self.readUseRulesCheck.setChecked(True)
+
+        self.horizontalLayout_readRules.addWidget(self.readUseRulesCheck)
+
+        self.editReadRulesButton = QPushButton(self.frame_8)
+        self.editReadRulesButton.setObjectName(u"editReadRulesButton")
+
+        self.horizontalLayout_readRules.addWidget(self.editReadRulesButton)
+
+        self.horizontalSpacer_readRules = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_readRules.addItem(self.horizontalSpacer_readRules)
+
+
+        self.verticalLayout_10.addLayout(self.horizontalLayout_readRules)
+
         self.preDownWaifu2x = QCheckBox(self.frame_8)
         self.preDownWaifu2x.setObjectName(u"preDownWaifu2x")
 
@@ -1130,6 +1190,7 @@ class Ui_SettingNew(object):
 
         self.readModelName = QToolButton(self.frame_8)
         self.readModelName.setObjectName(u"readModelName")
+        self.readModelName.setMaximumSize(QSize(360, 16777215))
 
         self.horizontalLayout_5.addWidget(self.readModelName)
 
@@ -1221,6 +1282,7 @@ class Ui_SettingNew(object):
 
         self.coverModelName = QToolButton(self.frame_12)
         self.coverModelName.setObjectName(u"coverModelName")
+        self.coverModelName.setMaximumSize(QSize(360, 16777215))
 
         self.horizontalLayout_13.addWidget(self.coverModelName)
 
@@ -1279,6 +1341,26 @@ class Ui_SettingNew(object):
 
         self.verticalLayout_11.addWidget(self.downAuto)
 
+        self.horizontalLayout_downRules = QHBoxLayout()
+        self.horizontalLayout_downRules.setObjectName(u"horizontalLayout_downRules")
+        self.downUseRulesCheck = QCheckBox(self.frame_9)
+        self.downUseRulesCheck.setObjectName(u"downUseRulesCheck")
+        self.downUseRulesCheck.setChecked(True)
+
+        self.horizontalLayout_downRules.addWidget(self.downUseRulesCheck)
+
+        self.editDownRulesButton = QPushButton(self.frame_9)
+        self.editDownRulesButton.setObjectName(u"editDownRulesButton")
+
+        self.horizontalLayout_downRules.addWidget(self.editDownRulesButton)
+
+        self.horizontalSpacer_downRules = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout_downRules.addItem(self.horizontalSpacer_downRules)
+
+
+        self.verticalLayout_11.addLayout(self.horizontalLayout_downRules)
+
         self.horizontalLayout_9 = QHBoxLayout()
         self.horizontalLayout_9.setObjectName(u"horizontalLayout_9")
         self.label_18 = QLabel(self.frame_9)
@@ -1290,6 +1372,7 @@ class Ui_SettingNew(object):
 
         self.downModelName = QToolButton(self.frame_9)
         self.downModelName.setObjectName(u"downModelName")
+        self.downModelName.setMaximumSize(QSize(360, 16777215))
 
         self.horizontalLayout_9.addWidget(self.downModelName)
 
@@ -1684,7 +1767,7 @@ class Ui_SettingNew(object):
         self.generalButton.setText(QCoreApplication.translate("SettingNew", u"\u901a\u7528", None))
         self.prefetchButton.setText(QCoreApplication.translate("SettingNew", u"\u56fe\u7247\u9884\u53d6", None))
         self.proxyButton.setText(QCoreApplication.translate("SettingNew", u"\u4ee3\u7406", None))
-        self.waifu2xButton.setText(QCoreApplication.translate("SettingNew", u"Waifu2x", None))
+        self.waifu2xButton.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206", None))
         self.downloadButton.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u4e0e\u7f13\u5b58", None))
         self.generalLabel.setText(QCoreApplication.translate("SettingNew", u"\u901a\u7528", None))
         self.label_update.setText(QCoreApplication.translate("SettingNew", u"\u66f4\u65b0\uff1a", None))
@@ -1805,7 +1888,13 @@ class Ui_SettingNew(object):
         self.openProxy.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u5206\u6d41\u8bbe\u7f6e", None))
         self.label_9.setText(QCoreApplication.translate("SettingNew", u"\u804a\u5929\u5ba4\uff1a", None))
         self.chatProxy.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u4ee3\u7406", None))
-        self.waifu2xLabel.setText(QCoreApplication.translate("SettingNew", u"Waifu2x\u8bbe\u7f6e", None))
+        self.waifu2xLabel.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u8bbe\u7f6e", None))
+        self.label_sr_model_path.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u6a21\u578b\u76ee\u5f55\uff08\u8bbe\u7f6e models \u6587\u4ef6\u5939\u8def\u5f84\uff0c\u7559\u7a7a\u4f7f\u7528\u9ed8\u8ba4\u76ee\u5f55\uff09", None))
+        self.waifu2xModelPathEdit.setPlaceholderText(QCoreApplication.translate("SettingNew", u"\u8bf7\u9009\u62e9\u5305\u542b waifu2x / janai \u7b49\u5b50\u76ee\u5f55\u7684 models \u6587\u4ef6\u5939", None))
+        self.setModelPathButton.setText(QCoreApplication.translate("SettingNew", u"\u9009\u62e9\u76ee\u5f55", None))
+        self.openModelPathButton.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))
+        self.downloadModelButton.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u6a21\u578b", None))
+        self.modelPathStatusLabel.setText("")
         self.label_20.setText(QCoreApplication.translate("SettingNew", u"CPU/GPU\u9009\u62e9\uff08\u9700\u91cd\u542f\u751f\u6548\uff09", None))
         self.label_11.setText(QCoreApplication.translate("SettingNew", u"\u4f7f\u7528CPU\u6570\u91cf\uff08CPU\u6a21\u5f0f\u751f\u6548\uff0c\u9700\u91cd\u542f\uff09", None))
         self.threadSelect.setItemText(0, QCoreApplication.translate("SettingNew", u"Auto", None))
@@ -1827,21 +1916,25 @@ class Ui_SettingNew(object):
         self.procThreadNum.setItemText(7, QCoreApplication.translate("SettingNew", u"7", None))
         self.procThreadNum.setItemText(8, QCoreApplication.translate("SettingNew", u"8", None))
 
-        self.label_12.setText(QCoreApplication.translate("SettingNew", u"Waifu2x\u770b\u56fe\u6a21\u5f0f", None))
+        self.label_12.setText(QCoreApplication.translate("SettingNew", u"\u770b\u56fe\u8d85\u5206\u6a21\u5f0f", None))
         self.readCheckBox.setText(QCoreApplication.translate("SettingNew", u"\u662f\u5426\u542f\u7528", None))
+        self.readUseRulesCheck.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u667a\u80fd\u8d85\u5206\u89c4\u5219\u8868\uff08\u6309\u5206\u8fa8\u7387\u4e0e\u6807\u7b7e\u81ea\u52a8\u9009\u62e9\u6a21\u578b\u548c\u500d\u7387\uff09", None))
+        self.editReadRulesButton.setText(QCoreApplication.translate("SettingNew", u"\u914d\u7f6e\u770b\u56fe\u89c4\u5219", None))
         self.preDownWaifu2x.setText(QCoreApplication.translate("SettingNew", u"\u4f18\u5148\u4f7f\u7528\u4e0b\u8f7d\u8f6c\u6362\u597d\u7684\u7f13\u5b58", None))
         self.label_28.setText(QCoreApplication.translate("SettingNew", u"\u4e3a\u4e86\u4fdd\u8bc1\u901f\u5ea6\uff0c\u56fe\u7247\u5206\u8fa8\u7387\u5c0f\u4e8e\u7b49\u4e8e\u8be5\u503c\u65f6\u624d\u8fdb\u884c\u8f6c\u6362\uff08\u9ed8\u8ba44096P\uff09", None))
         self.label_14.setText(QCoreApplication.translate("SettingNew", u"\u6a21\u578b", None))
         self.readModelName.setText("")
         self.label_15.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
-        self.label_24.setText(QCoreApplication.translate("SettingNew", u"Waifu2x\u5c01\u9762\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u6240\u6709\u5c01\u9762\u4f1a\u7ecf\u8fc7Waifu2x\u5904\u7406\uff09", None))
+        self.label_24.setText(QCoreApplication.translate("SettingNew", u"\u5c01\u9762\u8d85\u5206\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u6240\u6709\u5c01\u9762\u4f1a\u7ecf\u8fc7\u8d85\u5206\u5904\u7406\uff09", None))
         self.coverCheckBox.setText(QCoreApplication.translate("SettingNew", u"\u662f\u5426\u542f\u7528", None))
         self.label_22.setText(QCoreApplication.translate("SettingNew", u"\u4e3a\u4e86\u4fdd\u8bc1\u901f\u5ea6\uff0c\u5c01\u9762\u5206\u8fa8\u7387\u5c0f\u4e8e\u7b49\u4e8e\u8be5\u503c\u65f6\u624d\u8fdb\u884c\u8f6c\u6362\uff08\u9ed8\u8ba4400P\uff09", None))
         self.label_25.setText(QCoreApplication.translate("SettingNew", u"\u6a21\u578b", None))
         self.coverModelName.setText("")
         self.label_26.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
-        self.label_16.setText(QCoreApplication.translate("SettingNew", u"waifu2x\u4e0b\u8f7d\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u4e0b\u8f7d\u5b8c\u6210\u4f1a\u7ecf\u8fc7Waifu2x\u5904\u7406\uff09", None))
+        self.label_16.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u8d85\u5206\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u4e0b\u8f7d\u5b8c\u6210\u4f1a\u7ecf\u8fc7\u8d85\u5206\u5904\u7406\uff09", None))
         self.downAuto.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u5b8c\u540e\u81ea\u52a8\u8f6c\u6362", None))
+        self.downUseRulesCheck.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u667a\u80fd\u8d85\u5206\u89c4\u5219\u8868", None))
+        self.editDownRulesButton.setText(QCoreApplication.translate("SettingNew", u"\u914d\u7f6e\u4e0b\u8f7d\u89c4\u5219", None))
         self.label_18.setText(QCoreApplication.translate("SettingNew", u"\u6a21\u578b", None))
         self.downModelName.setText("")
         self.label_19.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
@@ -1875,7 +1968,7 @@ class Ui_SettingNew(object):
         self.label_27.setText(QCoreApplication.translate("SettingNew", u"\u804a\u5929\u7f13\u5b58", None))
         self.chatDir.setText("")
         self.openChatDir.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))
-        self.label_5.setText(QCoreApplication.translate("SettingNew", u"Waifu2x\u7f13\u5b58", None))
+        self.label_5.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u7f13\u5b58", None))
         self.waifu2xDir.setText("")
         self.openWaifu2xDir.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))
         self.label_42.setText(QCoreApplication.translate("SettingNew", u"\u65e5\u5fd7", None))

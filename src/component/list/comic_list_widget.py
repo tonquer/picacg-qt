@@ -609,7 +609,7 @@ class ComicListWidget(BaseListWidget):
             widget.SetPicture(widget.picData)
             self.ConvertQImage(widget, widget.picData, indexModel)
 
-    def Waifu2xPictureBack(self, data, waifuId, indexModel, tick):
+    def Waifu2xPictureBack(self, data, waifuId, indexModel, tick, modelIndex=0):
         if not indexModel.isValid():
             return
         widget = self.indexWidget(indexModel)

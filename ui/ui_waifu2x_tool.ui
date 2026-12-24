@@ -30,7 +30,143 @@
     <number>10</number>
    </property>
    <item row="0" column="0">
-    <widget class="QGraphicsView" name="graphicsView"/>
+    <layout class="QVBoxLayout" name="canvasLayout" stretch="1,0">
+     <property name="spacing">
+      <number>8</number>
+     </property>
+     <item>
+      <widget class="QGraphicsView" name="graphicsView"/>
+     </item>
+     <item>
+      <widget class="QFrame" name="historyCard">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>116</height>
+        </size>
+       </property>
+       <property name="maximumSize">
+        <size>
+         <width>16777215</width>
+         <height>126</height>
+        </size>
+       </property>
+       <property name="role" stdset="0">
+        <string notr="true">card</string>
+       </property>
+       <layout class="QVBoxLayout" name="historyCardLayout">
+        <property name="spacing">
+         <number>4</number>
+        </property>
+        <property name="leftMargin">
+         <number>10</number>
+        </property>
+        <property name="topMargin">
+         <number>6</number>
+        </property>
+        <property name="rightMargin">
+         <number>10</number>
+        </property>
+        <property name="bottomMargin">
+         <number>8</number>
+        </property>
+        <item>
+         <layout class="QHBoxLayout" name="historyHeaderLayout">
+          <property name="spacing">
+           <number>8</number>
+          </property>
+          <item>
+           <widget class="QLabel" name="historyTitleLabel">
+            <property name="role" stdset="0">
+             <string notr="true">sectionTitle</string>
+            </property>
+            <property name="text">
+             <string>对比历史</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="historyHintLabel">
+            <property name="role" stdset="0">
+             <string notr="true">muted</string>
+            </property>
+            <property name="text">
+             <string>点击或 ← / → 切换，缩放位置保持同步</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="historyHeaderSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>16</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="clearHistoryButton">
+            <property name="maximumSize">
+             <size>
+              <width>16777215</width>
+              <height>24</height>
+             </size>
+            </property>
+            <property name="variant" stdset="0">
+             <string notr="true">secondary</string>
+            </property>
+            <property name="text">
+             <string>清空历史</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QListWidget" name="historyList">
+          <property name="frameShape">
+           <enum>QFrame::Shape::NoFrame</enum>
+          </property>
+          <property name="verticalScrollBarPolicy">
+           <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+          </property>
+          <property name="horizontalScrollBarPolicy">
+           <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
+          </property>
+          <property name="selectionMode">
+           <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
+          </property>
+          <property name="iconSize">
+           <size>
+            <width>52</width>
+            <height>52</height>
+           </size>
+          </property>
+          <property name="movement">
+           <enum>QListView::Movement::Static</enum>
+          </property>
+          <property name="flow">
+           <enum>QListView::Flow::LeftToRight</enum>
+          </property>
+          <property name="isWrapping" stdset="0">
+           <bool>false</bool>
+          </property>
+          <property name="resizeMode">
+           <enum>QListView::ResizeMode::Adjust</enum>
+          </property>
+          <property name="spacing">
+           <number>6</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+    </layout>
    </item>
    <item row="0" column="1">
     <layout class="QVBoxLayout" name="verticalLayout">
@@ -109,7 +245,7 @@
                <string notr="true">sectionTitle</string>
               </property>
               <property name="text">
-               <string>Waifu2x 转换</string>
+               <string>超分转换</string>
               </property>
              </widget>
             </item>
@@ -121,7 +257,7 @@
               <item>
                <widget class="QCheckBox" name="checkBox">
                 <property name="text">
-                 <string>waifu2x</string>
+                 <string>显示超分</string>
                 </property>
                 <property name="checked">
                  <bool>true</bool>
@@ -253,10 +389,16 @@
               <item row="2" column="1">
                <widget class="QPushButton" name="modelName">
                 <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                 <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>80</width>
+                  <height>0</height>
+                 </size>
                 </property>
                 <property name="text">
                  <string/>
@@ -481,6 +623,29 @@
                <widget class="QLabel" name="gpuLabel">
                 <property name="text">
                  <string>GPU</string>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item row="5" column="0">
+               <widget class="QLabel" name="label_sr_model">
+                <property name="role" stdset="0">
+                 <string notr="true">muted</string>
+                </property>
+                <property name="text">
+                 <string>超分模型：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+                </property>
+               </widget>
+              </item>
+              <item row="5" column="1">
+               <widget class="QLabel" name="srModelLabel">
+                <property name="text">
+                 <string>-</string>
                 </property>
                 <property name="wordWrap">
                  <bool>true</bool>

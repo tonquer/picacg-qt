@@ -32,8 +32,10 @@ class DownloadItem(QtTaskBase):
         self.title = ""              # 标题
         self.tick = int(time.time())                #
         self.author = ""              # 作者名
+        self.categories = []          # 漫画分类（供下载超分规则匹配）
+        self.tags = []                # 漫画标签（供下载超分规则匹配）
         self.savePath = ""           # 保存路径
-        self.convertPath = ""        # Waifu2x路径
+        self.convertPath = ""        # 超分路径
         self.status = self.Pause       # 状态
         self.statusMsg = ""
 

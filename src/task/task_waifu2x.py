@@ -36,6 +36,10 @@ class QConvertTask(object):
         self.isAni = False
         self.rawFormat = ""
         self.isCacheFetch = False
+        self.errorMsg = ""
+        self.modelIndex = 0
+        self.categories = []
+        self.tags = []
 
         self.model = {
             "isForce":0,
@@ -100,7 +104,9 @@ class TaskWaifu2x(TaskBase):
                     data = ToolUtil.LoadCachePicture(task.loadPath)
                     if data:
                         w, h, mat,_ = ToolUtil.GetPictureSize(data)
-                        model = ToolUtil.GetDownloadScaleModel(w, h, mat)
+                        model = ToolUtil.GetDownloadScaleModel(
+                            w, h, mat, categories=task.categories, tags=task.tags
+                        )
                         if not task.model.get("isForce"):
                             task.model = model
                         task.imgData = data
@@ -113,6 +119,20 @@ class TaskWaifu2x(TaskBase):
                 w, h, mat, isAni = ToolUtil.GetPictureSize(task.imgData)
                 task.isAni = isAni
                 task.rawFormat = mat
+
+                if isinstance(task.model, dict) and task.model.get("skip_sr"):
+                    task.status = Status.Ok
+                    task.saveData = task.imgData
+                    task.tick = 0.0
+                    task.modelIndex = 0
+                    if task.savePath:
+                        if task.convertType == "download":
+                            ToolUtil.SaveConvertPicture(task.imgData, task.savePath, mat, isAni, mat)
+                        else:
+                            ToolUtil.SavePicture(task.imgData, task.savePath, mat)
+                    self.taskObj.convertBack.emit(taskId)
+                    continue
+
                 if mat.lower() in ToolUtil.SrNeedConvertFormat:
                     task.imgData = ToolUtil.GetCanConvertUseData(task.imgData)
 
@@ -132,22 +152,47 @@ class TaskWaifu2x(TaskBase):
                 err = ""
                 if config.CanWaifu2x:
                     from sr_vulkan import sr_vulkan as sr
+                    from tools.sr_models import SrModelManager
                     scale = task.model.get("scale", 0)
                     toMat = task.model.get("format", "")
                     tileSize = Setting.Waifu2xTileSize.GetIndexV()
-                    ## sr支持bmp/png/jpg/apng/webp/jxl
-                    if scale <= 0:
-                        sts = sr.add(task.imgData, task.model.get('model', 0), task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
+                    model_idx = task.model.get("model", 0)
+                    model_name = task.model.get("model_name", "")
+                    if model_idx == 0 and model_name:
+                        model_idx = SrModelManager.ResolveModelIndex(model_name)
+                        task.model["model"] = model_idx
+                    if model_idx == 0:
+                        sts = -1
+                        err = "未找到超分模型：{}".format(model_name or model_idx)
+                    elif model_idx > 0 and model_name:
+                        validated_idx, validate_err = SrModelManager.ValidateModelForRun(model_name)
+                        if validate_err:
+                            sts = -1
+                            err = validate_err
+                        else:
+                            model_idx = validated_idx
+                            task.model["model"] = model_idx
+                            ## sr支持bmp/png/jpg/apng/webp/jxl
+                            if scale <= 0:
+                                sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
+                            else:
+                                sts = sr.add(task.imgData, model_idx, task.taskId, scale, format=toMat, tileSize=tileSize)
+                            if sts <= 0:
+                                err = sr.getLastError()
                     else:
-                        sts = sr.add(task.imgData, task.model.get('model', 0), task.taskId, scale, format=toMat, tileSize=tileSize)
-
-                    if sts <= 0:
-                        err = sr.getLastError()
+                        ## sr支持bmp/png/jpg/apng/webp/jxl（model_idx < 0 为仅缩放/转格式模式）
+                        if scale <= 0:
+                            sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
+                        else:
+                            sts = sr.add(task.imgData, model_idx, task.taskId, scale, format=toMat, tileSize=tileSize)
+                        if sts <= 0:
+                            err = sr.getLastError()
 
                 else:
                     sts = -1
                 if sts <= 0:
                     task.status = Status.AddError
+                    task.errorMsg = str(err)
                     self.taskObj.convertBack.emit(taskId)
                     Log.Warn("Waifu2x convert error, taskId: {}, model:{}, err:{}".format(str(task.taskId), task.model,
                                                                                      str(err)))
@@ -163,19 +208,27 @@ class TaskWaifu2x(TaskBase):
             time.sleep(100)
             return None
         from sr_vulkan import sr_vulkan as sr
-        return sr.load(0)
+        return sr.load2(0)
 
     def RunLoad2(self):
         while True:
-            info = self.LoadData()
-            if not info:
+            raw = self.LoadData()
+            if not raw:
                 break
             t1 = CTime()
-            data, format, taskId, tick = info
+            data = raw.get("data")
+            format = raw.get("format", "")
+            taskId = raw.get("backId", 0)
+            tick = raw.get("tick", 0.0)
+            taskErr = raw.get("error", "") or ""
+            modelIndex = raw.get("modelIndex", 0)
             info = self._GetTask(taskId)
             tick = round(tick, 2)
             if not info:
                 continue
+            if not modelIndex and isinstance(info.model, dict):
+                modelIndex = info.model.get("model", 0)
+            info.modelIndex = int(modelIndex or 0)
             if not data:
                 lenData = 0
             else:
@@ -183,7 +236,8 @@ class TaskWaifu2x(TaskBase):
             if lenData <= 0:
                 info.status = Status.FileFormatError
                 from sr_vulkan import sr_vulkan as sr
-                err = sr.getLastError()
+                err = taskErr or sr.getLastError()
+                info.errorMsg = str(err)
                 Log.Warn("convert error, taskId: {}, dataLen:{}, sts:{} tick:{}, skip:{}, err:{}".format(str(taskId), lenData,
                                                                                           str(format),
                                                                                           str(tick), str(Setting.IsSkipPic.value), err))
@@ -250,6 +304,8 @@ class TaskWaifu2x(TaskBase):
         if isinstance(otherParams, dict):
             info.bookId = otherParams.get("bookId", "")
             info.convertType = otherParams.get("type", "")
+            info.categories = list(otherParams.get("categories") or [])
+            info.tags = list(otherParams.get("tags") or [])
         Log.Debug("add convert info, loadPath:{}, savePath:{}".format(info.loadPath, info.savePath))
         self._inQueue.put(taskId)
         return taskId
@@ -275,9 +331,9 @@ class TaskWaifu2x(TaskBase):
 
             assert isinstance(info, QConvertTask)
             if info.callBack:
-                info.callBack(info.saveData, info.status, info.backParam, info.tick)
+                info.callBack(info.saveData, info.status, info.backParam, info.tick, info.modelIndex)
             if info.callBack2:
-                info.callBack2(FileData(info.saveData), info.status, info.backParam, info.tick)
+                info.callBack2(FileData(info.saveData), info.status, info.backParam, info.tick, info.modelIndex)
         except Exception as es:
             Log.Error(es)
 

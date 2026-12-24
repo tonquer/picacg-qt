@@ -15,9 +15,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
-    QFrame, QGraphicsView, QGridLayout, QHBoxLayout,
-    QLabel, QLineEdit, QPushButton, QRadioButton,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox,
+    QComboBox, QFrame, QGraphicsView, QGridLayout,
+    QHBoxLayout, QLabel, QLineEdit, QListView,
+    QListWidget, QListWidgetItem, QPushButton, QRadioButton,
     QSizePolicy, QSpacerItem, QVBoxLayout, QWidget)
 
 from component.scroll_area.smooth_scroll_area import SmoothScrollArea
@@ -31,10 +32,73 @@ class Ui_Waifu2xTool(object):
         self.gridLayout.setObjectName(u"gridLayout")
         self.gridLayout.setHorizontalSpacing(10)
         self.gridLayout.setContentsMargins(8, 8, 8, 8)
+        self.canvasLayout = QVBoxLayout()
+        self.canvasLayout.setSpacing(8)
+        self.canvasLayout.setObjectName(u"canvasLayout")
         self.graphicsView = QGraphicsView(Waifu2xTool)
         self.graphicsView.setObjectName(u"graphicsView")
 
-        self.gridLayout.addWidget(self.graphicsView, 0, 0, 1, 1)
+        self.canvasLayout.addWidget(self.graphicsView)
+
+        self.historyCard = QFrame(Waifu2xTool)
+        self.historyCard.setObjectName(u"historyCard")
+        self.historyCard.setMinimumSize(QSize(0, 116))
+        self.historyCard.setMaximumSize(QSize(16777215, 126))
+        self.historyCard.setProperty(u"role", u"card")
+        self.historyCardLayout = QVBoxLayout(self.historyCard)
+        self.historyCardLayout.setSpacing(4)
+        self.historyCardLayout.setObjectName(u"historyCardLayout")
+        self.historyCardLayout.setContentsMargins(10, 6, 10, 8)
+        self.historyHeaderLayout = QHBoxLayout()
+        self.historyHeaderLayout.setSpacing(8)
+        self.historyHeaderLayout.setObjectName(u"historyHeaderLayout")
+        self.historyTitleLabel = QLabel(self.historyCard)
+        self.historyTitleLabel.setObjectName(u"historyTitleLabel")
+        self.historyTitleLabel.setProperty(u"role", u"sectionTitle")
+
+        self.historyHeaderLayout.addWidget(self.historyTitleLabel)
+
+        self.historyHintLabel = QLabel(self.historyCard)
+        self.historyHintLabel.setObjectName(u"historyHintLabel")
+        self.historyHintLabel.setProperty(u"role", u"muted")
+
+        self.historyHeaderLayout.addWidget(self.historyHintLabel)
+
+        self.historyHeaderSpacer = QSpacerItem(20, 16, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.historyHeaderLayout.addItem(self.historyHeaderSpacer)
+
+        self.clearHistoryButton = QPushButton(self.historyCard)
+        self.clearHistoryButton.setObjectName(u"clearHistoryButton")
+        self.clearHistoryButton.setMaximumSize(QSize(16777215, 24))
+        self.clearHistoryButton.setProperty(u"variant", u"secondary")
+
+        self.historyHeaderLayout.addWidget(self.clearHistoryButton)
+
+
+        self.historyCardLayout.addLayout(self.historyHeaderLayout)
+
+        self.historyList = QListWidget(self.historyCard)
+        self.historyList.setObjectName(u"historyList")
+        self.historyList.setFrameShape(QFrame.Shape.NoFrame)
+        self.historyList.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.historyList.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.historyList.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.historyList.setIconSize(QSize(52, 52))
+        self.historyList.setMovement(QListView.Movement.Static)
+        self.historyList.setFlow(QListView.Flow.LeftToRight)
+        self.historyList.setProperty(u"isWrapping", False)
+        self.historyList.setResizeMode(QListView.ResizeMode.Adjust)
+        self.historyList.setSpacing(6)
+
+        self.historyCardLayout.addWidget(self.historyList)
+
+
+        self.canvasLayout.addWidget(self.historyCard)
+
+        self.canvasLayout.setStretch(0, 1)
+
+        self.gridLayout.addLayout(self.canvasLayout, 0, 0, 1, 1)
 
         self.verticalLayout = QVBoxLayout()
         self.verticalLayout.setSpacing(0)
@@ -146,11 +210,12 @@ class Ui_Waifu2xTool(object):
 
         self.modelName = QPushButton(self.convertCard)
         self.modelName.setObjectName(u"modelName")
-        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(self.modelName.sizePolicy().hasHeightForWidth())
         self.modelName.setSizePolicy(sizePolicy)
+        self.modelName.setMinimumSize(QSize(80, 0))
 
         self.convertFormLayout.addWidget(self.modelName, 2, 1, 1, 1)
 
@@ -169,8 +234,11 @@ class Ui_Waifu2xTool(object):
         self.fmtComboBox.addItem("")
         self.fmtComboBox.addItem("")
         self.fmtComboBox.setObjectName(u"fmtComboBox")
-        sizePolicy.setHeightForWidth(self.fmtComboBox.sizePolicy().hasHeightForWidth())
-        self.fmtComboBox.setSizePolicy(sizePolicy)
+        sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy1.setHorizontalStretch(0)
+        sizePolicy1.setVerticalStretch(0)
+        sizePolicy1.setHeightForWidth(self.fmtComboBox.sizePolicy().hasHeightForWidth())
+        self.fmtComboBox.setSizePolicy(sizePolicy1)
 
         self.convertFormLayout.addWidget(self.fmtComboBox, 3, 1, 1, 1)
 
@@ -180,8 +248,8 @@ class Ui_Waifu2xTool(object):
 
         self.changeButton = QPushButton(self.convertCard)
         self.changeButton.setObjectName(u"changeButton")
-        sizePolicy.setHeightForWidth(self.changeButton.sizePolicy().hasHeightForWidth())
-        self.changeButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.changeButton.sizePolicy().hasHeightForWidth())
+        self.changeButton.setSizePolicy(sizePolicy1)
         self.changeButton.setProperty(u"variant", u"primary")
 
         self.verticalLayout_2.addWidget(self.changeButton)
@@ -269,6 +337,19 @@ class Ui_Waifu2xTool(object):
 
         self.infoGridLayout.addWidget(self.gpuLabel, 4, 1, 1, 1)
 
+        self.label_sr_model = QLabel(self.infoCard)
+        self.label_sr_model.setObjectName(u"label_sr_model")
+        self.label_sr_model.setProperty(u"role", u"muted")
+        self.label_sr_model.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+
+        self.infoGridLayout.addWidget(self.label_sr_model, 5, 0, 1, 1)
+
+        self.srModelLabel = QLabel(self.infoCard)
+        self.srModelLabel.setObjectName(u"srModelLabel")
+        self.srModelLabel.setWordWrap(True)
+
+        self.infoGridLayout.addWidget(self.srModelLabel, 5, 1, 1, 1)
+
         self.infoGridLayout.setColumnStretch(1, 1)
 
         self.verticalLayout_3.addLayout(self.infoGridLayout)
@@ -295,30 +376,30 @@ class Ui_Waifu2xTool(object):
         self.actionGridLayout.setVerticalSpacing(8)
         self.oepnButton = QPushButton(self.actionCard)
         self.oepnButton.setObjectName(u"oepnButton")
-        sizePolicy.setHeightForWidth(self.oepnButton.sizePolicy().hasHeightForWidth())
-        self.oepnButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.oepnButton.sizePolicy().hasHeightForWidth())
+        self.oepnButton.setSizePolicy(sizePolicy1)
 
         self.actionGridLayout.addWidget(self.oepnButton, 0, 0, 1, 1)
 
         self.saveButton = QPushButton(self.actionCard)
         self.saveButton.setObjectName(u"saveButton")
-        sizePolicy.setHeightForWidth(self.saveButton.sizePolicy().hasHeightForWidth())
-        self.saveButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.saveButton.sizePolicy().hasHeightForWidth())
+        self.saveButton.setSizePolicy(sizePolicy1)
         self.saveButton.setProperty(u"variant", u"secondary")
 
         self.actionGridLayout.addWidget(self.saveButton, 0, 1, 1, 1)
 
         self.pushButton = QPushButton(self.actionCard)
         self.pushButton.setObjectName(u"pushButton")
-        sizePolicy.setHeightForWidth(self.pushButton.sizePolicy().hasHeightForWidth())
-        self.pushButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.pushButton.sizePolicy().hasHeightForWidth())
+        self.pushButton.setSizePolicy(sizePolicy1)
 
         self.actionGridLayout.addWidget(self.pushButton, 1, 0, 1, 1)
 
         self.pushButton_3 = QPushButton(self.actionCard)
         self.pushButton_3.setObjectName(u"pushButton_3")
-        sizePolicy.setHeightForWidth(self.pushButton_3.sizePolicy().hasHeightForWidth())
-        self.pushButton_3.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.pushButton_3.sizePolicy().hasHeightForWidth())
+        self.pushButton_3.setSizePolicy(sizePolicy1)
 
         self.actionGridLayout.addWidget(self.pushButton_3, 1, 1, 1, 1)
 
@@ -329,8 +410,8 @@ class Ui_Waifu2xTool(object):
 
         self.headButton = QPushButton(self.actionCard)
         self.headButton.setObjectName(u"headButton")
-        sizePolicy.setHeightForWidth(self.headButton.sizePolicy().hasHeightForWidth())
-        self.headButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.headButton.sizePolicy().hasHeightForWidth())
+        self.headButton.setSizePolicy(sizePolicy1)
 
         self.actionLayout.addWidget(self.headButton)
 
@@ -370,8 +451,11 @@ class Ui_Waifu2xTool(object):
 
     def retranslateUi(self, Waifu2xTool):
         Waifu2xTool.setWindowTitle(QCoreApplication.translate("Waifu2xTool", u"\u56fe\u7247\u67e5\u770b", None))
-        self.convertTitleLabel.setText(QCoreApplication.translate("Waifu2xTool", u"Waifu2x \u8f6c\u6362", None))
-        self.checkBox.setText(QCoreApplication.translate("Waifu2xTool", u"waifu2x", None))
+        self.historyTitleLabel.setText(QCoreApplication.translate("Waifu2xTool", u"\u5bf9\u6bd4\u5386\u53f2", None))
+        self.historyHintLabel.setText(QCoreApplication.translate("Waifu2xTool", u"\u70b9\u51fb\u6216 \u2190 / \u2192 \u5207\u6362\uff0c\u7f29\u653e\u4f4d\u7f6e\u4fdd\u6301\u540c\u6b65", None))
+        self.clearHistoryButton.setText(QCoreApplication.translate("Waifu2xTool", u"\u6e05\u7a7a\u5386\u53f2", None))
+        self.convertTitleLabel.setText(QCoreApplication.translate("Waifu2xTool", u"\u8d85\u5206\u8f6c\u6362", None))
+        self.checkBox.setText(QCoreApplication.translate("Waifu2xTool", u"\u663e\u793a\u8d85\u5206", None))
 #if QT_CONFIG(tooltip)
         self.ttaModel.setToolTip(QCoreApplication.translate("Waifu2xTool", u"\u753b\u8d28\u63d0\u5347\uff0c\u8017\u65f6\u589e\u52a0", None))
 #endif // QT_CONFIG(tooltip)
@@ -405,6 +489,8 @@ class Ui_Waifu2xTool(object):
         self.tickLabel.setText(QCoreApplication.translate("Waifu2xTool", u"-", None))
         self.label_9.setText(QCoreApplication.translate("Waifu2xTool", u"\u8f6c\u6362\u6a21\u5f0f\uff1a", None))
         self.gpuLabel.setText(QCoreApplication.translate("Waifu2xTool", u"GPU", None))
+        self.label_sr_model.setText(QCoreApplication.translate("Waifu2xTool", u"\u8d85\u5206\u6a21\u578b\uff1a", None))
+        self.srModelLabel.setText(QCoreApplication.translate("Waifu2xTool", u"-", None))
         self.actionTitleLabel.setText(QCoreApplication.translate("Waifu2xTool", u"\u56fe\u7247\u64cd\u4f5c", None))
         self.oepnButton.setText(QCoreApplication.translate("Waifu2xTool", u"\u6253\u5f00\u56fe\u7247", None))
         self.saveButton.setText(QCoreApplication.translate("Waifu2xTool", u"\u4fdd\u5b58\u56fe\u7247", None))

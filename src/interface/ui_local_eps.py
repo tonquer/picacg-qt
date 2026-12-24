@@ -67,6 +67,6 @@ class Ui_LocalEps(object):
     def retranslateUi(self, LocalEps):
         LocalEps.setWindowTitle(QCoreApplication.translate("LocalEps", u"\u672c\u5730\u6f2b\u753b\u7ae0\u8282", None))
         self.name.setText("")
-        self.showWaifu2x.setText(QCoreApplication.translate("LocalEps", u"\u53ea\u663e\u793aWaifu2x", None))
+        self.showWaifu2x.setText(QCoreApplication.translate("LocalEps", u"\u53ea\u663e\u793a\u8d85\u5206", None))
     # retranslateUi
 

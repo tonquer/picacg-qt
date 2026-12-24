@@ -666,7 +666,7 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
             self.picture.setText(Str.GetStr(status))
         return
 
-    def Waifu2xPictureBack(self, data, waifuId, index, tick):
+    def Waifu2xPictureBack(self, data, waifuId, index, tick, modelIndex=0):
         if data:
             pic = QtGui.QPixmap()
             pic.loadFromData(data)

@@ -312,7 +312,45 @@ class ToolUtil(object):
         return size
 
     @staticmethod
-    def GetLookScaleModel(category, w, h, mat="jpg"):
+    def GetLookScaleModel(category, w, h, mat="jpg", tags=None, manualOverride=None):
+        if not config.CanWaifu2x:
+            return {}
+        if isinstance(manualOverride, dict) and manualOverride.get("model_name"):
+            data = ToolUtil.GetModelByIndex(
+                manualOverride.get("model_name", Setting.LookModelName.value),
+                manualOverride.get("scale", Setting.LookScale.value),
+                mat,
+            )
+            if not data:
+                return {}
+            if min(w, h) > 3000:
+                data["scale"] = 1
+            elif min(w, h) > 2000:
+                data["scale"] = 1.5
+            data["rule_name"] = "手动覆盖"
+            data["rule_reason"] = "当前阅读临时手动覆盖"
+            return data
+
+        if Setting.LookUseSrRules.value:
+            from tools.sr_rules import SrRuleEngine
+            match = SrRuleEngine.Evaluate(
+                w, h,
+                categories=category,
+                tags=tags,
+                scene="look",
+                check_availability=True,
+                fallback_model=Setting.LookModelName.value,
+            )
+            if not match.should_sr:
+                return {}
+            data = ToolUtil.GetModelByIndex(match.model_name, match.scale, mat)
+            if not data:
+                return {}
+            data["rule_name"] = match.rule_name
+            data["rule_reason"] = match.reason
+            data["is_rule"] = True
+            return data
+
         data = ToolUtil.GetModelByIndex(Setting.LookModelName.value, Setting.LookScale.value, mat)
         if not data:
             return {}
@@ -324,11 +362,36 @@ class ToolUtil(object):
         return data
 
     @staticmethod
-    def GetDownloadScaleModel(w, h, mat):
-        dot = w * h
-        # 条漫不放大
+    def GetDownloadScaleModel(w, h, mat, categories=None, tags=None):
         if not config.CanWaifu2x:
             return {}
+        if Setting.DownloadUseSrRules.value:
+            from tools.sr_rules import SrRuleEngine
+            match = SrRuleEngine.Evaluate(
+                w, h,
+                categories=categories,
+                tags=tags,
+                scene="download",
+                check_availability=True,
+                fallback_model=Setting.DownloadModelName.value,
+            )
+            if not match.should_sr:
+                return {
+                    "skip_sr": True,
+                    "scale": 0,
+                    "model": 0,
+                    "model_name": "",
+                    "format": mat,
+                    "rule_name": match.rule_name,
+                    "rule_reason": match.reason,
+                }
+            data = ToolUtil.GetModelByIndex(match.model_name, match.scale, mat)
+            if not data:
+                return {}
+            data["rule_name"] = match.rule_name
+            data["rule_reason"] = match.reason
+            data["is_rule"] = True
+            return data
         return ToolUtil.GetModelByIndex(Setting.DownloadModelName.value, Setting.DownloadScale.value, mat)
 
     @staticmethod
@@ -629,33 +692,16 @@ class ToolUtil(object):
     def GetModelByIndex(modelName, scale, mat="jpg"):
         if not config.CanWaifu2x:
             return {}
+        from tools.sr_models import SrModelManager
         data = {"scale": scale}
-        from sr_vulkan import sr_vulkan as sr
-        data["model"] = getattr(sr, modelName, 0)
+        data["model"] = SrModelManager.ResolveModelIndex(modelName)
         data["model_name"] = modelName
         return data
 
     @staticmethod
     def GetShowModelName(name):
-        if "WAIFU2X_CUNET" in name:
-            return "Waifu2x(cunet)"
-        elif "WAIFU2X_ANIME" in name:
-            return "Waifu2x(anime)"
-        elif "WAIFU2X_PHOTO" in name:
-            return "Waifu2x(photo)"
-        elif "REALCUGAN_PRO" in name:
-            return "Realcugan(pro)"
-        elif "REALCUGAN_SE" in name:
-            return "Realcugan(se)"
-        elif "REALSR" in name:
-            return "RealSR"
-        elif "REALESRGAN_X4PLUSANIME" in name:
-            return "X4plusAnime"
-        elif "REALESRGAN_X4PLUS" in name:
-            return "X4Plus"
-        elif "REALESRGAN_ANIMAVIDEOV3" in name:
-            return "AnimaVideoV3"
-        return name
+        from tools.sr_models import SrModelManager
+        return SrModelManager.GetDisplayName(name)
 
     _WIN_RESERVED_NAMES = frozenset({
         "CON", "PRN", "AUX", "NUL",

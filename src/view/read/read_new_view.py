@@ -58,6 +58,7 @@ class ReadNewView(QtWidgets.QWidget):
         self.gridLayout.addWidget(self.frame)
         self.setMinimumSize(300, 300)
         self.category = []
+        self.tags = []
         self.isInit = False
         self.epsName = ""
 
@@ -113,9 +114,9 @@ class ReadNewView(QtWidgets.QWidget):
         return self.frame.scrollArea
 
     def retranslateUi(self, View):
+        from tools.sr_models import SrModelManager
         self.qtTool.retranslateUi(self.qtTool)
-        self.qtTool.modelNameButton.setText(ToolUtil.GetShowModelName(Setting.LookModelName.value))
-        self.qtTool.modelNameButton.setToolTip(Setting.LookModelName.value)
+        SrModelManager.SetModelButtonText(self.qtTool.modelNameButton, Setting.LookModelName.value)
 
     def SelectMenu(self, view):
         self.menuPos = QCursor.pos()
@@ -278,7 +279,12 @@ class ReadNewView(QtWidgets.QWidget):
         self.Clear()
         info = BookMgr().GetBook(bookId)
         if info:
-            self.category = info.categories[::]
+            self.category = list(info.categories or [])
+            self.tags = list(info.tags or [])
+        else:
+            self.category = []
+            self.tags = []
+        self.qtTool.ClearManualSrOverride()
 
         self.qtTool.checkBox.setChecked(Setting.IsOpenWaifu.value)
         self.qtTool.preDownWaifu2x.setChecked(Setting.PreDownWaifu2x.value)
@@ -320,6 +326,9 @@ class ReadNewView(QtWidgets.QWidget):
 
         self.isOffline = False
         self.isLocal = True
+        self.category = []
+        self.tags = []
+        self.qtTool.ClearManualSrOverride()
 
         self.qtTool.checkBox.setChecked(Setting.IsOpenWaifu.value)
         self.qtTool.preDownWaifu2x.setChecked(Setting.PreDownWaifu2x.value)

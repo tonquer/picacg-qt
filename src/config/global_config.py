@@ -29,7 +29,7 @@ class GlobalConfig:
 
     LocalProxyIndex = [2, 3]
     Address = GlobalItem(["104.21.91.145", "188.114.98.153"])
-    # AddressIpv6 = GlobalItem(["2606:4700:d:28:dbf4:26f3:c265:73bc", "2a06:98c1:3120:ca71:be2c:c721:d2b5:5dbf"])
+    AddressIpv6 = GlobalItem(["2606:4700:d:28:dbf4:26f3:c265:73bc", "2a06:98c1:3120:ca71:be2c:c721:d2b5:5dbf"])
     # ImageUrl = GlobalItem("s3.picacomic.com")
     ImageServerList = GlobalItem(["s3.picacomic.com", "storage.diwodiwo.xyz", "s2.picacomic.com",
                                   "storage1.picacomic.com", "storage-b.picacomic.com",
@@ -156,13 +156,25 @@ class GlobalConfig:
         pass
 
     @staticmethod
+    def _GetLocalProxyAddress(index):
+        i = GlobalConfig.LocalProxyIndex.index(index)
+        if Setting.DohPreferIpv6.value > 0:
+            ipv6List = GlobalConfig.AddressIpv6.value
+            if isinstance(ipv6List, (list, tuple)) and i < len(ipv6List):
+                ip = str(ipv6List[i]).strip()
+                if ip:
+                    return [ip]
+        ipv4List = GlobalConfig.Address.value
+        if isinstance(ipv4List, (list, tuple)) and i < len(ipv4List):
+            ip = str(ipv4List[i]).strip()
+            if ip:
+                return [ip]
+        return []
+
+    @staticmethod
     def GetAddress(index):
         if index in GlobalConfig.LocalProxyIndex:
-            i = GlobalConfig.LocalProxyIndex.index(index)
-            # if Setting.PreIpv6.value > 0:
-            #     return GlobalConfig.AddressIpv6.value[i]
-            # else:
-            return [GlobalConfig.Address.value[i]]
+            return GlobalConfig._GetLocalProxyAddress(index)
         elif index == 4:
             return [ip.strip() for ip in str(Setting.ProxyIpValue.value).split(",") if ip.strip()]
         else:
@@ -179,11 +191,7 @@ class GlobalConfig:
     @staticmethod
     def GetImageAdress(index):
         if index in GlobalConfig.LocalProxyIndex:
-            i = GlobalConfig.LocalProxyIndex.index(index)
-            # if Setting.PreIpv6.value > 0:
-            #     return GlobalConfig.AddressIpv6.value[i]
-            # else:
-            return [GlobalConfig.Address.value[i]]
+            return GlobalConfig._GetLocalProxyAddress(index)
         elif index == 4:
             return [ip.strip() for ip in str(Setting.ProxyIpValue.value).split(",") if ip.strip()]
         else:

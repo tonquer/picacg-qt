@@ -39,15 +39,15 @@ UpdateUrlBack = "https://github.com/tonquer/picacg-qt"
 
 Issues1 = "https://github.com/tonquer/picacg-qt/issues"
 
-UpdateVersion = "v1.5.8"
-RealVersion = "v1.5.8.1"
-TimeVersion = "2026-11-07"
+UpdateVersion = "v1.5.9"
+RealVersion = "v1.5.9"
+TimeVersion = "2026-12-25"
 DbVersion = ""
 
 Waifu2xVersion = "1.2.0"
 
 
-# waifu2x
+# 超分
 CloseWaifu2x = False
 CanWaifu2x = True
 ErrorMsg = ""
@@ -55,6 +55,7 @@ ErrorMsg = ""
 Encode = 0             # 当前正在使用的索引
 UseCpuNum = 0
 EncodeGpu = ""
+SrModelPath = ""       # 当前生效的超分模型根目录
 
 Waifu2xPath = "waifu2x"
 
@@ -63,8 +64,9 @@ IsTips = 1
 # 代理与分流相关
 ProxyUrl1 = "https://github.com/tonquer/picacg-qt/discussions/48"
 
-# Waifu2x相关
+# 超分相关
 Waifu2xUrl = "https://github.com/tonquer/picacg-qt/discussions/76"
+SrModelDownloadUrl = "https://github.com/moecodelab/sr-ncnn-vulkan-models"
 
 # Address = ["188.114.98.153", "104.21.91.145"]  # 分类2，3 Ip列表
 # AddressIpv6 = ["2606:4700:d:28:dbf4:26f3:c265:73bc", "2a06:98c1:3120:ca71:be2c:c721:d2b5:5dbf"]

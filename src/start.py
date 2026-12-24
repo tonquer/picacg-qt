@@ -22,7 +22,6 @@ if sys.platform == 'darwin':
 
 try:
     from sr_vulkan import sr_vulkan as sr
-
     config.CanWaifu2x = True
 except ModuleNotFoundError as es:
     config.CanWaifu2x = False
@@ -36,15 +35,6 @@ except Exception as es:
 
 
 
-try:
-    import sr_vulkan_model_waifu2x
-    print("import sr_vulkan_model_waifu2x, {}".format(sr_vulkan_model_waifu2x))
-    import sr_vulkan_model_realcugan
-    print("import sr_vulkan_model_realcugan, {}".format(sr_vulkan_model_realcugan))
-    import sr_vulkan_model_realesrgan
-    print("import sr_vulkan_model_realesrgan, {}".format(sr_vulkan_model_realesrgan))
-except Exception as es:
-    pass
 
 
 from PySide6.QtGui import QFont

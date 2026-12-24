@@ -494,6 +494,27 @@ class QtOwner(Singleton):
         loginView.Close.connect(callBack)
         return
 
+    def OpenSrSelectModelMulti(self, curModelNames, callBack):
+        from view.setting.setting_sr_select_view import SettingSrSelectView
+        cur_list = list(curModelNames) if isinstance(curModelNames, (list, tuple)) else ([curModelNames] if curModelNames else [])
+        view = SettingSrSelectView(
+            QtOwner().owner,
+            curModelName=cur_list[0] if cur_list else "",
+            multiSelect=True,
+            selectedModels=cur_list,
+        )
+        view.show()
+        view.CloseMulti.connect(callBack)
+        return
+
+    def OpenSrRuleEditor(self, scene="look", callBack=None):
+        from view.setting.setting_sr_rule_view import SettingSrRuleView
+        view = SettingSrRuleView(QtOwner().owner, scene=scene)
+        if callBack is not None:
+            view.RulesSaved.connect(callBack)
+        view.show()
+        return view
+
     def OpenLocalFavoriteFold(self, bookIds="", moveBack=None, foldChangeBack=None):
         from view.user.local_favorite_fold_view import LocalFavoriteFoldView
         w = LocalFavoriteFoldView(QtOwner().owner, bookIds)

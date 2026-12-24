@@ -305,7 +305,7 @@ class TaskCache(TaskBase, QtTaskBase):
     def InitDownload(self):
         self.taskObj.downloadBack.connect(self.DownloadSuc)
 
-    ## 需要在waifu2x前初始化
+    ## 需要在超分前初始化
     def InitWaifu2x(self):
         self.taskObj.convertBack.connect(self.ConvertSuc)
 

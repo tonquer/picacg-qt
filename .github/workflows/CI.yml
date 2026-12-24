@@ -20,7 +20,7 @@ jobs:
       with:
         python-version: '3.11'
         cache: 'pip'
-        cache-dependency-path: src/requirements_nosr.txt
+        cache-dependency-path: src/requirements.txt
     - name: Install Qt system libraries
       run: |
         # PySide6 的 QtGui/QtWidgets 依赖这些系统库，ubuntu-latest 默认没有 libEGL，导致测试模块导入失败
@@ -29,7 +29,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r src/requirements_nosr.txt
+        pip install -r src/requirements.txt
     - name: Compile and run unit tests
       env:
         QT_QPA_PLATFORM: offscreen
@@ -54,9 +54,6 @@ jobs:
         python -m pip install --upgrade pip
         pip install pyinstaller
         pip install sr-vulkan
-        pip install sr-vulkan-model-waifu2x
-        pip install sr-vulkan-model-realcugan
-        pip install sr-vulkan-model-realesrgan
         cd script
         pip install delocate wheel_filename==1.4.2
         python build_universal2.py pillow
@@ -67,7 +64,7 @@ jobs:
         pip install *.whl
         cd ..
 
-        pip install -r src/requirements_macos.txt
+        pip install -r src/requirements.txt
         brew install create-dmg
     - name: Build
       run: |
@@ -157,7 +154,7 @@ jobs:
           $vsBinArgs += @("--add-binary", "$found;.")
         }
 
-        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
+        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
         mv dist bika
         Copy-Item -Verbose -Recurse -Path db -Destination bika/
         cp ..\LICENSE bika\

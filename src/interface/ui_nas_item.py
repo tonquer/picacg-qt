@@ -87,7 +87,7 @@ class Ui_NasItem(object):
         self.delButton.setText(QCoreApplication.translate("NasItem", u"\u5220\u9664", None))
         self.address.setText("")
         self.compress.setText("")
-        self.waifu2x.setText(QCoreApplication.translate("NasItem", u"waifu2x", None))
+        self.waifu2x.setText(QCoreApplication.translate("NasItem", u"\u8d85\u5206", None))
         self.user.setText("")
     # retranslateUi
 

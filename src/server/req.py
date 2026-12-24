@@ -1162,31 +1162,72 @@ class GetCfDnsReq(ServerReq):
 # Doh域名解析
 class DnsOverHttpsReq(ServerReq):
     @staticmethod
-    def ParseAnswerIps(answer):
+    def ParseAnswerIps(answer, recordType="A"):
         ips = []
         if not isinstance(answer, list):
             return ips
+        qtype = str(recordType or "A").strip().upper()
+        if qtype == "AAAA":
+            allowedTypes = (28, "AAAA", None)
+            targetVersion = 6
+        else:
+            allowedTypes = (1, "A", None)
+            targetVersion = 4
         for item in answer:
             if not isinstance(item, dict):
                 continue
-            if item.get("type") not in (1, "A", None):
+            if item.get("type") not in allowedTypes:
                 continue
             rawIp = str(item.get("data", "")).strip()
-            if not rawIp or rawIp in ips:
+            if not rawIp:
                 continue
             try:
                 ipObj = ipaddress.ip_address(rawIp)
             except ValueError:
                 continue
-            if ipObj.version != 4:
+            if ipObj.version != targetVersion:
                 continue
             if (ipObj.is_loopback or ipObj.is_link_local or ipObj.is_unspecified
                     or ipObj.is_multicast or ipObj.is_reserved):
                 continue
-            ips.append(rawIp)
+            normIp = str(ipObj)
+            if normIp not in ips:
+                ips.append(normIp)
         return ips
 
-    def __init__(self, domain="", dohAddress=""):
+    def _BuildQuery(self, recordType):
+        return "?name={}&type={}".format(self.domain, recordType)
+
+    def FallbackToIpv4(self, preferCurrentDoh=True):
+        if not self.fallbackToIpv4 or self.recordType == "A" or not self.dohList:
+            return False
+        self.fallbackToIpv4 = False
+        self.recordType = "A"
+        orderedDoh = list(self.dohList)
+        if preferCurrentDoh and self.url:
+            curBase = self.url.split("?", 1)[0]
+            if curBase in orderedDoh:
+                orderedDoh.remove(curBase)
+                orderedDoh.insert(0, curBase)
+        query = self._BuildQuery("A")
+        oldUrl = self.url
+        self.url = orderedDoh[0] + query
+        self.resetUrl = [addr + query for addr in orderedDoh[1:]]
+        self.resetIndex = 0
+        self.resetCnt = len(self.resetUrl)
+        Log.Info("doh fallback to ipv4: {}->{}".format(oldUrl, self.url))
+        host = ToolUtil.GetUrlHost(self.url)
+        oldCloudFlare = self.isOtherCloudFlare
+        self.isOtherCloudFlare = host in GlobalConfig.OtherCloudflareDomain.value
+        if oldCloudFlare != self.isOtherCloudFlare:
+            if self.isOtherCloudFlare:
+                self.ipList = GlobalConfig.GetAddress(Setting.ProxySelectIndex.value)
+            else:
+                self.ipList = []
+            self.SetCurlOpt(Setting.EnableEch.value, QtOwner().echConfig, self.ipList)
+        return True
+
+    def __init__(self, domain="", dohAddress="", recordType=None, preferIpv6=False):
         host = ToolUtil.GetUrlHost(domain)
         self.domain = host
         dohList = []
@@ -1204,7 +1245,13 @@ class DnsOverHttpsReq(ServerReq):
                 addr = str(addr).strip()
                 if addr and addr not in dohList:
                     dohList.append(addr)
-        query = "?name={}&type=A".format(host)
+        self.dohList = dohList
+        if recordType is not None:
+            self.recordType = "AAAA" if str(recordType).strip().upper() == "AAAA" else "A"
+        else:
+            self.recordType = "AAAA" if preferIpv6 else "A"
+        self.fallbackToIpv4 = bool(preferIpv6 and self.recordType == "AAAA")
+        query = self._BuildQuery(self.recordType)
         url = (dohList[0] if dohList else "") + query
         method = "GET"
         header = dict()

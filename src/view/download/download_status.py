@@ -309,6 +309,22 @@ class DownloadStatus(QtTaskBase):
             self.SetNewStatus(task, task.Error)
         return
 
+    @staticmethod
+    def _ResolveDownloadBookMeta(task):
+        categories = list(getattr(task, "categories", None) or [])
+        tags = list(getattr(task, "tags", None) or [])
+        if not categories and not tags and getattr(task, "bookId", ""):
+            from tools.book import BookMgr
+            bookInfo = BookMgr().GetBook(task.bookId)
+            if bookInfo is not None:
+                categories = list(getattr(bookInfo, "categories", None) or [])
+                tags = list(getattr(bookInfo, "tags", None) or [])
+                if categories:
+                    task.categories = categories
+                if tags:
+                    task.tags = tags
+        return categories, tags
+
     def StartItemConvert(self, task):
         assert isinstance(task, DownloadItem)
         newStatus = task.ConvertInit()
@@ -316,12 +332,18 @@ class DownloadStatus(QtTaskBase):
         if newStatus != task.Converting:
             return
         loadPath, savePath = task.GetConvertPath()
-        otherParams = {"bookId": task.bookId, "type": "download"}
+        categories, tags = self._ResolveDownloadBookMeta(task)
+        otherParams = {
+            "bookId": task.bookId,
+            "type": "download",
+            "categories": categories,
+            "tags": tags,
+        }
         self.AddConvertTaskByPath(loadPath, savePath, self.AddItemConvertBack, task.bookId, cleanFlag=task.cleanFlag, otherParams=otherParams)
         self.UpdateTaskDB(task)
         return
 
-    def AddItemConvertBack(self, data, st, backParam, tick):
+    def AddItemConvertBack(self, data, st, backParam, tick, modelIndex=0):
         task = self.downloadDict.get(backParam)
         if not task:
             return
@@ -334,7 +356,13 @@ class DownloadStatus(QtTaskBase):
             self.SetNewCovertStatus(task, newState)
             if newState == task.Converting:
                 loadPath, savePath = task.GetConvertPath()
-                otherParams = {"bookId": task.bookId, "type": "download"}
+                categories, tags = self._ResolveDownloadBookMeta(task)
+                otherParams = {
+                    "bookId": task.bookId,
+                    "type": "download",
+                    "categories": categories,
+                    "tags": tags,
+                }
                 self.AddConvertTaskByPath(loadPath, savePath, self.AddItemConvertBack, task.bookId, cleanFlag=task.cleanFlag, otherParams=otherParams)
             self.UpdateTableItem(task)
             self.UpdateTaskDB(task, immediate=(newState != task.Converting))

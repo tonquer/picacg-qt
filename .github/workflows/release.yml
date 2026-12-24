@@ -53,7 +53,6 @@ jobs:
     runs-on: macos-latest
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_macos_universal2
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_macos_nosr_universal2
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python 3.11
@@ -74,9 +73,9 @@ jobs:
         python build_universal2.py curl_cffi 0.16.3
         pip install *.whl
         cd ..
-        pip install -r src/requirements_macos.txt
+        pip install -r src/requirements.txt
         brew install create-dmg
-    - name: Build_nosr
+    - name: Build
       run: |
         python script/build_qrc.py
         cd src
@@ -84,36 +83,6 @@ jobs:
         unzip -o book.zip
         rm book.zip
         cd ..
-        cp ../res/icon/Icon.icns ./
-        pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
-            --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
-            --hidden-import config \
-            --hidden-import component \
-            --hidden-import server \
-            --hidden-import task \
-            --hidden-import tools \
-            --hidden-import view \
-            --add-data "db:db" \
-            --strip --windowed -i Icon.icns \
-            start.py
-        xattr -cr dist/PicACG.app
-        xattr -dr com.apple.quarantine dist/PicACG.app
-        create-dmg --volname "PicACG" --volicon "Icon.icns" --icon "PicACG.app" 200 190 \
-            --window-pos 200 120 \
-            --window-size 800 400 \
-            --icon-size 100 \
-            --hide-extension "PicACG.app" --app-drop-link 600 185 \
-            ${{ env.PACKAGENAME_NOSR }}.dmg dist/PicACG.app
-        mv ${{ env.PACKAGENAME_NOSR }}.dmg ..
-        cd ..
-    - name: Build
-      run: |
-        pip install sr-vulkan
-        pip install sr-vulkan-model-waifu2x
-        pip install sr-vulkan-model-realcugan
-        pip install sr-vulkan-model-realesrgan
-        cd src
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
             --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
@@ -137,12 +106,6 @@ jobs:
             ${{ env.PACKAGENAME }}.dmg dist/PicACG.app
         mv ${{ env.PACKAGENAME }}.dmg ..
         cd ..
-    - name: upload-macos-artifact-nosr
-      uses: actions/upload-artifact@v4
-      with:
-          name: ${{ env.PACKAGENAME_NOSR }}
-          path: ${{ env.PACKAGENAME_NOSR }}.dmg
-          if-no-files-found: error
     - name: upload-macos-artifact
       uses: actions/upload-artifact@v4
       with:
@@ -156,7 +119,6 @@ jobs:
     runs-on: windows-latest
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_windows_x64
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_windows_nosr_x64
       EXE_NAME: start.exe
     steps:
       - uses: actions/checkout@v4
@@ -166,26 +128,26 @@ jobs:
           python-version: '3.11'
       - name: Install build dependencies
         run: |
-          python -m pip install --upgrade pip        
+          python -m pip install --upgrade pip
           pip install pyinstaller
-          pip install -r src\requirements_nosr.txt
-    
+          pip install -r src\requirements.txt
+
           $imageformatsPath = python -c "import os, PySide6; print(os.path.join(os.path.dirname(PySide6.__file__), 'plugins', 'imageformats'))"
           cp lib\qjpegxl6.dll $imageformatsPath"\"
           cp lib\qavif6.dll $imageformatsPath"\"
-          
+
           Invoke-WebRequest -Uri "https://github.com/upx/upx/releases/download/v5.0.1/upx-5.0.1-win64.zip" -OutFile "upx.zip"
           Expand-Archive -Path "upx.zip" -DestinationPath "$env:RUNNER_TEMP\upx" -Force
           Remove-Item "upx.zip"
-      - name: Build_nosr
+      - name: Build
         run: |
           python script/build_qrc.py
           cd src
           cd db
           7z x book.zip
-          Remove-Item book.zip
+          Remove-Item "book.zip"
           cd ..
-          Copy-Item ..\res\icon\icon.ico .         
+          Copy-Item ..\res\icon\icon.ico .
           $pysideDir = python -c "import os, PySide6; print(os.path.dirname(PySide6.__file__))"
           $shibokenDir = python -c "import os, shiboken6; print(os.path.dirname(shiboken6.__file__))"
           $vsBinArgs = @()
@@ -198,48 +160,7 @@ jobs:
             if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
             $vsBinArgs += @("--add-binary", "$found;.")
           }
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
-          # python -m nuitka `
-          #   --onefile `
-          #   --onefile-no-compression `
-          #   --output-dir=dist `
-          #   --output-filename=PicACG `
-          #   --windows-console-mode=disable `
-          #   --msvc=latest `
-          #   --clang `
-          #   --assume-yes-for-downloads `
-          #   --windows-icon-from-ico=icon.ico `
-          #   --plugin-enable=pyside6,upx --upx-binary="D:\upx-5.0.1-win64" `
-          #   start.py
-          
-          $pkg = "bika"
-          Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
-          New-Item $pkg -ItemType Directory
-          Move-Item "dist\$env:EXE_NAME" "$pkg\start.exe"
-          Copy-Item -Recurse db               $pkg\
-          Copy-Item ..\LICENSE                $pkg\
-          Copy-Item ..\CHANGELOG              $pkg\
-          7z a -t7z -mx9 "$env:PACKAGENAME_NOSR.7z" $pkg
-          Move-Item "${env:PACKAGENAME_NOSR}.7z" ..\
-          cd ..
-      - name: Build
-        run: |
-          pip install -r src\requirements.txt
-          cd src
-          Copy-Item ..\res\icon\icon.ico .         
-          $pysideDir = python -c "import os, PySide6; print(os.path.dirname(PySide6.__file__))"
-          $shibokenDir = python -c "import os, shiboken6; print(os.path.dirname(shiboken6.__file__))"
-          $vsBinArgs = @()
-          foreach ($dllName in @("msvcp140.dll", "vcomp140.dll")) {
-            $found = $null
-            foreach ($dir in @($pysideDir, $shibokenDir, "$env:SystemRoot\System32")) {
-              $candidate = Join-Path $dir $dllName
-              if (Test-Path $candidate) { $found = $candidate; break }
-            }
-            if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
-            $vsBinArgs += @("--add-binary", "$found;.")
-          }
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
+          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
           $pkg = "bika"
           Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           New-Item $pkg -ItemType Directory
@@ -250,13 +171,6 @@ jobs:
           7z a -t7z -mx9 "$env:PACKAGENAME.7z" $pkg
           Move-Item "${env:PACKAGENAME}.7z" ..\
           cd ..
-      - name: Upload artifact nosr
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.PACKAGENAME_NOSR }}
-          path: ${{ env.PACKAGENAME_NOSR }}.7z
-          if-no-files-found: error
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -273,39 +187,18 @@ jobs:
       options: --privileged
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_ubuntu_amd64
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_ubuntu_nosr_amd64
     steps:
     - uses: actions/checkout@v4
     - name: Install dependencies
       run: |
         python3 -m pip install --upgrade pip
         pip install pyinstaller
-        pip install -r src/requirements_nosr.txt
+        pip install -r src/requirements.txt
         python3 script/build_qrc.py
-    - name: Build_nosr
-      run: |
-        cd src
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
-        
-        cd db
-        unzip -o book.zip
-        rm book.zip
-        cd ..
-        
-        cd dist
-        rm -rf ubuntu
-        cp -r ../../res/ubuntu .
-        find start -name "libxkbcommon*" -delete
-        cp -r start/* ubuntu/opt/picacg/
-        cp -r ../db ubuntu/opt/picacg/
-        chmod -R 755 ubuntu
-        dpkg-deb --root-owner-group  -b ubuntu picacg.deb
-        mv picacg.deb ../../${{ env.PACKAGENAME_NOSR }}.deb
-        cd ../..
     - name: Build
       run: |
-        pip install -r src/requirements.txt
         cd src
+        (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf ubuntu
@@ -317,13 +210,6 @@ jobs:
         dpkg-deb --root-owner-group  -b ubuntu picacg.deb
         mv picacg.deb ../../${{ env.PACKAGENAME }}.deb
         cd ../..
-
-    - name: Upload artifact nosr
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ env.PACKAGENAME_NOSR }}
-        path: ${{ env.PACKAGENAME_NOSR }}.deb
-        if-no-files-found: error
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -341,39 +227,18 @@ jobs:
       options: --privileged
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_uos_amd64
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_uos_nosr_amd64
     steps:
     - uses: actions/checkout@v4
     - name: Install dependencies
       run: |
         python3 -m pip install --upgrade pip
         pip install pyinstaller
-        pip install -r src/requirements_nosr.txt
+        pip install -r src/requirements.txt
         python3 script/build_qrc.py
-    - name: Build_nosr
-      run: |
-        cd src
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
-        
-        cd db
-        unzip -o book.zip
-        rm book.zip
-        cd ..
-
-        cd dist
-        rm -rf uos
-        cp -r ../../res/uos .
-        find start -name "libxkbcommon*" -delete
-        cp -r start/* uos/opt/apps/org.tonquer.picacg/files/
-        cp -r ../db uos/opt/apps/org.tonquer.picacg/files/
-        chmod -R 755 uos
-        dpkg-deb --root-owner-group  -b uos picacg.deb
-        mv picacg.deb ../../${{ env.PACKAGENAME_NOSR }}.deb
-        cd ../..
     - name: Build
       run: |
-        pip install -r src/requirements.txt
         cd src
+        (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf uos
@@ -385,13 +250,6 @@ jobs:
         dpkg-deb --root-owner-group  -b uos picacg.deb
         mv picacg.deb ../../${{ env.PACKAGENAME }}.deb
         cd ../..
-
-    - name: Upload artifact nosr
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ env.PACKAGENAME_NOSR }}
-        path: ${{ env.PACKAGENAME_NOSR }}.deb
-        if-no-files-found: error
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -409,43 +267,18 @@ jobs:
       options: --privileged
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux-glibc2.28
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux_nosr-glibc2.28
     steps:
     - uses: actions/checkout@v4
     - name: Install dependencies
       run: |
         python3 -m pip install --upgrade pip
         pip install pyinstaller
-        pip install -r src/requirements_nosr.txt
+        pip install -r src/requirements.txt
         python3 script/build_qrc.py
-    - name: Build_nosr
-      run: |
-        cd src
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
-                
-        cd db
-        unzip -o book.zip
-        rm book.zip
-        cd ..
-        
-        cd dist
-        rm -rf picacg.AppRun
-        mkdir -p picacg.AppRun/usr/bin
-        cp -r ../db picacg.AppRun/
-        cp -r ../../res/appimage/* picacg.AppRun/
-        cp -r ../../res/icon/logo_round.png picacg.AppRun/PicACG.png
-        find start -name "libxkbcommon*" -delete
-        cp -r start/* picacg.AppRun/usr/bin/
-
-        chmod +x picacg.AppRun/AppRun
-        chmod +x picacg.AppRun/usr/bin/start
-        appimagetool-x86_64.AppImage picacg.AppRun
-        mv PicACG-x86_64.AppImage ../../${{ env.PACKAGENAME_NOSR }}.AppImage
-        cd ../..
     - name: Build
       run: |
-        pip install -r src/requirements.txt
         cd src
+        (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf picacg.AppRun
@@ -461,13 +294,6 @@ jobs:
         appimagetool-x86_64.AppImage picacg.AppRun
         mv PicACG-x86_64.AppImage ../../${{ env.PACKAGENAME }}.AppImage
         cd ../..
-
-    - name: Upload artifact nosr
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ env.PACKAGENAME_NOSR }}
-        path: ${{ env.PACKAGENAME_NOSR }}.AppImage
-        if-no-files-found: error
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -485,43 +311,18 @@ jobs:
       options: --privileged
     env:
       PACKAGENAME: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux-glibc2.39
-      PACKAGENAME_NOSR: ${{ needs.setup.outputs.PACKAGE_PREFIX }}_linux_nosr-glibc2.39
     steps:
     - uses: actions/checkout@v4
     - name: Install dependencies
       run: |
         python3 -m pip install --upgrade pip
         pip install pyinstaller
-        pip install -r src/requirements_nosr.txt
+        pip install -r src/requirements.txt
         python3 script/build_qrc.py
-    - name: Build_nosr
-      run: |
-        cd src
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
-                
-        cd db
-        unzip -o book.zip
-        rm book.zip
-        cd ..
-        
-        cd dist
-        rm -rf picacg.AppRun
-        mkdir -p picacg.AppRun/usr/bin
-        cp -r ../db picacg.AppRun/
-        cp -r ../../res/appimage/* picacg.AppRun/
-        cp -r ../../res/icon/logo_round.png picacg.AppRun/PicACG.png
-        find start -name "libxkbcommon*" -delete
-        cp -r start/* picacg.AppRun/usr/bin/
-
-        chmod +x picacg.AppRun/AppRun
-        chmod +x picacg.AppRun/usr/bin/start
-        appimagetool-x86_64.AppImage picacg.AppRun
-        mv PicACG-x86_64.AppImage ../../${{ env.PACKAGENAME_NOSR }}.AppImage
-        cd ../..
     - name: Build
       run: |
-        pip install -r src/requirements.txt
         cd src
+        (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
         pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf picacg.AppRun
@@ -537,13 +338,6 @@ jobs:
         appimagetool-x86_64.AppImage picacg.AppRun
         mv PicACG-x86_64.AppImage ../../${{ env.PACKAGENAME }}.AppImage
         cd ../..
-
-    - name: Upload artifact nosr
-      uses: actions/upload-artifact@v4
-      with:
-        name: ${{ env.PACKAGENAME_NOSR }}
-        path: ${{ env.PACKAGENAME_NOSR }}.AppImage
-        if-no-files-found: error
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4

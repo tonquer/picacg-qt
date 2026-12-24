@@ -285,6 +285,13 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
                 else:
                     self.SetNewCovertStatus(task, task.Pause)
 
+        bookInfo = BookMgr().GetBook(bookId)
+        if bookInfo is not None:
+            if getattr(bookInfo, "categories", None):
+                task.categories = list(bookInfo.categories)
+            if getattr(bookInfo, "tags", None):
+                task.tags = list(bookInfo.tags)
+
         self._pendingDelIds.discard(bookId)
         self.UpdateTableItem(task)
         task.dirty = False

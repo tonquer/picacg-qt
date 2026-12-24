@@ -154,6 +154,11 @@ class Ui_ReadImg(object):
 
         self.waifuHeaderLayout.addItem(self.waifuHeaderSpacer)
 
+        self.srRuleButton = QPushButton(self.waifuCard)
+        self.srRuleButton.setObjectName(u"srRuleButton")
+
+        self.waifuHeaderLayout.addWidget(self.srRuleButton)
+
         self.waifu2xSave = QPushButton(self.waifuCard)
         self.waifu2xSave.setObjectName(u"waifu2xSave")
 
@@ -241,11 +246,12 @@ class Ui_ReadImg(object):
         self.horizontalLayout_8.setObjectName(u"horizontalLayout_8")
         self.modelNameButton = QPushButton(self.waifuCard)
         self.modelNameButton.setObjectName(u"modelNameButton")
-        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(self.modelNameButton.sizePolicy().hasHeightForWidth())
         self.modelNameButton.setSizePolicy(sizePolicy)
+        self.modelNameButton.setMinimumSize(QSize(80, 0))
 
         self.horizontalLayout_8.addWidget(self.modelNameButton)
 
@@ -313,6 +319,19 @@ class Ui_ReadImg(object):
 
         self.gridLayout.addWidget(self.waifu2xStatus, 6, 1, 1, 1)
 
+        self.actualModelWaifu = QLabel(self.waifuCard)
+        self.actualModelWaifu.setObjectName(u"actualModelWaifu")
+        self.actualModelWaifu.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.actualModelWaifu.setProperty(u"role", u"muted")
+
+        self.gridLayout.addWidget(self.actualModelWaifu, 7, 0, 1, 1)
+
+        self.waifu2xActualModel = QLabel(self.waifuCard)
+        self.waifu2xActualModel.setObjectName(u"waifu2xActualModel")
+        self.waifu2xActualModel.setWordWrap(True)
+
+        self.gridLayout.addWidget(self.waifu2xActualModel, 7, 1, 1, 1)
+
         self.gridLayout.setColumnStretch(1, 1)
 
         self.waifuCardLayout.addLayout(self.gridLayout)
@@ -352,8 +371,11 @@ class Ui_ReadImg(object):
         self.comboBox.addItem("")
         self.comboBox.addItem("")
         self.comboBox.setObjectName(u"comboBox")
-        sizePolicy.setHeightForWidth(self.comboBox.sizePolicy().hasHeightForWidth())
-        self.comboBox.setSizePolicy(sizePolicy)
+        sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy1.setHorizontalStretch(0)
+        sizePolicy1.setVerticalStretch(0)
+        sizePolicy1.setHeightForWidth(self.comboBox.sizePolicy().hasHeightForWidth())
+        self.comboBox.setSizePolicy(sizePolicy1)
 
         self.readGridLayout.addWidget(self.comboBox, 0, 1, 1, 1)
 
@@ -431,8 +453,8 @@ class Ui_ReadImg(object):
 
         self.scrollInitSpeed = WheelSpinBox(self.autoCard)
         self.scrollInitSpeed.setObjectName(u"scrollInitSpeed")
-        sizePolicy.setHeightForWidth(self.scrollInitSpeed.sizePolicy().hasHeightForWidth())
-        self.scrollInitSpeed.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.scrollInitSpeed.sizePolicy().hasHeightForWidth())
+        self.scrollInitSpeed.setSizePolicy(sizePolicy1)
         self.scrollInitSpeed.setMinimum(1)
         self.scrollInitSpeed.setMaximum(4000)
         self.scrollInitSpeed.setValue(200)
@@ -447,8 +469,8 @@ class Ui_ReadImg(object):
 
         self.scrollSpeed = WheelSpinBox(self.autoCard)
         self.scrollSpeed.setObjectName(u"scrollSpeed")
-        sizePolicy.setHeightForWidth(self.scrollSpeed.sizePolicy().hasHeightForWidth())
-        self.scrollSpeed.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.scrollSpeed.sizePolicy().hasHeightForWidth())
+        self.scrollSpeed.setSizePolicy(sizePolicy1)
         self.scrollSpeed.setMinimum(1)
         self.scrollSpeed.setMaximum(4000)
         self.scrollSpeed.setValue(200)
@@ -463,8 +485,8 @@ class Ui_ReadImg(object):
 
         self.turnSpeed = WheelDoubleSpinBox(self.autoCard)
         self.turnSpeed.setObjectName(u"turnSpeed")
-        sizePolicy.setHeightForWidth(self.turnSpeed.sizePolicy().hasHeightForWidth())
-        self.turnSpeed.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.turnSpeed.sizePolicy().hasHeightForWidth())
+        self.turnSpeed.setSizePolicy(sizePolicy1)
         self.turnSpeed.setMinimum(0.100000000000000)
         self.turnSpeed.setSingleStep(0.100000000000000)
         self.turnSpeed.setValue(5.000000000000000)
@@ -503,15 +525,15 @@ class Ui_ReadImg(object):
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.lastPage = QPushButton(self.navCard)
         self.lastPage.setObjectName(u"lastPage")
-        sizePolicy.setHeightForWidth(self.lastPage.sizePolicy().hasHeightForWidth())
-        self.lastPage.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.lastPage.sizePolicy().hasHeightForWidth())
+        self.lastPage.setSizePolicy(sizePolicy1)
 
         self.horizontalLayout.addWidget(self.lastPage)
 
         self.nextPage = QPushButton(self.navCard)
         self.nextPage.setObjectName(u"nextPage")
-        sizePolicy.setHeightForWidth(self.nextPage.sizePolicy().hasHeightForWidth())
-        self.nextPage.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.nextPage.sizePolicy().hasHeightForWidth())
+        self.nextPage.setSizePolicy(sizePolicy1)
 
         self.horizontalLayout.addWidget(self.nextPage)
 
@@ -523,15 +545,15 @@ class Ui_ReadImg(object):
         self.horizontalLayout_5.setObjectName(u"horizontalLayout_5")
         self.pushButton_4 = QPushButton(self.navCard)
         self.pushButton_4.setObjectName(u"pushButton_4")
-        sizePolicy.setHeightForWidth(self.pushButton_4.sizePolicy().hasHeightForWidth())
-        self.pushButton_4.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.pushButton_4.sizePolicy().hasHeightForWidth())
+        self.pushButton_4.setSizePolicy(sizePolicy1)
 
         self.horizontalLayout_5.addWidget(self.pushButton_4)
 
         self.pushButton_5 = QPushButton(self.navCard)
         self.pushButton_5.setObjectName(u"pushButton_5")
-        sizePolicy.setHeightForWidth(self.pushButton_5.sizePolicy().hasHeightForWidth())
-        self.pushButton_5.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.pushButton_5.sizePolicy().hasHeightForWidth())
+        self.pushButton_5.setSizePolicy(sizePolicy1)
 
         self.horizontalLayout_5.addWidget(self.pushButton_5)
 
@@ -543,22 +565,22 @@ class Ui_ReadImg(object):
         self.navActionLayout.setObjectName(u"navActionLayout")
         self.pushButton_2 = QPushButton(self.navCard)
         self.pushButton_2.setObjectName(u"pushButton_2")
-        sizePolicy.setHeightForWidth(self.pushButton_2.sizePolicy().hasHeightForWidth())
-        self.pushButton_2.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.pushButton_2.sizePolicy().hasHeightForWidth())
+        self.pushButton_2.setSizePolicy(sizePolicy1)
 
         self.navActionLayout.addWidget(self.pushButton_2)
 
         self.fullButton = QPushButton(self.navCard)
         self.fullButton.setObjectName(u"fullButton")
-        sizePolicy.setHeightForWidth(self.fullButton.sizePolicy().hasHeightForWidth())
-        self.fullButton.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.fullButton.sizePolicy().hasHeightForWidth())
+        self.fullButton.setSizePolicy(sizePolicy1)
 
         self.navActionLayout.addWidget(self.fullButton)
 
         self.returePage = QPushButton(self.navCard)
         self.returePage.setObjectName(u"returePage")
-        sizePolicy.setHeightForWidth(self.returePage.sizePolicy().hasHeightForWidth())
-        self.returePage.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.returePage.sizePolicy().hasHeightForWidth())
+        self.returePage.setSizePolicy(sizePolicy1)
         self.returePage.setProperty(u"variant", u"primary")
 
         self.navActionLayout.addWidget(self.returePage)
@@ -600,11 +622,12 @@ class Ui_ReadImg(object):
         self.sizeLabel2.setText("")
         self.stateLable.setText(QCoreApplication.translate("ReadImg", u"\u72b6\u6001\uff1a", None))
         self.stateLable2.setText("")
-        self.label.setText(QCoreApplication.translate("ReadImg", u"Waifu2x\u53c2\u6570", None))
+        self.label.setText(QCoreApplication.translate("ReadImg", u"\u8d85\u5206\u53c2\u6570", None))
+        self.srRuleButton.setText(QCoreApplication.translate("ReadImg", u"\u89c4\u5219", None))
         self.waifu2xSave.setText(QCoreApplication.translate("ReadImg", u"\u4fee\u6539\u53c2\u6570", None))
         self.waifu2xCancle.setText(QCoreApplication.translate("ReadImg", u"\u4fdd\u5b58", None))
-        self.checkBox.setText(QCoreApplication.translate("ReadImg", u"\u81ea\u52a8Waifu2x", None))
-        self.curWaifu2x.setText(QCoreApplication.translate("ReadImg", u"\u672c\u5f20\u56fe\u5f00\u542fWaifu2x (F2)", None))
+        self.checkBox.setText(QCoreApplication.translate("ReadImg", u"\u81ea\u52a8\u8d85\u5206", None))
+        self.curWaifu2x.setText(QCoreApplication.translate("ReadImg", u"\u672c\u5f20\u56fe\u5f00\u542f\u8d85\u5206 (F2)", None))
         self.preDownWaifu2x.setText(QCoreApplication.translate("ReadImg", u"\u4f18\u5148\u4f7f\u7528\u4e0b\u8f7d\u8f6c\u6362\u597d\u7684", None))
         self.label_3.setText(QCoreApplication.translate("ReadImg", u"\u653e\u5927\u500d\u6570\uff1a", None))
         self.scaleLabel.setText(QCoreApplication.translate("ReadImg", u"2", None))
@@ -620,6 +643,8 @@ class Ui_ReadImg(object):
         self.waifu2xTick.setText("")
         self.stateWaifu.setText(QCoreApplication.translate("ReadImg", u"\u72b6\u6001\uff1a", None))
         self.waifu2xStatus.setText("")
+        self.actualModelWaifu.setText(QCoreApplication.translate("ReadImg", u"\u5b9e\u9645\u6a21\u578b\uff1a", None))
+        self.waifu2xActualModel.setText(QCoreApplication.translate("ReadImg", u"-", None))
         self.label_6.setText(QCoreApplication.translate("ReadImg", u"\u7ffb\u9875\u8bbe\u7f6e", None))
         self.label_5.setText(QCoreApplication.translate("ReadImg", u"\u7ffb\u9875\u6a21\u5f0f\uff1a", None))
         self.comboBox.setItemText(0, QCoreApplication.translate("ReadImg", u"\u4e0a\u4e0b\u6eda\u52a8", None))

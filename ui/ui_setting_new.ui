@@ -58,7 +58,7 @@
        <item>
         <widget class="QCommandLinkButton" name="waifu2xButton">
          <property name="text">
-          <string>Waifu2x</string>
+          <string>超分</string>
          </property>
         </widget>
        </item>
@@ -1739,7 +1739,7 @@
             </font>
            </property>
            <property name="text">
-            <string>Waifu2x设置</string>
+            <string>超分设置</string>
            </property>
           </widget>
          </item>
@@ -1754,6 +1754,72 @@
             <string notr="true"/>
            </property>
            <layout class="QVBoxLayout" name="verticalLayout_12">
+            <item>
+             <widget class="QLabel" name="label_sr_model_path">
+              <property name="font">
+               <font>
+                <pointsize>12</pointsize>
+               </font>
+              </property>
+              <property name="text">
+               <string>超分模型目录（设置 models 文件夹路径，留空使用默认目录）</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayout_sr_model_path">
+              <item>
+               <widget class="QLineEdit" name="waifu2xModelPathEdit">
+                <property name="minimumSize">
+                 <size>
+                  <width>260</width>
+                  <height>0</height>
+                 </size>
+                </property>
+                <property name="placeholderText">
+                 <string>请选择包含 waifu2x / janai 等子目录的 models 文件夹</string>
+                </property>
+                <property name="clearButtonEnabled">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="setModelPathButton">
+                <property name="text">
+                 <string>选择目录</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="openModelPathButton">
+                <property name="text">
+                 <string>打开目录</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="downloadModelButton">
+                <property name="text">
+                 <string>下载模型</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+            <item>
+             <widget class="QLabel" name="modelPathStatusLabel">
+              <property name="role" stdset="0">
+               <string notr="true">muted</string>
+              </property>
+              <property name="text">
+               <string/>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
             <item>
              <widget class="QLabel" name="label_20">
               <property name="maximumSize">
@@ -2011,7 +2077,7 @@
                </font>
               </property>
               <property name="text">
-               <string>Waifu2x看图模式</string>
+               <string>看图超分模式</string>
               </property>
              </widget>
             </item>
@@ -2021,6 +2087,40 @@
                <string>是否启用</string>
               </property>
              </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayout_readRules">
+              <item>
+               <widget class="QCheckBox" name="readUseRulesCheck">
+                <property name="text">
+                 <string>启用智能超分规则表（按分辨率与标签自动选择模型和倍率）</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="editReadRulesButton">
+                <property name="text">
+                 <string>配置看图规则</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacer_readRules">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
             </item>
             <item>
              <widget class="QCheckBox" name="preDownWaifu2x">
@@ -2095,6 +2195,12 @@
               </item>
               <item>
                <widget class="QToolButton" name="readModelName">
+                <property name="maximumSize">
+                 <size>
+                  <width>360</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
                 <property name="text">
                  <string/>
                 </property>
@@ -2201,7 +2307,7 @@
                </font>
               </property>
               <property name="text">
-               <string>Waifu2x封面模式（开启后所有封面会经过Waifu2x处理）</string>
+               <string>封面超分模式（开启后所有封面会经过超分处理）</string>
               </property>
              </widget>
             </item>
@@ -2278,6 +2384,12 @@
               </item>
               <item>
                <widget class="QToolButton" name="coverModelName">
+                <property name="maximumSize">
+                 <size>
+                  <width>360</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
                 <property name="text">
                  <string/>
                 </property>
@@ -2384,7 +2496,7 @@
                </font>
               </property>
               <property name="text">
-               <string>waifu2x下载模式（开启后下载完成会经过Waifu2x处理）</string>
+               <string>下载超分模式（开启后下载完成会经过超分处理）</string>
               </property>
              </widget>
             </item>
@@ -2397,6 +2509,40 @@
                <bool>true</bool>
               </property>
              </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayout_downRules">
+              <item>
+               <widget class="QCheckBox" name="downUseRulesCheck">
+                <property name="text">
+                 <string>启用智能超分规则表</string>
+                </property>
+                <property name="checked">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="editDownRulesButton">
+                <property name="text">
+                 <string>配置下载规则</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="horizontalSpacer_downRules">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+             </layout>
             </item>
             <item>
              <layout class="QHBoxLayout" name="horizontalLayout_9">
@@ -2421,6 +2567,12 @@
               </item>
               <item>
                <widget class="QToolButton" name="downModelName">
+                <property name="maximumSize">
+                 <size>
+                  <width>360</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
                 <property name="text">
                  <string/>
                 </property>
@@ -2996,7 +3148,7 @@
                  </size>
                 </property>
                 <property name="text">
-                 <string>Waifu2x缓存</string>
+                 <string>超分缓存</string>
                 </property>
                </widget>
               </item>

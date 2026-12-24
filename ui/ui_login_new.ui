@@ -1054,6 +1054,29 @@
                  </property>
                 </widget>
                </item>
+               <item>
+                <widget class="QCheckBox" name="dohIpv6Box">
+                 <property name="text">
+                  <string>优先使用IPv6</string>
+                 </property>
+                 <property name="checked">
+                  <bool>false</bool>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <spacer name="horizontalSpacer_doh">
+                 <property name="orientation">
+                  <enum>Qt::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>40</width>
+                   <height>20</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
               </layout>
              </item>
              <item>
@@ -1599,6 +1622,7 @@
   <tabstop>imgTimeout</tabstop>
   <tabstop>echBox</tabstop>
   <tabstop>dohBox</tabstop>
+  <tabstop>dohIpv6Box</tabstop>
   <tabstop>dohLine</tabstop>
   <tabstop>dohTool</tabstop>
   <tabstop>testSpeedButton</tabstop>

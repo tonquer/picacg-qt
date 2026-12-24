@@ -50,6 +50,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         self._ConnectSettingBindings()
         for setting, button in self._modelBindings:
             button.setText(setting.setV)
+            button.setToolTip(self._FormatModelButtonTooltip(setting.setV))
 
         self.generalButton.clicked.connect(partial(self.MoveToLabel, self.generalLabel))
         self.prefetchButton.clicked.connect(partial(self.MoveToLabel, self.prefetchLabel))
@@ -60,6 +61,12 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
 
         self.setDirButton.clicked.connect(self.SelectSavePath)
         self.setLogDirButton.clicked.connect(self.SelectSaveLogPath)
+        self.setModelPathButton.clicked.connect(self.SelectSrModelPath)
+        self.openModelPathButton.clicked.connect(self.OpenSrModelPath)
+        self.downloadModelButton.clicked.connect(self.OpenSrModelDownloadUrl)
+        self.downloadModelButton.setToolTip(config.SrModelDownloadUrl)
+        self.editReadRulesButton.clicked.connect(partial(self.OpenSrRuleEditor, "look"))
+        self.editDownRulesButton.clicked.connect(partial(self.OpenSrRuleEditor, "download"))
         self.openDownloadDir.clicked.connect(partial(self.OpenDir, self.downloadDir))
         self.openChatDir.clicked.connect(partial(self.OpenDir, self.chatDir))
         self.openCacheDir.clicked.connect(partial(self.OpenDir, self.cacheDir))
@@ -421,9 +428,11 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindCheck(Setting.IsUpdate, self.checkBox_IsUpdate),
             BindCheck(Setting.ChatProxy, self.chatProxy),
             BindCheck(Setting.IsOpenWaifu, self.readCheckBox),
+            BindCheck(Setting.LookUseSrRules, self.readUseRulesCheck, self.UpdateSrRuleSummary),
             BindCheck(Setting.PreDownWaifu2x, self.preDownWaifu2x),
             BindCheck(Setting.CoverIsOpenWaifu, self.coverCheckBox),
             BindCheck(Setting.DownloadAuto, self.downAuto),
+            BindCheck(Setting.DownloadUseSrRules, self.downUseRulesCheck, self.UpdateSrRuleSummary),
             BindCheck(Setting.IsOpenOpenGL, self.openglBox),
             BindCheck(Setting.CrossChapterPrefetch, self.crossChapterPrefetch),
             BindCheck(Setting.PrefetchWholeChapter, self.prefetchWholeChapter),
@@ -432,6 +441,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindCheck(Setting.IsOpenDiskCache, self.openDiskBox, self._UpdateCacheSetting),
             BindLine(Setting.HttpProxy, self.httpEdit),
             BindLine(Setting.Sock5Proxy, self.sockEdit),
+            BindLine(Setting.Waifu2xModelPath, self.waifu2xModelPathEdit, after_save=self._OnSrModelPathChanged),
             BindIndex(Setting.DownloadCoverLv, self.coverLvBox),
             BindIndex(Setting.Waifu2xCpuCore, self.threadSelect,
                       lambda value: self._SetIndexChoice(self.threadSelect, value, config.UseCpuNum)),
@@ -507,7 +517,104 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def _SaveModelSelection(self, setting, button, modelName):
         setting.SetValue(modelName)
         button.setText(modelName)
+        button.setToolTip(self._FormatModelButtonTooltip(modelName))
         return modelName
+
+    @staticmethod
+    def _FormatModelButtonTooltip(modelName):
+        from tools.sr_models import SrModelManager
+        meta = SrModelManager.GetModelMeta(modelName)
+        if meta is None:
+            return modelName or ""
+        avail = SrModelManager.IsModelFilesAvailable(meta)
+        status = "本地权重已就绪" if avail else "未检测到本地权重文件"
+        return "{} ({}, {}x, {}, {})\n{}\n{}".format(
+            meta.display_name, meta.series, meta.scale, meta.denoise, meta.speed, status, meta.description
+        )
+
+    def _UpdateModelButtonTooltips(self):
+        for setting, button in self._modelBindings:
+            button.setToolTip(self._FormatModelButtonTooltip(setting.setV))
+
+    def _OnSrModelPathChanged(self):
+        from tools.sr_models import SrModelManager
+        SrModelManager.ApplyModelPath()
+        self.UpdateSrModelPathStatus()
+        self._UpdateModelButtonTooltips()
+        self.UpdateSrRuleSummary()
+
+    def OpenSrRuleEditor(self, scene="look"):
+        QtOwner().OpenSrRuleEditor(scene=scene, callBack=self._OnSrRulesSaved)
+
+    def _OnSrRulesSaved(self, scene="look"):
+        self.UpdateSrRuleSummary()
+        QtOwner().ShowMsgOne(Str.GetStr(Str.SaveSuc))
+
+    def UpdateSrRuleSummary(self):
+        if not hasattr(self, "editReadRulesButton"):
+            return
+        look_enabled = bool(Setting.LookUseSrRules.value)
+        self.editReadRulesButton.setEnabled(look_enabled)
+
+        down_enabled = bool(Setting.DownloadUseSrRules.value)
+        self.editDownRulesButton.setEnabled(down_enabled)
+        owner = QtOwner().owner
+        if owner is not None and getattr(owner, "readView", None) is not None:
+            qt_tool = getattr(owner.readView, "qtTool", None)
+            if qt_tool is not None and hasattr(qt_tool, "SyncSrRuleModeUi"):
+                qt_tool.SyncSrRuleModeUi()
+
+    def SelectSrModelPath(self):
+        from tools.sr_models import SrModelManager
+        start_dir = Setting.Waifu2xModelPath.value or SrModelManager.GetEffectiveModelPath() or ""
+        url = QFileDialog.getExistingDirectory(self, Str.GetStr(Str.SelectFold), start_dir)
+        if url:
+            url = os.path.normpath(url)
+            with self._BlockSettingSignals():
+                self.waifu2xModelPathEdit.setText(url)
+            self._SaveSettingValue(Setting.Waifu2xModelPath, url, self._OnSrModelPathChanged)
+
+    def OpenSrModelPath(self):
+        from tools.sr_models import SrModelManager
+        target = SrModelManager.GetEffectiveModelPath() or SrModelManager.GetDefaultPackageModelPath()
+        if target and os.path.isdir(target):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(target))
+        else:
+            QtOwner().ShowErrOne("模型目录不存在，请先选择有效的 models 文件夹")
+
+    def OpenSrModelDownloadUrl(self):
+        QDesktopServices.openUrl(QUrl(config.SrModelDownloadUrl))
+
+    def UpdateSrModelPathStatus(self):
+        if not hasattr(self, "modelPathStatusLabel"):
+            return
+        from tools.sr_models import SrModelManager
+        effective = SrModelManager.GetEffectiveModelPath()
+        avail, total = SrModelManager.CountAvailableModels(effective)
+        if effective:
+            if not os.path.isdir(effective):
+                text = "目录不存在：{}".format(effective)
+                role = "danger"
+            elif avail > 0:
+                text = "已检测到 {}/{} 个可用模型（目录：{}）".format(avail, total, effective)
+                role = "success"
+            else:
+                text = "未在目录中检测到有效模型文件（需包含 waifu2x / janai 等子目录）：{}".format(effective)
+                role = "warning"
+        else:
+            if avail > 0:
+                text = "使用默认路径，已检测到 {}/{} 个可用模型".format(avail, total)
+                role = "success"
+            else:
+                text = "尚未配置模型目录，请下载模型包并选择 models 文件夹"
+                role = "warning"
+        self.modelPathStatusLabel.setText(text)
+        if self.modelPathStatusLabel.property("role") != role:
+            self.modelPathStatusLabel.setProperty("role", role)
+            style = self.modelPathStatusLabel.style()
+            if style is not None:
+                style.unpolish(self.modelPathStatusLabel)
+                style.polish(self.modelPathStatusLabel)
 
     def SwitchCurrent(self, **kwargs):
         self.InitSetting()
@@ -577,6 +684,8 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def InitSetting(self):
         self._LoadSettingBindings()
         self.SetDownloadLabel()
+        self.UpdateSrModelPathStatus()
+        self.UpdateSrRuleSummary()
         self.CheckMsgLabel(notify=False)
 
     def _LoadSettingBindings(self, controls=None):
@@ -588,6 +697,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             for setting, button in self._modelBindings:
                 if controls is None or button in controls:
                     button.setText(setting.setV)
+                    button.setToolTip(self._FormatModelButtonTooltip(setting.setV))
 
     def retranslateUi(self, SettingNew):
         with self._BlockSettingSignals():

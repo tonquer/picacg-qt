@@ -150,7 +150,7 @@ class Str:
     Size = 35              # 大小
     State = 36             # 状态
     DownloadNot = 37       # 下载未完成
-    NotRecommendWaifu2x = 38  # Waifu2x当前为CPU模式，看图模式下不推荐开启
+    NotRecommendWaifu2x = 38  # 超分当前为CPU模式，看图模式下不推荐开启
     StopAutoScroll = 39    # 自动滚动/翻页已停止
     LastPage = 40          # 上一页
     NextPage = 41          # 下一页
@@ -245,10 +245,10 @@ class Str:
     MyComment = 129          # 我的评论
     LoginOut = 130                # 登出
     Sock5Error = 131              # Sock5设置出错
-    OpenAutoWaifu2x = 132        # 开启自动waifu2x
-    OpenCurWaifu2x = 133          # 开启本张图waifu2x
-    CloseAutoWaifu2x = 134        # 关闭自动waifu2x
-    CloseCurWaifu2x = 135          # 关闭本张图waifu2x
+    OpenAutoWaifu2x = 132        # 开启自动超分
+    OpenCurWaifu2x = 133          # 开启本张图超分
+    CloseAutoWaifu2x = 134        # 关闭自动超分
+    CloseCurWaifu2x = 135          # 关闭本张图超分
     RightLeftDouble2 = 136         # 右左双页(滚轮正序)
     Copy = 137  # 复制
     CopyPicture = 138  # 复制图片到剪贴板

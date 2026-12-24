@@ -1,4 +1,6 @@
 import asyncio
+import json
+import pickle
 import sys
 import unittest
 from pathlib import Path
@@ -276,10 +278,294 @@ class ReqAndDohTests(unittest.TestCase):
             ["104.21.91.145", "188.114.98.153"],
         )
 
+    def test_doh_parse_answer_ips_ipv6_filters_and_normalizes(self):
+        answers = [
+            {"type": 28, "data": "::1"},
+            {"type": 28, "data": "fe80::1"},
+            {"type": 28, "data": "::"},
+            {"type": 28, "data": "ff02::1"},
+            {"type": 1, "data": "104.21.91.145"},
+            {"type": 28, "data": "not-an-ip"},
+            {"type": 28, "data": "2606:4700:0000::1"},
+            {"type": "AAAA", "data": "2606:4700::1"},
+            {"type": 28, "data": "2a06:98c1:3120::1"},
+        ]
+        self.assertEqual(
+            req.DnsOverHttpsReq.ParseAnswerIps(answers, "AAAA"),
+            ["2606:4700::1", "2a06:98c1:3120::1"],
+        )
+
+    def test_doh_ipv6_resolve_formats_brackets(self):
+        QtOwner().dohIpDict = {
+            "picaapi.picacomic.com": ["2606:4700::1", "2a06:98c1:3120::1"],
+        }
+        with (
+            patch.object(Setting.EnableDoh, "_value", 1),
+            patch.object(Setting.ProxySelectIndex, "_value", 1),
+            patch.object(Setting.ProxyImgSelectIndex, "_value", 1),
+        ):
+            r = req.CategoryReq()
+        self.assertTrue(r.isDohIp)
+        self.assertIn(
+            "picaapi.picacomic.com:443:[2606:4700::1],[2a06:98c1:3120::1]",
+            r.curl_opt[CurlOpt.RESOLVE],
+        )
+
+    def test_doh_prefer_ipv6_returns_aaaa_when_available(self):
+        doh_req = req.DnsOverHttpsReq(
+            "picaapi.picacomic.com",
+            ["https://doh1.example/dns-query", "https://doh2.example/dns-query"],
+            preferIpv6=True,
+        )
+        self.assertEqual(doh_req.recordType, "AAAA")
+        self.assertTrue(doh_req.fallbackToIpv4)
+        self.assertTrue(doh_req.url.endswith("?name=picaapi.picacomic.com&type=AAAA"))
+
+        task = Task(doh_req, backParam=11)
+        task.status = Status.Ok
+        payload = json.dumps({"Status": 0, "Answer": [{"type": 28, "data": "2606:4700::1"}]}).encode()
+        task.res = SimpleNamespace(raw=SimpleNamespace(status_code=200, content=payload), GetText=lambda: payload.decode())
+
+        with (
+            patch.object(user_handler, "Server") as mock_server,
+            patch.object(user_handler, "TaskBase") as base,
+        ):
+            user_handler.DnsOverHttpsReqHandler()(task)
+
+        mock_server.return_value.Send.assert_not_called()
+        base.taskObj.taskBack.emit.assert_called_once()
+        emitted = pickle.loads(base.taskObj.taskBack.emit.call_args.args[1])
+        self.assertEqual(emitted["st"], Status.Ok)
+        self.assertEqual(emitted["recordType"], "AAAA")
+        self.assertEqual(
+            req.DnsOverHttpsReq.ParseAnswerIps(emitted["Answer"], emitted["recordType"]),
+            ["2606:4700::1"],
+        )
+
+    def test_doh_prefer_ipv6_falls_back_to_ipv4_on_empty_aaaa(self):
+        doh_req = req.DnsOverHttpsReq(
+            "bika-api.jpacg.cc",
+            ["https://doh1.example/dns-query", "https://doh2.example/dns-query"],
+            preferIpv6=True,
+        )
+        # 模拟已经切到第二个 DoH 节点并收到合法 200 但无 AAAA 记录
+        doh_req.ResetToSwitchNextUrl()
+        doh_req.resetCnt = 0
+        task = Task(doh_req, backParam=12)
+        task.status = Status.Ok
+        payload = json.dumps({"Status": 0, "Answer": []}).encode()
+        task.res = SimpleNamespace(raw=SimpleNamespace(status_code=200, content=payload), GetText=lambda: payload.decode())
+
+        with (
+            patch.object(user_handler, "Server") as mock_server,
+            patch.object(user_handler, "TaskBase") as base,
+        ):
+            user_handler.DnsOverHttpsReqHandler()(task)
+
+        base.taskObj.taskBack.emit.assert_not_called()
+        mock_server.return_value.Send.assert_called_once_with(doh_req, backParam=12)
+        self.assertEqual(doh_req.recordType, "A")
+        self.assertFalse(doh_req.fallbackToIpv4)
+        # 优先保留刚才连通的 doh2 节点查 A 记录，doh1 作为备选
+        self.assertEqual(doh_req.url, "https://doh2.example/dns-query?name=bika-api.jpacg.cc&type=A")
+        self.assertEqual(doh_req.resetUrl, ["https://doh1.example/dns-query?name=bika-api.jpacg.cc&type=A"])
+
+    def test_doh_prefer_ipv6_accepts_direct_ipv4_answer_without_extra_request(self):
+        doh_req = req.DnsOverHttpsReq(
+            "bika-api.jpacg.cc",
+            ["https://doh1.example/dns-query"],
+            preferIpv6=True,
+        )
+        task = Task(doh_req, backParam=13)
+        task.status = Status.Ok
+        payload = json.dumps({"Status": 0, "Answer": [{"type": 1, "data": "104.21.91.145"}]}).encode()
+        task.res = SimpleNamespace(raw=SimpleNamespace(status_code=200, content=payload), GetText=lambda: payload.decode())
+
+        with (
+            patch.object(user_handler, "Server") as mock_server,
+            patch.object(user_handler, "TaskBase") as base,
+        ):
+            user_handler.DnsOverHttpsReqHandler()(task)
+
+        mock_server.return_value.Send.assert_not_called()
+        emitted = pickle.loads(base.taskObj.taskBack.emit.call_args.args[1])
+        self.assertEqual(emitted["st"], Status.Ok)
+        self.assertEqual(emitted["recordType"], "A")
+
+    def test_doh_prefer_ipv6_falls_back_to_ipv4_after_all_aaaa_http_errors(self):
+        doh_req = req.DnsOverHttpsReq(
+            "picaapi.picacomic.com",
+            ["https://doh1.example/dns-query"],
+            preferIpv6=True,
+        )
+        doh_req.resetCnt = -1
+        task = Task(doh_req, backParam=14)
+        task.status = Status.Ok
+        task.res = SimpleNamespace(raw=SimpleNamespace(status_code=500, content=b""), GetText=lambda: "")
+
+        with (
+            patch.object(user_handler, "Server") as mock_server,
+            patch.object(user_handler, "TaskBase") as base,
+        ):
+            user_handler.DnsOverHttpsReqHandler()(task)
+
+        base.taskObj.taskBack.emit.assert_not_called()
+        mock_server.return_value.Send.assert_called_once_with(doh_req, backParam=14)
+        self.assertEqual(doh_req.recordType, "A")
+        self.assertFalse(doh_req.fallbackToIpv4)
+
+    def test_doh_prefer_ipv6_does_not_fallback_when_all_network_timed_out(self):
+        doh_req = req.DnsOverHttpsReq(
+            "picaapi.picacomic.com",
+            ["https://doh1.example/dns-query"],
+            preferIpv6=True,
+        )
+        task = Task(doh_req, backParam=15)
+        task.status = Status.TimeOut
+        task.res = SimpleNamespace(raw=None, GetText=lambda: "")
+
+        with (
+            patch.object(user_handler, "Server") as mock_server,
+            patch.object(user_handler, "TaskBase") as base,
+        ):
+            user_handler.DnsOverHttpsReqHandler()(task)
+
+        mock_server.return_value.Send.assert_not_called()
+        emitted = pickle.loads(base.taskObj.taskBack.emit.call_args.args[1])
+        self.assertEqual(emitted["st"], Status.TimeOut)
+
     def test_global_config_update_setting_and_cloudflare_domains(self):
         self.assertIn("parse3.jpacg.cc", GlobalConfig.OtherCloudflareDomain.value)
         self.assertIn("macapi1.com", GlobalConfig.OtherCloudflareDomain.value)
         self.assertFalse(GlobalConfig.UpdateSetting("invalid_line\nVer=1\n"))
+
+    def test_login_proxy_doh_ipv6_toggle_and_summary(self):
+        from view.user.login_proxy_new_widget import LoginProxyNewWidget
+
+        self.assertEqual(
+            LoginProxyNewWidget._FormatRouteIpSummary(["2606:4700::1", "2a06:98c1::1"]),
+            "2606:4700::1 +1",
+        )
+        self.assertEqual(
+            LoginProxyNewWidget._FormatRouteIpSummary(["1.1.1.1", "2.2.2.2"]),
+            "1.1.1.1, 2.2.2.2",
+        )
+
+        widget = object.__new__(LoginProxyNewWidget)
+        widget.maxNum = 7
+        widget.cdnIndex = 4
+        widget.maxSelectIp = 2
+        widget.apiRouteBaseText = {}
+        widget.imgRouteBaseText = {}
+        widget.dohQueryGen = 0
+        widget.lastDohQueryUrl = ""
+        widget.lastDohPreferIpv6 = False
+        widget.pendingDohHosts = {"picaapi.picacomic.com"}
+        widget.owner = SimpleNamespace(
+            dohBox=SimpleNamespace(isChecked=lambda: True),
+            dohIpv6Box=SimpleNamespace(isChecked=lambda: True, setEnabled=Mock()),
+            dohLine=SimpleNamespace(text=lambda: "https://doh.example/dns-query"),
+            AddHttpTask=Mock(),
+        )
+        fake_setting_view = SimpleNamespace(
+            CheckButtonEvent=lambda item, btn: item.SetValue(int(btn.isChecked()))
+        )
+
+        with (
+            patch.object(Setting, "SaveSettingV"),
+            patch.object(Setting.EnableDoh, "_value", 1),
+            patch.object(Setting.DohPreferIpv6, "_value", 0),
+            patch("view.user.login_proxy_new_widget.QtOwner") as mock_owner,
+        ):
+            mock_owner.return_value = SimpleNamespace(
+                settingView=fake_setting_view,
+                dohIpDict={"picaapi.picacomic.com": ["1.1.1.1"]},
+            )
+            widget.SwitchDohIpv6Box()
+            self.assertEqual(Setting.DohPreferIpv6.value, 1)
+            self.assertEqual(mock_owner.return_value.dohIpDict, {})
+            self.assertTrue(widget.owner.AddHttpTask.called)
+            first_req = widget.owner.AddHttpTask.call_args_list[0].args[0]
+            self.assertIsInstance(first_req, req.DnsOverHttpsReq)
+            self.assertEqual(first_req.recordType, "AAAA")
+            self.assertTrue(first_req.fallbackToIpv4)
+
+    def test_update_route_text_shows_fixed_ips_for_routes_2_and_3(self):
+        from view.user.login_proxy_new_widget import LoginProxyNewWidget
+
+        class _FakeRadio:
+            def __init__(self, text):
+                self._text = text
+                self._tooltip = ""
+
+            def text(self):
+                return self._text
+
+            def setText(self, text):
+                self._text = text
+
+            def setToolTip(self, tip):
+                self._tooltip = tip
+
+        widget = object.__new__(LoginProxyNewWidget)
+        widget.maxNum = 7
+        widget.cdnIndex = 4
+        widget.apiRouteBaseText = {1: "分流1", 2: "分流2", 3: "分流3", 5: "JP反代分流", 6: "US反代分流"}
+        widget.imgRouteBaseText = {1: "分流1", 2: "分流2", 3: "分流3", 5: "JP反代分流", 6: "US反代分流"}
+        owner = SimpleNamespace()
+        for i in (1, 2, 3, 5, 6):
+            setattr(owner, f"radioButton_{i}", _FakeRadio(widget.apiRouteBaseText[i]))
+            setattr(owner, f"radio_img_{i}", _FakeRadio(widget.imgRouteBaseText[i]))
+        widget.owner = owner
+
+        with (
+            patch.object(Setting.EnableDoh, "_value", 0),
+            patch("view.user.login_proxy_new_widget.QtOwner", return_value=SimpleNamespace(dohIpDict={"picaapi.picacomic.com": ["1.1.1.1"]})),
+        ):
+            widget.UpdateRouteDohText()
+
+        addr2 = GlobalConfig.GetAddress(2)[0]
+        addr3 = GlobalConfig.GetAddress(3)[0]
+        self.assertEqual(owner.radioButton_1.text(), "分流1")
+        self.assertEqual(owner.radioButton_2.text(), f"分流2 ({addr2})")
+        self.assertEqual(owner.radioButton_3.text(), f"分流3 ({addr3})")
+        self.assertEqual(owner.radio_img_2.text(), f"分流2 ({addr2})")
+        self.assertEqual(owner.radio_img_3.text(), f"分流3 ({addr3})")
+        self.assertEqual(owner.radioButton_2._tooltip, f"picaapi.picacomic.com: {addr2}")
+        self.assertEqual(owner.radio_img_3._tooltip, f"storage-b.picacomic.com: {addr3}")
+
+    def test_routes_2_and_3_use_address_ipv6_when_prefer_ipv6_enabled(self):
+        with patch.object(Setting.DohPreferIpv6, "_value", 0):
+            self.assertEqual(GlobalConfig.GetAddress(2), [GlobalConfig.Address.value[0]])
+            self.assertEqual(GlobalConfig.GetImageAdress(3), [GlobalConfig.Address.value[1]])
+
+        with (
+            patch.object(Setting.DohPreferIpv6, "_value", 1),
+            patch.object(Setting.EnableDoh, "_value", 0),
+            patch.object(Setting.ProxySelectIndex, "_value", 2),
+            patch.object(Setting.ProxyImgSelectIndex, "_value", 3),
+        ):
+            ipv6_2 = GlobalConfig.AddressIpv6.value[0]
+            ipv6_3 = GlobalConfig.AddressIpv6.value[1]
+            self.assertEqual(GlobalConfig.GetAddress(2), [ipv6_2])
+            self.assertEqual(GlobalConfig.GetImageAdress(3), [ipv6_3])
+
+            api_req = req.CategoryReq()
+            self.assertFalse(api_req.isDohIp)
+            self.assertEqual(api_req.ipList, [ipv6_2])
+            self.assertIn(f"picaapi.picacomic.com:443:[{ipv6_2}]", api_req.curl_opt[CurlOpt.RESOLVE])
+
+            img_req = req.DownloadBookReq("https://storage-b.picacomic.com/static/a.jpg")
+            self.assertFalse(img_req.isDohIp)
+            self.assertEqual(img_req.ipList, [ipv6_3])
+            self.assertIn(f"storage-b.picacomic.com:443:[{ipv6_3}]", img_req.curl_opt[CurlOpt.RESOLVE])
+
+        # AddressIpv6 为空时安全回退到 IPv4
+        with (
+            patch.object(Setting.DohPreferIpv6, "_value", 1),
+            patch.object(GlobalConfig.AddressIpv6, "value", []),
+        ):
+            self.assertEqual(GlobalConfig.GetAddress(2), [GlobalConfig.Address.value[0]])
 
 
 if __name__ == "__main__":

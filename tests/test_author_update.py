@@ -207,6 +207,7 @@ class AuthorUpdateViewTests(unittest.TestCase):
         self._saved_use_db = QtOwner().isUseDb
         self._saved_can_db = QtOwner().canUseDb
         self._saved_owner_ref = QtOwner()._owner
+        self._saved_request_gen = QtOwner().requestGeneration
         self.addCleanup(self._restore_globals)
 
         patcher = patch.object(Setting, "SaveSettingV", return_value=None)
@@ -226,6 +227,7 @@ class AuthorUpdateViewTests(unittest.TestCase):
         QtOwner().isUseDb = self._saved_use_db
         QtOwner().canUseDb = self._saved_can_db
         QtOwner()._owner = self._saved_owner_ref
+        QtOwner().requestGeneration = self._saved_request_gen
 
     def _make_view(self, local_books=None):
         self._fake_owner = _FakeOwner(local_books)

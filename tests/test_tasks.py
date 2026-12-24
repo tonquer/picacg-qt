@@ -44,6 +44,12 @@ def make_manager(cls):
     return manager
 
 
+def make_http_task(task_id=0):
+    info = QtHttpTask(task_id)
+    info.requestGen = QtOwner().requestGeneration
+    return info
+
+
 class TaskLifecycleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -53,6 +59,8 @@ class TaskLifecycleTests(unittest.TestCase):
         self.log_patch = patch("tools.log.Log.Error")
         self.log_patch.start()
         self.addCleanup(self.log_patch.stop)
+        orig_gen = QtOwner().requestGeneration
+        self.addCleanup(setattr, QtOwner(), "requestGeneration", orig_gen)
 
     def assert_empty(self, manager):
         self.assertEqual({}, manager.tasks)
@@ -60,7 +68,7 @@ class TaskLifecycleTests(unittest.TestCase):
 
     def task_cases(self):
         return [
-            (TaskHttp, QtHttpTask(0), "taskId", "HandlerTask", [pickle.dumps({"st": Status.Ok})]),
+            (TaskHttp, make_http_task(0), "taskId", "HandlerTask", [pickle.dumps({"st": Status.Ok})]),
             (TaskSql, QtSqlTask(0), "taskId", "HandlerSqlTask", [pickle.dumps(("version", 1, "time", 2))]),
             (TaskDownload, QtDownloadTask(), "downloadId", "HandlerTask", [0, 5, b"image"]),
             (TaskQImage, QtQImageTask(0), "taskId", "HandlerTask", [QImage()]),
@@ -103,8 +111,8 @@ class TaskLifecycleTests(unittest.TestCase):
     def test_callback_can_register_new_task_under_same_owner(self):
         manager = make_manager(TaskHttp)
         new_ids = []
-        info = QtHttpTask(0)
-        info.callBack = lambda data: new_ids.append(manager._RegisterTask(QtHttpTask(0), "owner"))
+        info = make_http_task(0)
+        info.callBack = lambda data: new_ids.append(manager._RegisterTask(make_http_task(0), "owner"))
         task_id = manager._RegisterTask(info, "owner")
         manager.HandlerTask(task_id, pickle.dumps("ok"))
         self.assertEqual({new_ids[0]}, manager.flagToIds["owner"])

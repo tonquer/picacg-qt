@@ -11,10 +11,10 @@ from view.download.download_item import DownloadItem, DownloadEpsItem
 
 _SQL_UPSERT_DOWNLOAD = (
     "INSERT INTO download(bookId, downloadEpsIds, curDownloadEpsId, curConvertEpsId, title, "
-    "savePath, convertPath, status, convertStatus, tick) "
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+    "savePath, convertPath, status, convertStatus, tick, categories, tags) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
     "ON CONFLICT(bookId) DO UPDATE SET downloadEpsIds=?, curDownloadEpsId=?, curConvertEpsId=?, "
-    "title=?, savePath=?, convertPath=?, status=?, convertStatus=?"
+    "title=?, savePath=?, convertPath=?, status=?, convertStatus=?, categories=?, tags=?"
 )
 
 _SQL_UPSERT_DOWNLOAD_EPS = (
@@ -28,15 +28,17 @@ def SnapshotDownloadTask(task, tick=None):
     assert isinstance(task, DownloadItem)
     ts = int(time.time()) if tick is None else int(tick)
     epsJson = json.dumps(list(task.epsIds))
+    catJson = json.dumps(list(getattr(task, "categories", None) or []), ensure_ascii=False)
+    tagJson = json.dumps(list(getattr(task, "tags", None) or []), ensure_ascii=False)
     statusStr = str(task.status)
     convertStatusStr = str(task.convertStatus)
     return (
         str(task.bookId), epsJson, int(task.curDownloadEpsId), int(task.curConvertEpsId),
         str(task.title or ""), str(task.savePath or ""), str(task.convertPath or ""),
-        statusStr, convertStatusStr, ts,
+        statusStr, convertStatusStr, ts, catJson, tagJson,
         epsJson, int(task.curDownloadEpsId), int(task.curConvertEpsId),
         str(task.title or ""), str(task.savePath or ""), str(task.convertPath or ""),
-        statusStr, convertStatusStr,
+        statusStr, convertStatusStr, catJson, tagJson,
     )
 
 
@@ -68,12 +70,16 @@ class DownloadDb(AsyncSqliteDb):
             savePath varchar,
             convertPath varchar,
             status varchar,
-            convertStatus varchar
+            convertStatus varchar,
+            categories varchar DEFAULT '',
+            tags varchar DEFAULT ''
             )
             """
         )
         self._EnsureColumns(conn, "download", [
             ("tick", "ALTER TABLE 'download' ADD 'tick' int DEFAULT 1683388800;"),
+            ("categories", "ALTER TABLE 'download' ADD 'categories' varchar DEFAULT '';"),
+            ("tags", "ALTER TABLE 'download' ADD 'tags' varchar DEFAULT '';"),
         ])
         conn.execute(
             """
@@ -167,7 +173,7 @@ class DownloadDb(AsyncSqliteDb):
     def _LoadDownloadImpl(conn):
         downloads = {}
         with closing(conn.execute(
-            "select bookId,downloadEpsIds,curDownloadEpsId,curConvertEpsId,title,savePath,convertPath,status,convertStatus,tick from download"
+            "select bookId,downloadEpsIds,curDownloadEpsId,curConvertEpsId,title,savePath,convertPath,status,convertStatus,tick,categories,tags from download"
         )) as cur:
             for row in cur:
                 info = DownloadItem()
@@ -182,6 +188,14 @@ class DownloadDb(AsyncSqliteDb):
                 info.status = str(row[7]) if row[7] is not None else ""
                 info.convertStatus = str(row[8]) if row[8] is not None else ""
                 info.tick = row[9] or 0
+                try:
+                    info.categories = json.loads(row[10]) if row[10] else []
+                except Exception:
+                    info.categories = []
+                try:
+                    info.tags = json.loads(row[11]) if row[11] else []
+                except Exception:
+                    info.tags = []
                 downloads[info.bookId] = info
 
         with closing(conn.execute(
