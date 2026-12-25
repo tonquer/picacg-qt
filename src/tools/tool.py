@@ -49,12 +49,45 @@ def time_me(fn):
 class ToolUtil(object):
     AllUseFormat = [".jpg", ".png", ".gif", ".webp", ".bmp", ".apng", ".jpeg", ".jxl", ".avif"]
     AllFormatStr = [v.replace(".", "") for v in AllUseFormat]
-    SrNeedConvertFormat = ["avif"]                       # sr_vulkan 导入不支持，超分前需转 PNG
-    QtNeedConvertFormat = ["jxl", "avif"]                # Qt 不原生支持，显示前需转 PNG
-    SrExportAnimaFormat = ["webp", "apng", "jxl"]        # sr_vulkan 原生支持动图导出
-    SrExportFormat = ["bmp", "png", "jpg", "apng", "webp", "jxl"]  # sr_vulkan 原生支持导出
+    SrNeedConvertFormat = ["avif"]                       # 旧版 sr_vulkan 导入不支持 AVIF；3.2.0+ 支持直入超分
+    QtNeedConvertFormat = ["jxl", "avif"]                # Qt 不原生支持，无 sr 编解码时显示前需转 PNG
+    SrExportAnimaFormat = ["webp", "apng", "jxl"]        # sr_vulkan 原生支持动图导出（3.2.0+ 按 HAS_AVIF_ENCODE 追加 avif）
+    SrExportFormat = ["bmp", "png", "jpg", "apng", "webp", "jxl"]  # sr_vulkan 原生支持导出（3.2.0+ 按 HAS_AVIF_ENCODE 追加 avif）
     AnimaFormat = ["gif", "webp", "apng"]                # Pillow save_all 支持的动图导出
     NeedConvertFormat = QtNeedConvertFormat
+
+    @staticmethod
+    def IsSrNeedConvertFormat(mat: str) -> bool:
+        from tools.image_codec import HasSrProbe
+        if HasSrProbe():
+            return False
+        return (mat or "").lower() in ToolUtil.SrNeedConvertFormat
+
+    @staticmethod
+    def GetSrExportFormats():
+        from tools.image_codec import HasSrAvifEncode
+        fmts = list(ToolUtil.SrExportFormat)
+        if HasSrAvifEncode() and "avif" not in fmts:
+            fmts.append("avif")
+        return fmts
+
+    @staticmethod
+    def GetSrExportAnimaFormats():
+        from tools.image_codec import HasSrAvifEncode
+        fmts = list(ToolUtil.SrExportAnimaFormat)
+        if HasSrAvifEncode() and "avif" not in fmts:
+            fmts.append("avif")
+        return fmts
+
+    @staticmethod
+    def GetConvertAnimaFormats():
+        from tools.image_codec import HasSrConvert, HasSrAvifEncode
+        fmts = list(ToolUtil.AnimaFormat)
+        if HasSrConvert() and "jxl" not in fmts:
+            fmts.append("jxl")
+        if HasSrConvert() and HasSrAvifEncode() and "avif" not in fmts:
+            fmts.append("avif")
+        return fmts
 
     @staticmethod
     def DictToUrl(paramDict):
@@ -524,13 +557,8 @@ class ToolUtil(object):
 
     @staticmethod
     def GetAnimationFormat(data):
-        if ToolUtil.IsJxlAnimated(data):
-            return "JXL"
-        try:
-            import pillow_jxl
-            import pillow_avif
-        except Exception as es:
-            Log.Error(es)
+        if not data:
+            return ""
         try:
             from PIL import Image
             from io import BytesIO
@@ -538,12 +566,20 @@ class ToolUtil(object):
                 BytesIO(data) as buffer,
                 Image.open(buffer) as img,
             ):
-                format = ""
                 if getattr(img, "is_animated", False):
-                    format = img.format or ""
-                return format
-        except Exception as es:
-            Log.Error(es)
+                    raw_fmt = (img.format or "").upper()
+                    return "APNG" if raw_fmt == "PNG" else raw_fmt
+                return ""
+        except Exception:
+            pass
+
+        from tools.image_codec import ProbeImageBySr
+        sr_info = ProbeImageBySr(data)
+        if sr_info is not None:
+            return sr_info[2].upper() if sr_info[3] else ""
+
+        if ToolUtil.IsJxlAnimated(data):
+            return "JXL"
         return ""
 
     @timed
@@ -552,114 +588,55 @@ class ToolUtil(object):
         if not data:
             return 0, 0, "jpg", False
 
-        try:
-            import pillow_jxl
-            import pillow_avif
-        except Exception as es:
-            Log.Error(es)
+        from tools.image_codec import ProbeImage
+        info = ProbeImage(data)
+        if info is not None:
+            return info
 
-        try:
-            from PIL import Image
-            from io import BytesIO
-            with (
-                BytesIO(data) as buffer,
-                Image.open(buffer) as img,
-            ):
-                isAnima = getattr(img, "is_animated", False)
-                if img.format.upper() == "PNG":
-                    mat = "png"
-                elif img.format.upper() == "GIF":
-                    mat = "gif"
-                elif img.format.upper() == "WEBP":
-                    mat = "webp"
-                elif img.format.upper() == "JXL":
-                    mat = "jxl"
-                    if not isAnima:
-                        isAnima = ToolUtil.IsJxlAnimated(data)
-                elif img.format.upper() == "AVIF":
-                    mat = "avif"
-                elif img.format.upper() == "JPEG":
-                    mat = "jpg"
-                else:
-                    mat = img.format.lower()
-
-                try:
-                    exif = img.getexif()
-                    orientation = exif.get(274, 1)  # 默认值为 1（正常方向）
-                except Exception:
-                    orientation = 1
-                width, height = img.width, img.height
-                if orientation in (5, 6, 7, 8):
-                    width, height = height, width  # 互换宽高
-                return width, height, mat, isAnima
-        except Exception as es:
-            jxlInfo = ToolUtil.ParseJxlHeader(data)
-            if jxlInfo:
-                return jxlInfo[0], jxlInfo[1], "jxl", jxlInfo[2]
-            Log.Error(es)
+        jxlInfo = ToolUtil.ParseJxlHeader(data)
+        if jxlInfo:
+            return jxlInfo[0], jxlInfo[1], "jxl", jxlInfo[2]
         return 0, 0, "jpg", False
 
     @staticmethod
     def GetCanUseData(data):
-        from qt_owner import QtOwner
-        try:
-            import pillow_jxl
-            import pillow_avif
-        except Exception as es:
-            Log.Error(es)
+        if not data:
+            return data
+        from tools.image_codec import HasSrDecodeRaw, HasSrAnimDecoder, ProbeImage, ConvertBySr
+        if HasSrDecodeRaw() and HasSrAnimDecoder():
+            return data
 
-        try:
-            from PIL import Image, ImageOps
-            from io import BytesIO
-            with (
-                BytesIO(data) as buffer,
-                Image.open(buffer) as img,
-            ):
-                if img.format.lower() in ToolUtil.QtNeedConvertFormat and img.format.lower() not in QtOwner().allSupportFmt:
-                    if getattr(img, "is_animated", False):
-                        isSuc, newData = ToolUtil.ConvertPicture(data, "webp", isAni=True)
-                        if isSuc:
-                            return newData
-                    toMat = "PNG"
-                    img = ImageOps.exif_transpose(img)
-                    newBuffer = BytesIO()
-                    img.save(newBuffer, format=toMat)
-                    newData = newBuffer.getvalue()
-                    newBuffer.close()
-                    return newData
-                else:
-                    return data
-        except Exception as es:
-            Log.Error(es)
+        from qt_owner import QtOwner
+        info = ProbeImage(data)
+        if info is None:
+            return data
+        _, _, mat, isAni = info
+        if mat in ToolUtil.QtNeedConvertFormat and mat not in QtOwner().allSupportFmt:
+            target = "webp" if isAni else "png"
+            isSuc, newData = ConvertBySr(data, target)
+            if isSuc:
+                return newData
+            isSuc, newData = ToolUtil.ConvertPicture(data, target, isAni=isAni)
+            if isSuc:
+                return newData
         return data
 
     @staticmethod
     def GetCanConvertUseData(data):
-        try:
-            import pillow_jxl
-            import pillow_avif
-        except Exception as es:
-            Log.Error(es)
-
-        try:
-            from PIL import Image, ImageOps
-            from io import BytesIO
-            with (
-                BytesIO(data) as buffer,
-                Image.open(buffer) as img,
-            ):
-                if img.format.lower() in ToolUtil.SrNeedConvertFormat:
-                    toMat = "PNG"
-                    img = ImageOps.exif_transpose(img)
-                    newBuffer = BytesIO()
-                    img.save(newBuffer, format=toMat)
-                    newData = newBuffer.getvalue()
-                    newBuffer.close()
-                    return newData
-                else:
-                    return data
-        except Exception as es:
-            Log.Error(es)
+        if not data:
+            return data
+        from tools.image_codec import ProbeImage, ConvertBySr
+        info = ProbeImage(data)
+        if info is None:
+            return data
+        _, _, mat, isAni = info
+        if ToolUtil.IsSrNeedConvertFormat(mat):
+            isSuc, newData = ConvertBySr(data, "png")
+            if isSuc:
+                return newData
+            isSuc, newData = ToolUtil.ConvertPicture(data, "png", isAni=isAni)
+            if isSuc:
+                return newData
         return data
 
     # @staticmethod
@@ -779,7 +756,7 @@ class ToolUtil(object):
         from qt_owner import QtOwner
         if path and data:
             newFormat = QtOwner().GetConvertFmtRule(rawFormat or format)
-            if isAni and newFormat not in ToolUtil.AnimaFormat:
+            if isAni and newFormat not in ToolUtil.GetConvertAnimaFormats():
                 newFormat = format
 
             if newFormat != format and newFormat in ToolUtil.AllFormatStr:
@@ -802,7 +779,7 @@ class ToolUtil(object):
         from qt_owner import QtOwner
         if path and data:
             newFormat = QtOwner().GetDownFmtRule(format)
-            if isAni and newFormat not in ToolUtil.AnimaFormat:
+            if isAni and newFormat not in ToolUtil.GetConvertAnimaFormats():
                 newFormat = format
 
             if newFormat != format and newFormat in ToolUtil.AllFormatStr:
@@ -822,58 +799,8 @@ class ToolUtil(object):
 
     @staticmethod
     def ConvertPicture(data, fmt, isAni=False):
-        try:
-            import pillow_jxl
-            import pillow_avif
-        except Exception as es:
-            Log.Error(es)
-        try:
-            from PIL import Image, ImageOps
-            from io import BytesIO
-            with (
-                BytesIO(data) as buffer,
-                BytesIO() as output_io,
-                Image.open(buffer) as img,
-            ):
-                imgFmt = fmt
-                if not isAni:
-                    img = ImageOps.exif_transpose(img)
-                    if fmt.lower() == "jpg" and img.mode not in ("RGB", "L"):
-                        img = img.convert("RGB")
-                    if fmt.lower() == "jpg":
-                        imgFmt = "JPEG"
-                    if fmt.lower() == "apng":
-                        imgFmt = "PNG"
-                    img.save(output_io, format=imgFmt)
-                    jpeg_bytes = output_io.getvalue()
-                    return True, jpeg_bytes
-                else:
-                    frames = []
-                    durations = []
-                    if fmt.lower() == "apng":
-                        imgFmt = "PNG"
-                    for frame_idx in range(getattr(img, "n_frames", 1)):
-                        img.seek(frame_idx)
-                        rgba_frame = img.convert("RGBA")
-                        frames.append(rgba_frame)
-                        durations.append(img.info.get("duration", 100))
-                    if not frames:
-                        return False, data
-                    loop = img.info.get("loop", 0)  # 0 表示无限循环
-                    frames[0].save(
-                        output_io,
-                        format=imgFmt,
-                        save_all=True,
-                        append_images=frames[1:],
-                        duration=durations,
-                        loop=loop,
-                        quality=80,
-                    )
-                    jpeg_bytes = output_io.getvalue()
-                    return True, jpeg_bytes
-        except Exception as es:
-            Log.Error(es)
-        return False, data
+        from tools.image_codec import ConvertImageBytes
+        return ConvertImageBytes(data, fmt, isAni=isAni)
 
     @staticmethod
     def GetPictureName(path, format):

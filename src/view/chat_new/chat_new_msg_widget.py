@@ -109,8 +109,8 @@ class ChatNewMsgWidget(QtWidgets.QWidget, Ui_ChatNewRoomMsg):
         self.picLabel.SetPicture(self.picData, data)
 
     def SetPictureComment(self, data):
-        pic = QPixmap()
-        pic.loadFromData(data)
+        from tools.image_codec import DecodeBytesToQPixmap
+        pic = DecodeBytesToQPixmap(data)
         pic.setDevicePixelRatio(self.devicePixelRatio())
         self.data = data
         newPic = pic.scaled(500, 400, Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -139,8 +139,8 @@ class ChatNewMsgWidget(QtWidgets.QWidget, Ui_ChatNewRoomMsg):
         self.pic2Label.setMaximumSize(newPic.width(), newPic.height())
 
     def SetReplyPictureComment(self, data):
-        pic = QPixmap()
-        pic.loadFromData(data)
+        from tools.image_codec import DecodeBytesToQPixmap
+        pic = DecodeBytesToQPixmap(data)
         pic.setDevicePixelRatio(self.devicePixelRatio())
         self.replyData = data
         newPic = pic.scaled(100, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation)

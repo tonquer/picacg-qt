@@ -133,18 +133,18 @@ class TaskWaifu2x(TaskBase):
                     self.taskObj.convertBack.emit(taskId)
                     continue
 
-                if mat.lower() in ToolUtil.SrNeedConvertFormat:
+                if ToolUtil.IsSrNeedConvertFormat(mat):
                     task.imgData = ToolUtil.GetCanConvertUseData(task.imgData)
 
                 if task.convertType ==  "download":
                     from qt_owner import QtOwner
                     newFormat = QtOwner().GetConvertFmtRule(mat)
                     if isAni:
-                        # 动图：目标是 apng/webp/jxl 由 sr_vulkan 直接导出；目标是 gif 或静态格式则留空，交由后续逻辑处理
-                        task.model['format'] = newFormat if newFormat in ToolUtil.SrExportAnimaFormat else ""
+                        # 动图：目标是 sr_vulkan 支持的动图格式（webp/apng/jxl，3.2.0+ 含 avif）直接导出；否则留空交由后续逻辑处理
+                        task.model['format'] = newFormat if newFormat in ToolUtil.GetSrExportAnimaFormats() else ""
                     else:
-                        # 静图：目标是 bmp/png/jpg/apng/webp/jxl 由 sr_vulkan 直接导出；avif/gif 留空走 Pillow 转换
-                        task.model['format'] = newFormat if newFormat in ToolUtil.SrExportFormat else ""
+                        # 静图：目标是 sr_vulkan 原生支持导出格式直接导出；gif（或无 AVIF 编码能力时的 avif）留空走转换回退
+                        task.model['format'] = newFormat if newFormat in ToolUtil.GetSrExportFormats() else ""
 
                 if isFind:
                     continue

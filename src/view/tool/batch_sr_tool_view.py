@@ -68,7 +68,11 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         self.startImportButton.clicked.connect(self.StartItemImportDir)
         self.cancleButton.clicked.connect(self.CancleItemConvert)
         self.fmtBox.addItem("自动", "")
-        for fmt in ["png", "jpg", "webp", "apng", "bmp", "jxl"]:
+        from tools.image_codec import HasSrAvifEncode
+        batch_fmts = ["png", "jpg", "webp", "apng", "bmp", "jxl"]
+        if HasSrAvifEncode():
+            batch_fmts.append("avif")
+        for fmt in batch_fmts:
             self.fmtBox.addItem(fmt.upper(), fmt)
 
         self.order = {}

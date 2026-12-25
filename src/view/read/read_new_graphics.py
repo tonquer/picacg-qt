@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 import math
 from tools.log import Log
+from tools.anim_player import CreateAnimPlayer
+from tools.image_codec import DecodeBytesToQImage
 from tools.tool import ToolUtil, time_me
 from view.read.read_new_pool import ReadNewPoolManager
 from PySide6.QtCore import (Qt, QRectF, QSize, QBuffer, QByteArray, QIODevice,
@@ -798,7 +800,7 @@ class ReadNewGraphics(QGraphicsView):
         return QSize(w, h)
 
     def _release_movie(self, it: ReadNewGraphicsItem, keep_poster: bool = False):
-        """安全停止并销毁 item 的 QMovie 与 QBuffer，避免子对象和原始字节长期泄漏。"""
+        """安全停止并销毁 item 的动图播放器（SrAnimPlayer / QMovie）与 QBuffer，避免泄漏。"""
         mv = it._movie
         buf = it._movie_buf
         it._movie = None
@@ -809,7 +811,10 @@ class ReadNewGraphics(QGraphicsView):
                 if not pm.isNull():
                     it.pixmap = pm
             mv.stop()
-            mv.setDevice(None)
+            if hasattr(mv, "close"):
+                mv.close()
+            else:
+                mv.setDevice(None)
         if buf is not None:
             buf.close()
             buf.setData(QByteArray())
@@ -819,7 +824,7 @@ class ReadNewGraphics(QGraphicsView):
             mv.deleteLater()
 
     def _ensure_movie(self, it: ReadNewGraphicsItem):
-        """拿到动图的 QMovie（没有就创建）。调用前确保 _raw 非空。"""
+        """拿到动图播放器（优先 SrAnimPlayer，不可用时回退 QMovie）。调用前确保 _raw 非空。"""
         if it._movie is not None:
             return it._movie
         if it._raw.isEmpty():
@@ -827,8 +832,18 @@ class ReadNewGraphics(QGraphicsView):
         self._evict_movies()                 # 超上限先回收最久没播的
         self._anim_seq += 1
         it._anim_seq = self._anim_seq
-        # QBuffer 挂到 QMovie 上同生共死（避免 parent=self 导致回收后 QBuffer 泄漏），
-        # QMovie 挂到 view 上保活——item 是 QGraphicsItem，当不了 QObject 的 parent
+        sz = self._movie_scaled_size(it)
+
+        # 优先使用 sr-vulkan 3.2.0+ 流式解码器（后台解帧不卡 UI，通吃 GIF/WebP/APNG/JXL/AVIF）
+        player = CreateAnimPlayer(bytes(it._raw), parent=self, target_size=sz if sz.isValid() else None)
+        if player is not None:
+            player.frameChanged.connect(
+                lambda _n=0, _it=it, _mv=player: _it._movie is _mv and _it.update()
+            )
+            it._movie_buf, it._movie = None, player
+            return player
+
+        # 回退方案：QBuffer 挂到 QMovie 上同生共死，QMovie 挂到 view 上保活
         mv = QMovie(self)
         buf = QBuffer(mv)
         buf.setData(it._raw)
@@ -841,7 +856,6 @@ class ReadNewGraphics(QGraphicsView):
             buf.deleteLater()
             mv.deleteLater()
             return None
-        sz = self._movie_scaled_size(it)
         if sz.isValid():
             mv.setScaledSize(sz)             # 必须在首次取帧之前设
         mv.frameChanged.connect(
@@ -913,22 +927,25 @@ class ReadNewGraphics(QGraphicsView):
             x.update()
 
     def _ensure_poster(self, it: ReadNewGraphicsItem):
-        """丢弃 _raw 之前，把第一帧解成静态海报，避免之后连首帧都没有。
-
-        已有 pixmap（海报/静态帧）就跳过。GIF/动画 WebP 的 QImageReader.read()
-        返回首帧；按 `_movie_scaled_size` 缩放，和 QMovie 的帧同一尺寸。"""
+        """丢弃 _raw 之前，把第一帧解成静态海报，避免之后连首帧都没有。"""
         if it.pixmap is not None and not it.pixmap.isNull():
             return
         if it._raw.isEmpty():
             return
-        buf = QBuffer()
-        buf.setData(it._raw)
-        buf.open(QIODevice.ReadOnly)
-        reader = QImageReader(buf)
         sz = self._movie_scaled_size(it)
-        if sz.isValid():
-            reader.setScaledSize(sz)              # 和 QMovie 的帧同一目标尺寸
-        img = reader.read()                       # 动图格式：read() 返回首帧
+        tw = sz.width() if sz.isValid() else 0
+        th = sz.height() if sz.isValid() else 0
+        img = DecodeBytesToQImage(bytes(it._raw), tw, th)
+        if img.isNull():
+            buf = QBuffer()
+            buf.setData(it._raw)
+            buf.open(QIODevice.ReadOnly)
+            reader = QImageReader(buf)
+            if sz.isValid():
+                reader.setScaledSize(sz)
+            img = reader.read()
+        elif sz.isValid() and (img.width() > sz.width() or img.height() > sz.height()):
+            img = img.scaled(sz, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         if img.isNull():
             return
         img.setDevicePixelRatio(self.devicePixelRatioF())
@@ -3750,7 +3767,18 @@ class ReadNewGraphics(QGraphicsView):
         if item._waifu_reply is not None:
             waifuState = QtFileData.WaifuStateStart
 
-        self.qtTool.SetData(size, dataLen, status, waifuSize, waifuDataLen, waifuState, item._waifu_tick)
+        dataFmt = (item.file_data.fmt if item.file_data else "") or item.fmt or ""
+        if dataFmt.lower() == "png" and item.isAnima:
+            dataFmt = "apng"
+        waifuFmt = item.waifu_file_data.fmt if item.waifu_file_data else ""
+        if waifuFmt.lower() == "png" and item.waifu_file_data and item.waifu_file_data.isAnima:
+            waifuFmt = "apng"
+
+        self.qtTool.SetData(
+            size, dataLen, status,
+            waifuSize, waifuDataLen, waifuState, item._waifu_tick,
+            dataFmt=dataFmt, waifuFmt=waifuFmt,
+        )
         if item._waifu_skipped_by_rule:
             self.qtTool.UpdateText({
                 "skip_sr": True,

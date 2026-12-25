@@ -106,8 +106,8 @@ class ChatMsgWidget(QtWidgets.QWidget, Ui_ChatRoomMsg):
         self.picLabel.SetPicture(self.picData, data)
 
     def SetPictureComment(self, data):
-        pic = QPixmap()
-        pic.loadFromData(data)
+        from tools.image_codec import DecodeBytesToQPixmap
+        pic = DecodeBytesToQPixmap(data)
         pic.setDevicePixelRatio(self.devicePixelRatio())
         self.data = data
         newPic = pic.scaled(500, 400, Qt.KeepAspectRatio, Qt.SmoothTransformation)

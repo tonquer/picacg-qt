@@ -333,7 +333,7 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
     def SetData(self, pSize=None, dataLen=0, state="",
                 waifuSize=None, waifuDataLen=0,
                 waifuState="", waifuTick=0,
-                isInit=False):
+                isInit=False, dataFmt="", waifuFmt=""):
         if self.readImg.epsName:
             QtOwner().SetSubTitle(self.readImg.epsName + "（{}/{}）".format(self.slider.value(), self.slider.maximum()))
 
@@ -344,14 +344,20 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
             self.resolutionLabel2.setText("{}x{}".format(str(pSize.width()), str(pSize.height())))
 
         if dataLen or isInit:
-            self.sizeLabel2.setText(ToolUtil.GetDownloadSize(dataLen))
+            sizeText = ToolUtil.GetDownloadSize(dataLen)
+            if dataLen and dataFmt:
+                sizeText = "{} ({})".format(sizeText, str(dataFmt).upper())
+            self.sizeLabel2.setText(sizeText)
 
         if waifuSize or isInit:
             if not waifuSize:
                 waifuSize = QSize(0, 0)
             self.waifu2xRes.setText("{}x{}".format(str(waifuSize.width()), str(waifuSize.height())))
         if waifuDataLen or isInit:
-            self.waifu2xSize.setText("" + ToolUtil.GetDownloadSize(waifuDataLen))
+            waifuSizeText = ToolUtil.GetDownloadSize(waifuDataLen)
+            if waifuDataLen and waifuFmt:
+                waifuSizeText = "{} ({})".format(waifuSizeText, str(waifuFmt).upper())
+            self.waifu2xSize.setText(waifuSizeText)
 
         if state or isInit:
             self.stateLable2.setText(Str.GetStr(state))

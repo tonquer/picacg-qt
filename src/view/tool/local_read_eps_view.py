@@ -93,6 +93,8 @@ class LocalReadEpsView(QWidget, Ui_LocalEps, QtTaskBase):
             return
         newV = LocalData()
         newV.id = self.cacheBook.id
+        newV.main_id = self.cacheBook.main_id
+        newV.category = self.cacheBook.category
         newV.CopyData(self.cacheBook)
         newV.eps = []
         eps = 0

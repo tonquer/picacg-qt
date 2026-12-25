@@ -376,6 +376,79 @@ class SrRulesTests(unittest.TestCase):
             self.assertTrue(tool.label_8.isVisible())
             self.assertTrue(tool.modelNameButton.isVisible())
 
+    def test_local_manga_categories_apply_to_look_sr_rules(self):
+        from types import SimpleNamespace
+        from qt_owner import QtOwner
+        from task.task_local import LocalData
+        from view.read.read_new_view import ReadNewView
+
+        dummy_local_view = SimpleNamespace(
+            bookCategory={
+                "": ["Cosplay"],  # 模拟 local_category 中的空分类占位行，绝不能污染无分类本子
+                "book_color": ["全彩"],
+                "book_multi": ["长篇", "Cosplay"],
+            }
+        )
+        dummy_local_view.GetBookCategories = lambda bid: list(dummy_local_view.bookCategory.get(bid, [])) if bid else []
+        dummy_owner = SimpleNamespace(localReadView=dummy_local_view)
+
+        class _Harness:
+            _cacheBook = None
+            epsId = 0
+
+            @property
+            def cacheBook(self):
+                if self._cacheBook and self._cacheBook.eps and 0 <= self.epsId < len(self._cacheBook.eps):
+                    return self._cacheBook.eps[self.epsId]
+                return self._cacheBook
+
+            _GetLocalBookCategories = ReadNewView._GetLocalBookCategories
+
+        harness = _Harness()
+
+        with patch.object(QtOwner(), "_owner", lambda: dummy_owner):
+            # 1. 单章节本地漫画：命中「全彩」超分规则
+            v_color = LocalData()
+            v_color.id = "book_color"
+            harness._cacheBook = v_color
+            cats_color = harness._GetLocalBookCategories(v_color)
+            self.assertEqual(["全彩"], cats_color)
+            m_color = SrRuleEngine.Evaluate(1200, 1800, categories=cats_color, tags=[], scene="look", check_availability=False)
+            self.assertEqual(DEFAULT_COLOR_MODEL, m_color.model_name)
+
+            # 2. 多章节本地漫画（含子章节 main_id 指向父书）：命中「Cosplay」超分规则
+            ep = LocalData()
+            ep.id = "ep_1"
+            ep.main_id = "book_multi"
+            harness._cacheBook = ep
+            cats_ep = harness._GetLocalBookCategories(ep)
+            self.assertEqual(["长篇", "Cosplay"], cats_ep)
+            m_cos = SrRuleEngine.Evaluate(1200, 1800, categories=cats_ep, tags=[], scene="look", check_availability=False)
+            self.assertEqual(DEFAULT_COSPLAY_MODEL, m_cos.model_name)
+
+            # 3. 未分类本地漫画：不能误读 bookCategory[""] 的空分类占位行
+            v_plain = LocalData()
+            v_plain.id = "book_uncategorized"
+            v_plain.main_id = ""
+            harness._cacheBook = v_plain
+            cats_plain = harness._GetLocalBookCategories(v_plain)
+            self.assertEqual([], cats_plain)
+            m_plain = SrRuleEngine.Evaluate(1200, 1800, categories=cats_plain, tags=[], scene="look", check_availability=False)
+            self.assertEqual(DEFAULT_FALLBACK_MODEL, m_plain.model_name)
+
+            # 4. 兜底支持 LocalData.category 字段
+            v_attr = LocalData()
+            v_attr.id = "book_attr_only"
+            v_attr.category = "全彩，CG杂图"
+            harness._cacheBook = v_attr
+            cats_attr = harness._GetLocalBookCategories(v_attr)
+            self.assertEqual(["全彩", "CG杂图"], cats_attr)
+
+            # 5. 验证 LocalReadView.GetBookCategories 对空 bookId 的防护
+            from view.tool.local_read_view import LocalReadView
+            self.assertEqual([], LocalReadView.GetBookCategories(dummy_local_view, ""))
+            self.assertEqual(["全彩"], LocalReadView.GetBookCategories(dummy_local_view, "book_color"))
+
 
 if __name__ == "__main__":
     unittest.main()

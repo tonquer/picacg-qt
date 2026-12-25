@@ -354,8 +354,8 @@ class GameInfoView(QtWidgets.QWidget, Ui_GameInfo, QtTaskBase):
     def UpdatePicture(self, data, status):
         if status == Status.Ok:
             self.pictureData = data
-            pic = QtGui.QPixmap()
-            pic.loadFromData(data)
+            from tools.image_codec import DecodeBytesToQPixmap
+            pic = DecodeBytesToQPixmap(data)
             if not pic.isNull():
                 self._rawCoverPixmap = pic
                 self._SetCoverEmptyState(False)
@@ -376,8 +376,8 @@ class GameInfoView(QtWidgets.QWidget, Ui_GameInfo, QtTaskBase):
 
         if status == Status.Ok:
             self.listPictureInfo[backId] = data
-            pic = QtGui.QPixmap()
-            pic.loadFromData(data)
+            from tools.image_codec import DecodeBytesToQPixmap
+            pic = DecodeBytesToQPixmap(data)
             if isinstance(widget, GameScreenshotCard):
                 newSize = widget.SetRawPixmap(pic)
                 item.setSizeHint(newSize)

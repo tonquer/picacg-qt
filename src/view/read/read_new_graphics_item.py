@@ -135,7 +135,10 @@ class ReadNewGraphicsItem(QGraphicsItem):
         self._movie_buf = None
         if mv is not None:
             mv.stop()
-            mv.setDevice(None)
+            if hasattr(mv, "close"):
+                mv.close()
+            else:
+                mv.setDevice(None)
         if buf is not None:
             buf.close()
             buf.setData(QByteArray())

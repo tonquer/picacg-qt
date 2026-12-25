@@ -1,65 +1,18 @@
-import io
-import sys
 import threading
 
-from PIL import Image, ImageOps
 from PySide6.QtGui import QImage
 from PySide6.QtCore import Qt
 
 from task.qt_task import TaskBase
+from tools.image_codec import DecodeBytesToQImage
 from tools.log import Log
-from tools.tool import ToolUtil
-
-try:
-    import pillow_jxl  # noqa: F401
-    import pillow_avif  # noqa: F401
-except Exception:
-    pass
 
 
 def _decode_bytes_to_qimage(data: bytes, tw: int = 0, th: int = 0) -> QImage:
-    """在后台线程用 Pillow 解码并构造 QImage，避免 PySide6 的 QImageReader(QBuffer)
-    在后台线程持 Qt QFactoryLoader 锁回调 QBufferWrapper 抢 GIL，与主线程
-    QMovie.start()（持 GIL 等 QFactoryLoader 锁）发生 AB-BA 死锁。"""
-    if not data:
-        return QImage()
-    try:
-        with io.BytesIO(data) as bio, Image.open(bio) as im:
-            is_anim = getattr(im, "is_animated", False)
-            if is_anim:
-                im.seek(0)
-            exif = im.getexif()
-            has_exif_rot = bool(exif and exif.get(274, 1) != 1)
-            if (not is_anim and not has_exif_rot and im.format == "JPEG"
-                    and tw > 0 and (im.width > tw or (th > 0 and im.height > th))):
-                draft_h = th if th > 0 else max(1, round(im.height * (tw / im.width)))
-                im.draft("RGB", (tw, draft_h))
-            if has_exif_rot:
-                im = ImageOps.exif_transpose(im)
-            has_alpha = (
-                im.mode in ("RGBA", "LA", "PA")
-                or (im.mode == "P" and "transparency" in im.info)
-            )
-            if not has_alpha:
-                im_rgb = im.convert("RGB") if im.mode != "RGB" else im
-                w, h = im_rgb.width, im_rgb.height
-                raw = im_rgb.tobytes("raw", "RGB")
-                return QImage(raw, w, h, w * 3, QImage.Format_RGB888).copy()
-            im_rgba = im.convert("RGBA") if im.mode != "RGBA" else im
-            w, h = im_rgba.width, im_rgba.height
-            if sys.byteorder == "little":
-                raw = im_rgba.tobytes("raw", "BGRA")
-                fmt = QImage.Format_ARGB32
-            else:
-                raw = im_rgba.tobytes("raw", "RGBA")
-                fmt = QImage.Format_RGBA8888
-            return QImage(raw, w, h, w * 4, fmt).copy()
-    except Exception:
-        # 兜底走 Qt 纯 C++ 内部缓冲的 loadFromData（不经过 Python QBufferWrapper，无死锁风险）
-        q = QImage()
-        newData = ToolUtil.GetCanUseData(data)
-        q.loadFromData(newData)
-        return q
+    """在后台线程解码图片并构造 QImage（Pillow 优先，不支持时调用 sr-vulkan decodeRaw），
+    避免 PySide6 的 QImageReader(QBuffer) 在后台线程持 Qt QFactoryLoader 锁回调
+    QBufferWrapper 抢 GIL，与主线程发生 AB-BA 死锁。"""
+    return DecodeBytesToQImage(data, tw, th)
 
 
 class QtQImageTask(object):

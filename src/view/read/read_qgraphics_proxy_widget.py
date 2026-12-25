@@ -2,6 +2,8 @@ from PySide6.QtCore import QByteArray, QBuffer, Qt, QSize, QRectF
 from PySide6.QtGui import QPixmap, QMovie, QPainter, QColor
 from PySide6.QtWidgets import QGraphicsProxyWidget, QLabel, QGraphicsItem, QStyleOptionGraphicsItem
 
+from tools.anim_player import CreateAnimPlayer
+from tools.image_codec import DecodeBytesToQPixmap
 from tools.tool import ToolUtil
 
 
@@ -36,14 +38,29 @@ class ReadQGraphicsProxyWidget(QGraphicsProxyWidget):
     def realH(self):
         return self.pixmap().height() / max(1, self.pixmap().devicePixelRatioF())
 
-    def setPixmap(self, data):
+    def _StopMovie(self):
         if self.movie:
-            self.movie.stop()
-            self.widget().setMovie(None)
-            self.movie.setDevice(None)
+            mv = self.movie
             self.movie = None
+            mv.stop()
+            if hasattr(mv, "close"):
+                mv.close()
+            else:
+                self.widget().setMovie(None)
+                mv.setDevice(None)
+            mv.deleteLater()
             self.bBuffer = None
             self.byteArray = None
+
+    def _OnAnimFrame(self, _frameIndex=0):
+        if not self.movie:
+            return
+        pm = self.movie.currentPixmap()
+        if pm is not None and not pm.isNull():
+            self.widget().setPixmap(pm)
+
+    def setPixmap(self, data):
+        self._StopMovie()
         # self.widget().setText("")
         widget = data.width() // max(1, data.devicePixelRatioF())
         height = data.height()//max(1, data.devicePixelRatioF())
@@ -62,17 +79,21 @@ class ReadQGraphicsProxyWidget(QGraphicsProxyWidget):
         return QGraphicsProxyWidget.paint(self, p, option, parent)
 
     def SetGifData(self, data, width, height):
-        if self.movie:
-            self.movie.stop()
-            self.widget().setMovie(None)
-            self.movie.setDevice(None)
+        self._StopMovie()
         animationFormat = ToolUtil.GetAnimationFormat(data)
         if animationFormat:
-            self.movie = QMovie()
             self.gifWidth = width
             self.gifHeight = height
             self.widget().setFixedWidth(width/max(1, self.widget().devicePixelRatioF()))
             self.widget().setFixedHeight(height/max(1, self.widget().devicePixelRatioF()))
+            player = CreateAnimPlayer(data, parent=self, target_size=QSize(int(width), int(height)))
+            if player is not None:
+                self.movie = player
+                player.frameChanged.connect(self._OnAnimFrame)
+                self.widget().setScaledContents(True)
+                player.start()
+                return
+            self.movie = QMovie(self)
             self.byteArray = QByteArray(data)
             self.bBuffer = QBuffer(self.byteArray)
             # self.movie.frameChanged.connect(self.FrameChange)
@@ -83,8 +104,7 @@ class ReadQGraphicsProxyWidget(QGraphicsProxyWidget):
             self.widget().setMovie(self.movie)
             # self.widget().setScaledContents(True)
         else:
-            pic = QPixmap()
-            pic.loadFromData(data)
+            pic = DecodeBytesToQPixmap(data)
             radio = self.widget().devicePixelRatio()
             pic.setDevicePixelRatio(radio)
             newPic = pic.scaled(width*radio, height*radio, Qt.KeepAspectRatio, Qt.SmoothTransformation)

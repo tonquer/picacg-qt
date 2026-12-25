@@ -78,8 +78,6 @@ class QtFriedMsg(QtWidgets.QWidget, Ui_FriedMsg, QtTaskBase):
         self.picLabel.SetPicture(self.picData, self.headData)
 
     def SetPictureComment(self, data):
-        pic = QPixmap()
-        pic.loadFromData(data)
         self.data = data
         # newPic = pic.scaled(500, 400, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         # print(newPic.height(), newPic.width())

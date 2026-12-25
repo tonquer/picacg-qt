@@ -50,6 +50,7 @@ Waifu2xVersion = "1.2.0"
 # 超分
 CloseWaifu2x = False
 CanWaifu2x = True
+CanSrCodec = False
 ErrorMsg = ""
 
 Encode = 0             # 当前正在使用的索引

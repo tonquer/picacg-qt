@@ -1,6 +1,8 @@
 from PySide6.QtGui import QImage, QPainterPath, QPixmap, Qt, QPainter
 from PySide6.QtWidgets import QLabel
 
+from tools.image_codec import DecodeBytesToQPixmap
+
 
 class HeadLabel(QLabel):
     def __init__(self, *args, **kwargs):
@@ -21,9 +23,7 @@ class HeadLabel(QLabel):
         elif isinstance(data, QImage):
             q = QPixmap.fromImage(data)
         else:
-            q = QPixmap()
-            if data:
-                q.loadFromData(data)
+            q = DecodeBytesToQPixmap(data) if data else QPixmap()
         if q.isNull():
             q = QPixmap(":/png/icon/placeholder_avatar.png")
 
@@ -54,8 +54,7 @@ class HeadLabel(QLabel):
         self.setPixmap(self.target)
 
         if titleData:
-            p = QPixmap()
-            p.loadFromData(titleData)
+            p = DecodeBytesToQPixmap(titleData)
             titleP = p.scaled(
                 int(w * radio), int(h * radio), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
             titleP.setDevicePixelRatio(radio)

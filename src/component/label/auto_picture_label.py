@@ -2,6 +2,8 @@ from PySide6.QtCore import QByteArray, QBuffer, Qt, QSize
 from PySide6.QtGui import QMovie, QPixmap
 from PySide6.QtWidgets import QLabel
 
+from tools.anim_player import CreateAnimPlayer
+from tools.image_codec import DecodeBytesToQPixmap
 from tools.tool import ToolUtil
 
 
@@ -20,46 +22,55 @@ class AutoPictureLabel(QLabel):
     def realH(self):
         return self.pixmap().height() / max(1, self.pixmap().devicePixelRatioF())
 
-    # def setPixmap(self, data):
-    #     if self.movie:
-    #         self.movie.stop()
-    #         self.widget().setMovie(None)
-    #         self.movie.setDevice(None)
-    #         self.movie = None
-    #         self.bBuffer = None
-    #         self.byteArray = None
-    #     self.widget().setText("")
-    #     widget = data.width() // max(1, data.devicePixelRatioF())
-    #     height = data.height()//max(1, data.devicePixelRatioF())
-    #     self.widget().setFixedWidth(widget)
-    #     self.widget().setFixedHeight(height)
-    #     # self.widget().setStyleSheet("border:2px solid rgb(177,177,177);")
-    #     return self.widget().setPixmap(data)
-
     def paintEvent(self, ev):
-        # print("paint")
         if self.movie and self.movie.state() == QMovie.NotRunning:
             self.movie.start()
-        # if self.movie and self.movie.state == QMovie.Running:
-        #     bound = self.boundingRect().adjused(10, 10, -5, -5)
-        #     p.drawImage(bound, self.movie.currentImage)
         return QLabel.paintEvent(self, ev)
 
-    def SetGifData(self, data, width, height):
-        if self.movie:
-            self.movie.stop()
+    def _StopMovie(self):
+        if not self.movie:
+            return
+        mv = self.movie
+        self.movie = None
+        mv.stop()
+        if hasattr(mv, "close"):
+            mv.close()
+        else:
             self.setMovie(None)
-            self.movie.setDevice(None)
+            mv.setDevice(None)
+        mv.deleteLater()
+        if self.bBuffer is not None:
+            self.bBuffer.close()
+            self.bBuffer = None
+        self.byteArray = None
+
+    def _OnAnimFrameChanged(self, _frameIndex=0):
+        if not self.movie:
+            return
+        pm = self.movie.currentPixmap()
+        if pm is not None and not pm.isNull():
+            self.setPixmap(pm)
+
+    def SetGifData(self, data, width, height):
+        self._StopMovie()
         animationFormat = ToolUtil.GetAnimationFormat(data)
         if animationFormat:
-            self.movie = QMovie()
             self.gifWidth = width
             self.gifHeight = height
             self.setFixedWidth(width)
             self.setFixedHeight(height)
+            radio = max(1.0, self.devicePixelRatioF())
+            target_sz = QSize(max(1, int(round(width * radio))), max(1, int(round(height * radio))))
+            player = CreateAnimPlayer(data, parent=self, target_size=target_sz)
+            if player is not None:
+                self.movie = player
+                player.frameChanged.connect(self._OnAnimFrameChanged)
+                self.setScaledContents(True)
+                player.start()
+                return
+            self.movie = QMovie(self)
             self.byteArray = QByteArray(data)
             self.bBuffer = QBuffer(self.byteArray)
-            # self.movie.frameChanged.connect(self.FrameChange)
             self.movie.setFormat(QByteArray(animationFormat.encode("utf-8")))
             self.movie.setCacheMode(QMovie.CacheMode.CacheAll)
             self.movie.setDevice(self.bBuffer)
@@ -67,17 +78,17 @@ class AutoPictureLabel(QLabel):
             self.setMovie(self.movie)
             self.setScaledContents(True)
         else:
-            pic = QPixmap()
-            pic.loadFromData(data)
-            radio = self.devicePixelRatio()
+            pic = DecodeBytesToQPixmap(data)
+            radio = max(1.0, self.devicePixelRatioF())
             pic.setDevicePixelRatio(radio)
-            newPic = pic.scaled(width*radio, height*radio, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            newPic = pic.scaled(int(width * radio), int(height * radio), Qt.KeepAspectRatio, Qt.SmoothTransformation)
             self.setPixmap(newPic)
             self.setScaledContents(True)
-            widget = data.width() // max(1, data.devicePixelRatioF())
-            height = data.height()//max(1, data.devicePixelRatioF())
-            self.setFixedWidth(widget)
-            self.setFixedHeight(height)
+            if not newPic.isNull():
+                w = int(newPic.width() // max(1.0, newPic.devicePixelRatioF()))
+                h = int(newPic.height() // max(1.0, newPic.devicePixelRatioF()))
+                self.setFixedWidth(max(1, w))
+                self.setFixedHeight(max(1, h))
 
     # def FrameChange(self):
     #     currentPixmap = self.movie.currentPixmap()

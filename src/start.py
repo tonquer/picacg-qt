@@ -23,13 +23,16 @@ if sys.platform == 'darwin':
 try:
     from sr_vulkan import sr_vulkan as sr
     config.CanWaifu2x = True
+    config.CanSrCodec = bool(hasattr(sr, "probe") and hasattr(sr, "decodeRaw"))
 except ModuleNotFoundError as es:
     config.CanWaifu2x = False
+    config.CanSrCodec = False
     config.CloseWaifu2x = True
     if hasattr(es, "msg"):
         config.ErrorMsg = es.msg
 except Exception as es:
     config.CanWaifu2x = False
+    config.CanSrCodec = False
     if hasattr(es, "msg"):
         config.ErrorMsg = es.msg
 

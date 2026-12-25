@@ -63,8 +63,25 @@ class BaseListWidget(QListWidget, QtTaskBase):
     #     return QListWidget.event(self, e)
 
     def ClearWheelEvent(self):
-        pass
-        # self.vScrollBar.stop()
+        if self.vScrollBar:
+            self.vScrollBar.Stop()
+        if QScroller.hasScroller(self):
+            QScroller.scroller(self).stop()
+
+    def hideEvent(self, event):
+        self.ClearWheelEvent()
+        QListWidget.hideEvent(self, event)
+
+    def showEvent(self, event):
+        QListWidget.showEvent(self, event)
+        self.updateEditorGeometries()
+        if self.vScrollBar:
+            self.vScrollBar.Stop()
+
+    def scrollContentsBy(self, dx: int, dy: int) -> None:
+        QListWidget.scrollContentsBy(self, dx, dy)
+        if not self.isVisible() and (dx != 0 or dy != 0):
+            self.updateEditorGeometries()
 
     def SetWheelStatus(self, status):
         self.wheelStatus = status
@@ -117,6 +134,7 @@ class BaseListWidget(QListWidget, QtTaskBase):
         wasLoading = self.isLoadingPage
         self.isLoadingPage = True
         try:
+            self.ClearWheelEvent()
             QListWidget.clear(self)
             # 防止清空列表引起的滚动事件请求下一页。
             self.ClearTask()

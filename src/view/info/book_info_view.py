@@ -650,8 +650,8 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
     def UpdatePicture(self, data, status):
         if status == Status.Ok:
             self.pictureData = data
-            pic = QtGui.QPixmap()
-            pic.loadFromData(data)
+            from tools.image_codec import DecodeBytesToQPixmap
+            pic = DecodeBytesToQPixmap(data)
             self._SetRoundedCoverPixmap(pic)
             if Setting.CoverIsOpenWaifu.value:
                 w, h, mat,_ = ToolUtil.GetPictureSize(self.pictureData)
@@ -668,8 +668,8 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
 
     def Waifu2xPictureBack(self, data, waifuId, index, tick, modelIndex=0):
         if data:
-            pic = QtGui.QPixmap()
-            pic.loadFromData(data)
+            from tools.image_codec import DecodeBytesToQPixmap
+            pic = DecodeBytesToQPixmap(data)
             self._SetRoundedCoverPixmap(pic)
         return
 

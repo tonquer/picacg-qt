@@ -84,7 +84,7 @@ def _make_history_thumb(data: bytes, size: int = 52) -> QIcon:
 
 
 class Waifu2xGraphicsItem(QGraphicsItem):
-    """支持静态图与动图（GIF/WebP/AVIF/JXL 走 QMovie，APNG 等走 Pillow 逐帧）的绘制项。"""
+    """支持静态图与动图（优先 sr-vulkan AnimDecoder，回退 QMovie / Pillow 逐帧）的绘制项。"""
 
     def __init__(self, host_widget):
         super().__init__()
@@ -157,7 +157,10 @@ class Waifu2xGraphicsItem(QGraphicsItem):
         self._movie_buf = None
         if mv is not None:
             mv.stop()
-            mv.setDevice(None)
+            if hasattr(mv, "close"):
+                mv.close()
+            else:
+                mv.setDevice(None)
         if buf is not None:
             buf.close()
             buf.setData(QByteArray())
@@ -200,6 +203,10 @@ class Waifu2xGraphicsItem(QGraphicsItem):
         self._dpr = max(1.0, float(dpr))
         self._pixmap = fallback_pixmap if (fallback_pixmap is not None and not fallback_pixmap.isNull()) else QPixmap()
 
+        if self._init_sr_anim(data):
+            self.update()
+            return
+
         if self._init_qmovie(data):
             self.update()
             return
@@ -209,6 +216,21 @@ class Waifu2xGraphicsItem(QGraphicsItem):
             return
 
         self.update()
+
+    def _init_sr_anim(self, data: bytes) -> bool:
+        from tools.anim_player import CreateAnimPlayer
+        sz = self._calc_movie_scaled_size()
+        player = CreateAnimPlayer(data, parent=self._host, target_size=sz if sz.isValid() else None)
+        if player is None:
+            return False
+        player.frameChanged.connect(lambda _n=0, _mv=player: self._movie is _mv and self.update())
+        self._movie = player
+        self._movie_buf = None
+        if self._paused:
+            player.jumpToFrame(0)
+        else:
+            player.start()
+        return True
 
     def _init_qmovie(self, data: bytes) -> bool:
         mv = QMovie(self._host)
@@ -251,11 +273,6 @@ class Waifu2xGraphicsItem(QGraphicsItem):
 
     def _init_pil_anim(self, data: bytes) -> bool:
         try:
-            try:
-                import pillow_jxl  # noqa: F401
-                import pillow_avif  # noqa: F401
-            except Exception:
-                pass
             from PIL import Image
             bio = io.BytesIO(data)
             im = Image.open(bio)

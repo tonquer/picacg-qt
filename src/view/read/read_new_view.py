@@ -311,6 +311,47 @@ class ReadNewView(QtWidgets.QWidget):
             config.IsTips = 0
             self.frame.InitHelp()
 
+    def _GetLocalBookCategories(self, v):
+        categories = []
+        seen = set()
+
+        def _append(raw):
+            if not raw:
+                return
+            if isinstance(raw, str):
+                items = [part.strip() for part in raw.replace("，", ",").split(",")]
+            elif isinstance(raw, (list, tuple, set)):
+                items = [str(part).strip() for part in raw if part is not None]
+            else:
+                items = [str(raw).strip()]
+            for item in items:
+                if item and item not in seen:
+                    seen.add(item)
+                    categories.append(item)
+
+        if v is not None:
+            owner = QtOwner().owner
+            localView = getattr(owner, "localReadView", None) if owner is not None else None
+            if localView is not None:
+                candidateIds = []
+                for bid in (getattr(v, "id", ""), getattr(v, "main_id", "")):
+                    if bid and bid not in candidateIds:
+                        candidateIds.append(bid)
+                getCats = getattr(localView, "GetBookCategories", None)
+                bookCatMap = getattr(localView, "bookCategory", None)
+                for bid in candidateIds:
+                    if callable(getCats):
+                        _append(getCats(bid))
+                    elif isinstance(bookCatMap, dict):
+                        _append(bookCatMap.get(bid, []))
+
+            _append(getattr(v, "category", ""))
+            curBook = self.cacheBook
+            if curBook is not None and curBook is not v:
+                _append(getattr(curBook, "category", ""))
+
+        return categories
+
     def OpenLocalPage(self, v, epsId=0, pageIndex=-1):
         if not v:
             return
@@ -326,7 +367,7 @@ class ReadNewView(QtWidgets.QWidget):
 
         self.isOffline = False
         self.isLocal = True
-        self.category = []
+        self.category = self._GetLocalBookCategories(v)
         self.tags = []
         self.qtTool.ClearManualSrOverride()
 
@@ -551,8 +592,8 @@ class ReadNewView(QtWidgets.QWidget):
             data = info._waifu_buf
         else:
             data = raw_buf
-        p = QImage()
-        p.loadFromData(data)
+        from tools.image_codec import DecodeBytesToQImage
+        p = DecodeBytesToQImage(data)
         if p.isNull() and info.pixmap is not None and not info.pixmap.isNull():
             QApplication.clipboard().setPixmap(info.pixmap)
         else:

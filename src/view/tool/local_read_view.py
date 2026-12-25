@@ -644,6 +644,11 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         self.curSelectCategory = ""
         self.Init()
 
+    def GetBookCategories(self, bookId):
+        if not bookId:
+            return []
+        return list(self.bookCategory.get(bookId, []))
+
     def MoveCategory(self, bookIds, categoryList):
         cats = list(dict.fromkeys(categoryList))
         for bookId in bookIds:
