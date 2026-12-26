@@ -54,9 +54,12 @@ class DownloadFormatWidget(BaseMaskDialog, Ui_FormatWidget):
         self.tableWidget.verticalHeader().setDefaultSectionSize(38)
         self.tableWidget.resizeRowsToContents()
         self.typeList = ["全部", "下载", "超分"]
-        self.formatList = ["*", "png", "jpg", "webp", "gif", "jxl", "avif", "bmp", "apng"]
+        self.formatList = [
+            "*", "png", "jpg", "webp", "gif", "jxl", "avif",
+            "heif", "heic", "tiff", "jp2", "bmp", "apng", "tga", "ico", "psd", "pnm",
+        ]
         from tools.image_codec import HasSrAvifEncode
-        self.toFormatList = ["png", "jpg", "webp", "gif", "jxl", "bmp", "apng"]
+        self.toFormatList = ["png", "jpg", "webp", "gif", "jxl", "bmp", "apng", "tiff", "jp2", "tga", "ico"]
         if HasSrAvifEncode():
             self.toFormatList.insert(5, "avif")
         self._Load()

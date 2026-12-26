@@ -9,7 +9,7 @@ from tools.log import Log
 
 
 def _decode_bytes_to_qimage(data: bytes, tw: int = 0, th: int = 0) -> QImage:
-    """在后台线程解码图片并构造 QImage（Pillow 优先，不支持时调用 sr-vulkan decodeRaw），
+    """在后台线程解码图片并构造 QImage（sr-vulkan decodeRaw 优先，回退 Qt loadFromData），
     避免 PySide6 的 QImageReader(QBuffer) 在后台线程持 Qt QFactoryLoader 锁回调
     QBufferWrapper 抢 GIL，与主线程发生 AB-BA 死锁。"""
     return DecodeBytesToQImage(data, tw, th)
@@ -69,15 +69,14 @@ class TaskQImage(TaskBase):
             try:
                 target_w = round(info.toW * info.radio) if info.toW > 0 else 0
                 target_h = round(info.toH * info.radio) if info.toH > 0 else 0
-                q = _decode_bytes_to_qimage(info.data, target_w, target_h)
+                model = info.model if info.model else Qt.KeepAspectRatio
+                # KeepAspectRatioByExpanding 需覆盖目标框，不可按 fit-inside 提前缩小短边
+                dec_w, dec_h = (0, 0) if model == Qt.KeepAspectRatioByExpanding else (target_w, target_h)
+                q = _decode_bytes_to_qimage(info.data, dec_w, dec_h)
                 if not q.isNull():
-                    if info.model:
-                        model = info.model
-                    else:
-                        model = Qt.KeepAspectRatio
                     if 0 < target_w < q.width() and target_h == 0:
                         newQ = q.scaledToWidth(target_w, Qt.SmoothTransformation)
-                    elif target_w > 0 and target_h > 0:
+                    elif target_w > 0 and target_h > 0 and (q.width() != target_w or q.height() != target_h):
                         newQ = q.scaled(target_w, target_h, model, Qt.SmoothTransformation)
                     else:
                         newQ = q

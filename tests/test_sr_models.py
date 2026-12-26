@@ -11,7 +11,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt, QUrl
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication, QWidget
 
 from config import config
@@ -269,14 +270,17 @@ class SrModelsTests(unittest.TestCase):
         self.assertTrue(btn.text().endswith("…") or btn.text().endswith("..."))
 
     def test_waifu2x_tool_view_history_compare_switch_and_clear(self):
-        import io
-        from PIL import Image
         from view.tool.waifu2x_tool_view import Waifu2xToolView
 
         def _make_png(w, h, color):
-            buf = io.BytesIO()
-            Image.new("RGB", (w, h), color).save(buf, format="PNG")
-            return buf.getvalue()
+            img = QImage(w, h, QImage.Format_RGB888)
+            img.fill(QColor(*color))
+            ba = QByteArray()
+            buf = QBuffer(ba)
+            buf.open(QIODevice.WriteOnly)
+            img.save(buf, "PNG")
+            buf.close()
+            return bytes(ba.data())
 
         orig_bytes = _make_png(40, 40, (200, 40, 40))
         sr_a_bytes = _make_png(80, 80, (40, 200, 40))
@@ -361,8 +365,6 @@ class SrModelsTests(unittest.TestCase):
         self.assertFalse(view.checkBox.isChecked())
 
     def test_multi_select_models_dialog_and_sequential_queue(self):
-        import io
-        from PIL import Image
         from view.tool.waifu2x_tool_view import Waifu2xToolView
 
         parent = QWidget()
@@ -398,9 +400,14 @@ class SrModelsTests(unittest.TestCase):
 
         # 2. Waifu2xToolView 选择多模型后点击转换依次入队并全部写入对比历史
         def _make_png(w, h, color):
-            buf = io.BytesIO()
-            Image.new("RGB", (w, h), color).save(buf, format="PNG")
-            return buf.getvalue()
+            img = QImage(w, h, QImage.Format_RGB888)
+            img.fill(QColor(*color))
+            ba = QByteArray()
+            buf = QBuffer(ba)
+            buf.open(QIODevice.WriteOnly)
+            img.save(buf, "PNG")
+            buf.close()
+            return bytes(ba.data())
 
         orig_bytes = _make_png(32, 32, (120, 120, 120))
         out1 = _make_png(64, 64, (200, 100, 100))
@@ -463,16 +470,19 @@ class SrModelsTests(unittest.TestCase):
         self.assertEqual("-", view.srModelLabel.text())
 
     def test_waifu2x_tool_view_preserves_drag_position_on_compare_switch(self):
-        import io
-        from PIL import Image
         from PySide6.QtCore import QPointF
         from PySide6.QtTest import QTest
         from view.tool.waifu2x_tool_view import Waifu2xToolView
 
         def _make_png(w, h, color):
-            buf = io.BytesIO()
-            Image.new("RGB", (w, h), color).save(buf, format="PNG")
-            return buf.getvalue()
+            img = QImage(w, h, QImage.Format_RGB888)
+            img.fill(QColor(*color))
+            ba = QByteArray()
+            buf = QBuffer(ba)
+            buf.open(QIODevice.WriteOnly)
+            img.save(buf, "PNG")
+            buf.close()
+            return bytes(ba.data())
 
         orig_bytes = _make_png(200, 200, (180, 60, 60))
         sr_a_bytes = _make_png(400, 400, (60, 180, 60))

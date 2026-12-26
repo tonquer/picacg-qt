@@ -66,7 +66,6 @@ jobs:
         pip install pyinstaller
         cd script
         pip install delocate wheel_filename==1.4.2
-        python build_universal2.py pillow
         python build_universal2.py cffi 2.1.1
         python build_universal2.py curl_cffi 0.16.3
         pip install *.whl
@@ -83,8 +82,8 @@ jobs:
         cd ..
         cp ../res/icon/Icon.icns ./
         pyinstaller -y --target-architecture=universal2 --clean --onedir --name PicACG \
-            --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
+            --hidden-import sr_vulkan --hidden-import sr_vulkan_plugin_heif --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
+            --hidden-import urllib3 --hidden-import websocket \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \
@@ -154,7 +153,7 @@ jobs:
             if (-not $found) { throw "Required VS runtime DLL not found: $dllName" }
             $vsBinArgs += @("--add-binary", "$found;.")
           }
-          pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
+          pyinstaller -y --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
           $pkg = "bika"
           Remove-Item -Recurse -Force $pkg -ErrorAction SilentlyContinue
           New-Item $pkg -ItemType Directory
@@ -193,7 +192,7 @@ jobs:
       run: |
         cd src
         (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
+        pyinstaller -y --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf ubuntu
         cp -r ../../res/ubuntu .
@@ -233,7 +232,7 @@ jobs:
       run: |
         cd src
         (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
+        pyinstaller -y --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf uos
         cp -r ../../res/uos .
@@ -273,7 +272,7 @@ jobs:
       run: |
         cd src
         (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
+        pyinstaller -y --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin
@@ -317,7 +316,7 @@ jobs:
       run: |
         cd src
         (cd db && python3 -m zipfile -e book.zip . && rm book.zip)
-        pyinstaller -y --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
+        pyinstaller -y --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         cd dist
         rm -rf picacg.AppRun
         mkdir -p picacg.AppRun/usr/bin

@@ -69,7 +69,7 @@ class BatchSrToolView(QtWidgets.QWidget, Ui_BatchSrTool, QtTaskBase):
         self.cancleButton.clicked.connect(self.CancleItemConvert)
         self.fmtBox.addItem("自动", "")
         from tools.image_codec import HasSrAvifEncode
-        batch_fmts = ["png", "jpg", "webp", "apng", "bmp", "jxl"]
+        batch_fmts = ["png", "jpg", "webp", "gif", "apng", "bmp", "jxl", "tiff", "jp2", "tga", "ico"]
         if HasSrAvifEncode():
             batch_fmts.append("avif")
         for fmt in batch_fmts:

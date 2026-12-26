@@ -201,18 +201,56 @@ def make_test_images(count=40):
         paths.append(path)
     return d
 
+def _encode_apng_from_qimages(frames, delay_ms):
+    """用标准库拼装最小 APNG（无第三方依赖），供 sr-vulkan 转成 GIF / WebP 测试动图。"""
+    import struct
+    import zlib
+
+    def _chunk(tag, payload):
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    w, h = frames[0].width(), frames[0].height()
+    out = [b"\x89PNG\r\n\x1a\n"]
+    out.append(_chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)))
+    out.append(_chunk(b"acTL", struct.pack(">II", len(frames), 0)))
+    seq = 0
+    for idx, img in enumerate(frames):
+        rgba = img.convertToFormat(QImage.Format_RGBA8888)
+        raw_bytes = bytes(rgba.constBits())
+        stride = rgba.bytesPerLine()
+        row_len = w * 4
+        scanlines = b"".join(
+            b"\x00" + raw_bytes[y * stride:y * stride + row_len]
+            for y in range(h)
+        )
+        compressed = zlib.compress(scanlines, level=1)
+        fctl = struct.pack(">IIIIIHHBB", seq, w, h, 0, 0, int(delay_ms), 1000, 0, 0)
+        seq += 1
+        out.append(_chunk(b"fcTL", fctl))
+        if idx == 0:
+            out.append(_chunk(b"IDAT", compressed))
+        else:
+            out.append(_chunk(b"fdAT", struct.pack(">I", seq) + compressed))
+            seq += 1
+    out.append(_chunk(b"IEND", b""))
+    return b"".join(out)
+
+
 def make_test_animations(directory, spec=None):
     """生成几张动图（GIF + 动画 WebP）到 directory，返回文件名列表。
 
-    用 Pillow 生成（只是**测试素材**，运行时代码完全不依赖 Pillow）。
-    没装 Pillow 就返回空列表：Demo 会安静地跳过动图，不影响其它功能。
+    用 Qt 绘制帧并调用 sr-vulkan 3.3.0+ 导出为 GIF / 动画 WebP（不依赖 Pillow）。
+    没装 sr-vulkan 就返回空列表：Demo 会安静地跳过动图，不影响其它功能。
 
     spec：[(格式, 宽, 高, 帧数, 每帧毫秒), ...]，默认 GIF + WebP 各两张。
     """
     try:
-        from PIL import Image, ImageDraw
-    except ImportError:
-        return []                      # 没 Pillow：跳过动图素材
+        from sr_vulkan import sr_vulkan as sr
+        if not hasattr(sr, "convert"):
+            return []
+    except Exception:
+        return []
 
     if spec is None:
         spec = [("gif", 480, 320, 8, 120),
@@ -223,20 +261,26 @@ def make_test_animations(directory, spec=None):
     for i, (fmt, w, h, frames, ms) in enumerate(spec):
         ims = []
         for k in range(frames):
-            im = Image.new("RGB", (w, h), (20, 24, 40))
-            dr = ImageDraw.Draw(im)
+            im = QImage(w, h, QImage.Format_RGBA8888)
+            im.fill(QColor(20, 24, 40))
+            p = QPainter(im)
             t = k / frames
-            dr.ellipse([int(w * 0.15 + t * w * 0.5), int(h * 0.3),
-                        int(w * 0.35 + t * w * 0.5), int(h * 0.5)],
-                       fill=(int(255 * (1 - t)), int(255 * t), 200))
-            dr.rectangle([0, h - 6, int(w * (k + 1) / frames), h], fill=(255, 120, 60))
-            dr.text((8, 8), f"{fmt.upper()} frame {k}/{frames}", fill=(255, 255, 255))
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(int(255 * (1 - t)), int(255 * t), 200))
+            p.drawEllipse(int(w * (0.15 + t * 0.5)), int(h * 0.3), int(w * 0.2), int(h * 0.2))
+            p.setBrush(QColor(255, 120, 60))
+            p.drawRect(0, h - 6, int(w * (k + 1) / frames), 6)
+            p.setPen(QColor(255, 255, 255))
+            p.drawText(8, 20, f"{fmt.upper()} frame {k}/{frames}")
+            p.end()
             ims.append(im)
+        apng_bytes = _encode_apng_from_qimages(ims, ms)
+        res = sr.convert(apng_bytes, format=fmt)
+        if not isinstance(res, dict) or not res.get("data"):
+            continue
         name = f"anim_{i:02d}.{fmt}"
-        kw = dict(save_all=True, append_images=ims[1:], duration=ms, loop=0)
-        if fmt == "webp":
-            kw.update(quality=80, method=4)     # method 越小越快（0=最快）
-        ims[0].save(os.path.join(directory, name), **kw)
+        with open(os.path.join(directory, name), "wb") as f:
+            f.write(res["data"])
         names.append(name)
     return names
 
@@ -262,7 +306,7 @@ def main():
     app.setStyle("Fusion")
 
     img_dir = make_test_images(40)              # 生成 40 张随机尺寸测试图
-    anim_names = make_test_animations(img_dir)  # 再生成几张 GIF/动画 WebP（需要 Pillow）
+    anim_names = make_test_animations(img_dir)  # 再生成几张 GIF/动画 WebP（由 sr-vulkan 导出）
     port = start_local_server(img_dir).server_address[1]   # 本地图源端口
 
     win = QWidget()

@@ -47,21 +47,39 @@ def time_me(fn):
 
 
 class ToolUtil(object):
-    AllUseFormat = [".jpg", ".png", ".gif", ".webp", ".bmp", ".apng", ".jpeg", ".jxl", ".avif"]
+    AllUseFormat = [
+        ".jpg", ".png", ".gif", ".webp", ".bmp", ".apng", ".jpeg", ".jxl", ".avif",
+        ".heic", ".heif", ".tiff", ".tif", ".jp2", ".j2k", ".tga", ".ico", ".cur",
+        ".psd", ".pnm", ".ppm", ".pgm", ".pbm",
+    ]
     AllFormatStr = [v.replace(".", "") for v in AllUseFormat]
-    SrNeedConvertFormat = ["avif"]                       # 旧版 sr_vulkan 导入不支持 AVIF；3.2.0+ 支持直入超分
-    QtNeedConvertFormat = ["jxl", "avif"]                # Qt 不原生支持，无 sr 编解码时显示前需转 PNG
-    SrExportAnimaFormat = ["webp", "apng", "jxl"]        # sr_vulkan 原生支持动图导出（3.2.0+ 按 HAS_AVIF_ENCODE 追加 avif）
-    SrExportFormat = ["bmp", "png", "jpg", "apng", "webp", "jxl"]  # sr_vulkan 原生支持导出（3.2.0+ 按 HAS_AVIF_ENCODE 追加 avif）
-    AnimaFormat = ["gif", "webp", "apng"]                # Pillow save_all 支持的动图导出
+    _AllUseFormatSet = frozenset(AllUseFormat)
+    SrNeedConvertFormat = []                             # sr_vulkan 3.3.0+ 支持全部格式直入超分
+    QtNeedConvertFormat = ["jxl", "avif", "heif", "heic", "psd", "jp2", "j2k", "tga"]  # Qt 默认不原生支持，无 sr 编解码时需转 PNG
+    SrExportAnimaFormat = ["gif", "webp", "apng", "jxl"] # sr_vulkan 3.3.0+ 原生支持动图导出（含 GIF；按 HAS_AVIF_ENCODE 追加 avif）
+    SrExportFormat = ["bmp", "png", "jpg", "gif", "apng", "webp", "jxl", "tiff", "tga", "ico", "jp2"]  # sr_vulkan 3.3.0+ 原生支持导出（按 HAS_AVIF_ENCODE 追加 avif）
+    AnimaFormat = ["gif", "webp", "apng", "jxl"]         # 支持的动图导出格式（按 HAS_AVIF_ENCODE 追加 avif）
     NeedConvertFormat = QtNeedConvertFormat
 
     @staticmethod
-    def IsSrNeedConvertFormat(mat: str) -> bool:
-        from tools.image_codec import HasSrProbe
-        if HasSrProbe():
+    def _HasKnownPictureExt(path: str) -> bool:
+        if not path:
             return False
-        return (mat or "").lower() in ToolUtil.SrNeedConvertFormat
+        _, ext = os.path.splitext(path)
+        return ext.lower() in ToolUtil._AllUseFormatSet
+
+    @staticmethod
+    def _StripKnownPictureExt(path: str) -> str:
+        if not path:
+            return path
+        stem, ext = os.path.splitext(path)
+        if ext.lower() in ToolUtil._AllUseFormatSet:
+            return stem
+        return path
+
+    @staticmethod
+    def IsSrNeedConvertFormat(mat: str) -> bool:
+        return False
 
     @staticmethod
     def GetSrExportFormats():
@@ -81,11 +99,9 @@ class ToolUtil(object):
 
     @staticmethod
     def GetConvertAnimaFormats():
-        from tools.image_codec import HasSrConvert, HasSrAvifEncode
+        from tools.image_codec import HasSrAvifEncode
         fmts = list(ToolUtil.AnimaFormat)
-        if HasSrConvert() and "jxl" not in fmts:
-            fmts.append("jxl")
-        if HasSrConvert() and HasSrAvifEncode() and "avif" not in fmts:
+        if HasSrAvifEncode() and "avif" not in fmts:
             fmts.append("avif")
         return fmts
 
@@ -559,24 +575,10 @@ class ToolUtil(object):
     def GetAnimationFormat(data):
         if not data:
             return ""
-        try:
-            from PIL import Image
-            from io import BytesIO
-            with (
-                BytesIO(data) as buffer,
-                Image.open(buffer) as img,
-            ):
-                if getattr(img, "is_animated", False):
-                    raw_fmt = (img.format or "").upper()
-                    return "APNG" if raw_fmt == "PNG" else raw_fmt
-                return ""
-        except Exception:
-            pass
-
-        from tools.image_codec import ProbeImageBySr
-        sr_info = ProbeImageBySr(data)
-        if sr_info is not None:
-            return sr_info[2].upper() if sr_info[3] else ""
+        from tools.image_codec import ProbeImage
+        info = ProbeImage(data)
+        if info is not None:
+            return info[2].upper() if info[3] else ""
 
         if ToolUtil.IsJxlAnimated(data):
             return "JXL"
@@ -703,15 +705,11 @@ class ToolUtil(object):
         try:
             c = CTime()
             path = ""
-            for mat in ToolUtil.AllUseFormat:
-                if filePath[-4:] in ToolUtil.AllUseFormat:
-                    path = filePath
-                    mat = filePath[-4:]
-                elif filePath[-5:] in ToolUtil.AllUseFormat:
-                    path = filePath
-                    mat = filePath[-5:]
-                else:
-                    path = filePath + mat
+            if ToolUtil._HasKnownPictureExt(filePath):
+                candidates = [filePath]
+            else:
+                candidates = [filePath + mat for mat in ToolUtil.AllUseFormat]
+            for path in candidates:
                 if not os.path.isfile(path):
                     continue
                 data = None
@@ -761,10 +759,7 @@ class ToolUtil(object):
 
             if newFormat != format and newFormat in ToolUtil.AllFormatStr:
                 isSuc, newData = ToolUtil.ConvertPicture(data, newFormat, isAni)
-                if path[-4:] in ToolUtil.AllUseFormat:
-                    path = path[:-4]
-                elif path[-5:] in ToolUtil.AllUseFormat:
-                    path = path[:-5]
+                path = ToolUtil._StripKnownPictureExt(path)
                 if isSuc:
                     path = ToolUtil.GetPictureName(path, newFormat)
                 else:
@@ -784,10 +779,7 @@ class ToolUtil(object):
 
             if newFormat != format and newFormat in ToolUtil.AllFormatStr:
                 isSuc, newData = ToolUtil.ConvertPicture(data, newFormat, isAni)
-                if path[-4:] in ToolUtil.AllUseFormat:
-                    path = path[:-4]
-                elif path[-5:] in ToolUtil.AllUseFormat:
-                    path = path[:-5]
+                path = ToolUtil._StripKnownPictureExt(path)
                 if isSuc:
                     path = ToolUtil.GetPictureName(path, newFormat)
                 else:
@@ -804,13 +796,8 @@ class ToolUtil(object):
 
     @staticmethod
     def GetPictureName(path, format):
-        if path:
-            if path[-4:] in ToolUtil.AllUseFormat:
-                pass
-            elif path[-5:] in ToolUtil.AllUseFormat:
-                pass
-            else:
-                path = path + "." + format
+        if path and not ToolUtil._HasKnownPictureExt(path):
+            path = path + "." + format
         return path
 
     @staticmethod

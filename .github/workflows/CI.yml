@@ -53,10 +53,9 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install pyinstaller
-        pip install sr-vulkan
+        pip install "sr-vulkan>=3.3.0"
         cd script
         pip install delocate wheel_filename==1.4.2
-        python build_universal2.py pillow
         python build_universal2.py cffi 2.1.1
         python build_universal2.py curl_cffi 0.16.3
         pip install *.whl
@@ -74,8 +73,8 @@ jobs:
         cd ..
         cp ../res/icon/Icon.icns ./
         pyinstaller --target-architecture=universal2 --clean --onedir --name PicACG \
-            --hidden-import sr_vulkan --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket --hidden-import PIL \
+            --hidden-import sr_vulkan --hidden-import sr_vulkan_plugin_heif --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
+            --hidden-import urllib3 --hidden-import websocket \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \
@@ -148,7 +147,7 @@ jobs:
           $vsBinArgs += @("--add-binary", "$found;.")
         }
 
-        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
+        pyinstaller --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi $vsBinArgs --upx-exclude vcomp140.dll --upx-exclude msvcp140.dll -F -w -i icon.ico start.py --upx-dir "$env:RUNNER_TEMP\upx\upx-5.0.1-win64"
         mv dist bika
         Copy-Item -Verbose -Recurse -Path db -Destination bika/
         cp ..\LICENSE bika\
@@ -180,7 +179,7 @@ jobs:
       run: |
         python3 script/build_qrc.py
         cd src
-        pyinstaller --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
+        pyinstaller --hidden-import=sr_vulkan_plugin_heif --hidden-import=_cffi_backend --collect-all curl_cffi  -w start.py
         
         cd db
         unzip -o book.zip

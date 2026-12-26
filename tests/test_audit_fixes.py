@@ -1,18 +1,21 @@
 import asyncio
+import base64
 import importlib.util
 import io
 import os
 import pickle
 import sqlite3
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-from PIL import Image
 import requests
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -229,19 +232,36 @@ class StorageToolAndNasFixTests(unittest.TestCase):
             self.assertEqual(ToolUtil.GetLookScaleModel("", 2500, 2500, "jpg"), {})
 
     def test_convert_picture_preserves_exif_orientation_and_la_to_jpg(self):
-        img = Image.new("RGB", (4, 2), color=(255, 0, 0))
-        exif = img.getexif()
-        exif[274] = 6  # Rotate 90 CW -> should become (2, 4)
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", exif=exif)
-        ok, converted = ToolUtil.ConvertPicture(buf.getvalue(), "png", isAni=False)
+        # 4x2 JPEG with EXIF Orientation=6 (Rotate 90 CW -> should become 2x4)
+        exif_jpg = base64.b64decode(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBD"
+            "ABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBk"
+            "eFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2Nj"
+            "Y2NjY2NjY2NjY2NjY2P/wAARCAACAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQF"
+            "BgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAk"
+            "M2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWG"
+            "h4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx"
+            "8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQA"
+            "AQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5"
+            "OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmq"
+            "srO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDF"
+            "oooryz7w/9k="
+        )
+        ok, converted = ToolUtil.ConvertPicture(exif_jpg, "png", isAni=False)
         self.assertTrue(ok)
-        with Image.open(io.BytesIO(converted)) as out:
-            self.assertEqual(out.size, (2, 4))
+        out = QImage()
+        self.assertTrue(out.loadFromData(converted))
+        self.assertEqual((out.width(), out.height()), (2, 4))
 
-        la_buf = io.BytesIO()
-        Image.new("LA", (4, 4)).save(la_buf, format="PNG")
-        ok2, jpg_bytes = ToolUtil.ConvertPicture(la_buf.getvalue(), "jpg", isAni=False)
+        # 4x4 8-bit LA (Grayscale + Alpha, PNG color type 4)
+        def _png_chunk(tag: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+        ihdr = struct.pack(">IIBBBBB", 4, 4, 8, 4, 0, 0, 0)
+        raw = b"".join(b"\x00" + bytes([128, 200] * 4) for _ in range(4))
+        la_png = b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", zlib.compress(raw)) + _png_chunk(b"IEND", b"")
+        ok2, jpg_bytes = ToolUtil.ConvertPicture(la_png, "jpg", isAni=False)
         self.assertTrue(ok2)
         self.assertTrue(jpg_bytes.startswith(b"\xff\xd8"))
 

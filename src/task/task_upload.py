@@ -189,7 +189,10 @@ class TaskUpload(TaskBase, QtTaskBase):
             tmpZipPath = f"{zipFileName}.{os.getpid()}.{threading.get_ident()}.tmp"
             with zipfile.ZipFile(tmpZipPath, "w") as zip_file:
                 picNum = 0
-                compressedExts = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".gif", ".apng"}
+                compressedExts = {
+                    ".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".gif", ".apng",
+                    ".heic", ".heif", ".jp2", ".j2k",
+                }
                 with os.scandir(srcDirPath) as entries:
                     for item in entries:
                         if item.is_file():

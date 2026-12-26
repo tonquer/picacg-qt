@@ -1,9 +1,7 @@
 from collections import deque
 from dataclasses import dataclass
 import hashlib
-import io
 import os
-import sys
 import time
 
 from PySide6 import QtWidgets, QtCore
@@ -84,7 +82,7 @@ def _make_history_thumb(data: bytes, size: int = 52) -> QIcon:
 
 
 class Waifu2xGraphicsItem(QGraphicsItem):
-    """支持静态图与动图（优先 sr-vulkan AnimDecoder，回退 QMovie / Pillow 逐帧）的绘制项。"""
+    """支持静态图与动图（优先 sr-vulkan AnimDecoder，回退 Qt QMovie）的绘制项。"""
 
     def __init__(self, host_widget):
         super().__init__()
@@ -96,18 +94,9 @@ class Waifu2xGraphicsItem(QGraphicsItem):
         self._dpr = 1.0
         self._pixmap = QPixmap()
 
-        # QMovie 播放状态
+        # 动图播放状态（SrAnimPlayer 或 Qt QMovie）
         self._movie = None
         self._movie_buf = None
-
-        # Pillow 逐帧播放状态（用于 Qt QMovie 不支持的动图，例如 APNG）
-        self._pil_bio = None
-        self._pil_img = None
-        self._pil_frame = 0
-        self._pil_n_frames = 0
-        self._pil_timer = QTimer(host_widget)
-        self._pil_timer.setSingleShot(True)
-        self._pil_timer.timeout.connect(self._next_pil_frame)
 
         self._paused = False
 
@@ -134,23 +123,6 @@ class Waifu2xGraphicsItem(QGraphicsItem):
         return QSize(self._src_w, self._src_h)
 
     def ClearAnimation(self):
-        if self._pil_timer.isActive():
-            self._pil_timer.stop()
-        if self._pil_img is not None:
-            try:
-                self._pil_img.close()
-            except Exception:
-                pass
-            self._pil_img = None
-        if self._pil_bio is not None:
-            try:
-                self._pil_bio.close()
-            except Exception:
-                pass
-            self._pil_bio = None
-        self._pil_frame = 0
-        self._pil_n_frames = 0
-
         mv = self._movie
         buf = self._movie_buf
         self._movie = None
@@ -170,7 +142,7 @@ class Waifu2xGraphicsItem(QGraphicsItem):
             mv.deleteLater()
 
     def IsAnimatedActive(self) -> bool:
-        return self._movie is not None or self._pil_img is not None
+        return self._movie is not None
 
     def SetStaticPixmap(self, pixmap: QPixmap, disp_w: float, disp_h: float):
         self.ClearAnimation()
@@ -208,10 +180,6 @@ class Waifu2xGraphicsItem(QGraphicsItem):
             return
 
         if self._init_qmovie(data):
-            self.update()
-            return
-
-        if self._init_pil_anim(data):
             self.update()
             return
 
@@ -271,66 +239,6 @@ class Waifu2xGraphicsItem(QGraphicsItem):
             mv.start()
         return True
 
-    def _init_pil_anim(self, data: bytes) -> bool:
-        try:
-            from PIL import Image
-            bio = io.BytesIO(data)
-            im = Image.open(bio)
-            n_frames = getattr(im, "n_frames", 1)
-            if not getattr(im, "is_animated", False) or n_frames <= 1:
-                im.close()
-                bio.close()
-                return False
-            self._pil_bio = bio
-            self._pil_img = im
-            self._pil_n_frames = n_frames
-            self._pil_frame = 0
-            self._render_pil_frame(0, schedule_next=not self._paused)
-            return True
-        except Exception as ex:
-            Log.Error(ex)
-            return False
-
-    def _pil_frame_to_pixmap(self, im) -> QPixmap:
-        im_rgba = im.convert("RGBA") if im.mode != "RGBA" else im
-        w, h = im_rgba.width, im_rgba.height
-        if sys.byteorder == "little":
-            raw = im_rgba.tobytes("raw", "BGRA")
-            qimg = QImage(raw, w, h, w * 4, QImage.Format_ARGB32).copy()
-        else:
-            raw = im_rgba.tobytes("raw", "RGBA")
-            qimg = QImage(raw, w, h, w * 4, QImage.Format_RGBA8888).copy()
-        return QPixmap.fromImage(qimg)
-
-    def _render_pil_frame(self, idx: int, schedule_next: bool = True):
-        if self._pil_img is None:
-            return
-        try:
-            self._pil_img.seek(idx)
-            self._pil_frame = idx
-            pm = self._pil_frame_to_pixmap(self._pil_img)
-            if not pm.isNull():
-                self._pixmap = pm
-            raw_dur = self._pil_img.info.get("duration", 100)
-            try:
-                dur = int(round(float(raw_dur)))
-            except Exception:
-                dur = 100
-            if dur <= 0:
-                dur = 100
-            dur = max(16, dur)
-            self.update()
-            if schedule_next and not self._paused:
-                self._pil_timer.start(dur)
-        except Exception as ex:
-            Log.Error(ex)
-
-    def _next_pil_frame(self):
-        if self._pil_img is None or self._pil_n_frames <= 1 or self._paused:
-            return
-        next_idx = (self._pil_frame + 1) % self._pil_n_frames
-        self._render_pil_frame(next_idx, schedule_next=True)
-
     def SetPaused(self, paused: bool):
         self._paused = bool(paused)
         if self._movie is not None:
@@ -342,13 +250,6 @@ class Waifu2xGraphicsItem(QGraphicsItem):
                     self._movie.start()
                 elif self._movie.state() == QMovie.Paused:
                     self._movie.setPaused(False)
-        elif self._pil_img is not None:
-            if self._paused:
-                if self._pil_timer.isActive():
-                    self._pil_timer.stop()
-            else:
-                if not self._pil_timer.isActive():
-                    self._pil_timer.start(16)
 
     def paint(self, painter: QPainter, option, widget=None):
         pm = self._movie.currentPixmap() if self._movie is not None else None
@@ -559,7 +460,7 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
             self._curDisplayData = data
             width, height, mat, isAnima = ToolUtil.GetPictureSize(data)
             if not isAnima:
-                # 主线程兜底：对 Pillow 无法识别动图标志的格式（如 JXL 等），直接以 Qt 插件结果为准
+                # 主线程兜底：当 sr-vulkan 不可用或未识别出动图标志时，回退 Qt 插件探测
                 probe_buf = QBuffer()
                 probe_buf.setData(QByteArray(data))
                 if probe_buf.open(QIODevice.ReadOnly):

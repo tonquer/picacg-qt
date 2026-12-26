@@ -512,7 +512,7 @@ class ReadNewView(QtWidgets.QWidget):
         try:
             if self.lastPath:
                 path = os.path.join(self.lastPath, path)
-            filepath = QFileDialog.getSaveFileName(self, Str.GetStr(Str.Save), path, "Image Files(*.jpg *.png *.webp *.gif *.jxl *.avif);;All Files(*)")
+            filepath = QFileDialog.getSaveFileName(self, Str.GetStr(Str.Save), path, "Image Files(*.jpg *.png *.webp *.gif *.jxl *.avif *.heif *.heic *.tiff *.jp2 *.tga);;All Files(*)")
             if filepath and len(filepath) >= 1:
                 name = filepath[0]
                 if not name:
@@ -560,7 +560,7 @@ class ReadNewView(QtWidgets.QWidget):
             if self.lastPath:
                 name = os.path.join(self.lastPath, path)
             else:
-                filepath = QFileDialog.getSaveFileName(self, Str.GetStr(Str.Save), path, "Image Files(*.jpg *.png *.webp *.gif *.jxl *.avif);;All Files(*)")
+                filepath = QFileDialog.getSaveFileName(self, Str.GetStr(Str.Save), path, "Image Files(*.jpg *.png *.webp *.gif *.jxl *.avif *.heif *.heic *.tiff *.jp2 *.tga);;All Files(*)")
                 if filepath and len(filepath) >= 1:
                     name = filepath[0]
                     if not name:

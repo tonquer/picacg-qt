@@ -140,10 +140,10 @@ class TaskWaifu2x(TaskBase):
                     from qt_owner import QtOwner
                     newFormat = QtOwner().GetConvertFmtRule(mat)
                     if isAni:
-                        # 动图：目标是 sr_vulkan 支持的动图格式（webp/apng/jxl，3.2.0+ 含 avif）直接导出；否则留空交由后续逻辑处理
+                        # 动图：目标是 sr_vulkan 支持的动图格式（gif/webp/apng/jxl，按 HAS_AVIF_ENCODE 含 avif）直接导出
                         task.model['format'] = newFormat if newFormat in ToolUtil.GetSrExportAnimaFormats() else ""
                     else:
-                        # 静图：目标是 sr_vulkan 原生支持导出格式直接导出；gif（或无 AVIF 编码能力时的 avif）留空走转换回退
+                        # 静图：目标是 sr_vulkan 原生支持导出格式直接导出；否则留空走后续转换回退
                         task.model['format'] = newFormat if newFormat in ToolUtil.GetSrExportFormats() else ""
 
                 if isFind:
@@ -172,7 +172,7 @@ class TaskWaifu2x(TaskBase):
                         else:
                             model_idx = validated_idx
                             task.model["model"] = model_idx
-                            ## sr支持bmp/png/jpg/apng/webp/jxl
+                            ## sr 支持 bmp/png/jpg/gif/apng/webp/jxl/avif
                             if scale <= 0:
                                 sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
                             else:
@@ -180,7 +180,7 @@ class TaskWaifu2x(TaskBase):
                             if sts <= 0:
                                 err = sr.getLastError()
                     else:
-                        ## sr支持bmp/png/jpg/apng/webp/jxl（model_idx < 0 为仅缩放/转格式模式）
+                        ## sr 支持 bmp/png/jpg/gif/apng/webp/jxl/avif（model_idx < 0 为仅缩放/转格式模式）
                         if scale <= 0:
                             sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
                         else:
