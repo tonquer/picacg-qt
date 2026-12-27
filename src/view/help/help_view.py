@@ -374,8 +374,6 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
             data = raw.get('data')
             bookList = raw.get('list', [])
             if st == Str.Ok:
-                if not bookList:
-                    return
                 Log.Info("db: check update, {}, {}->{}, len:{}".format(
                     type,
                     lastUpdateDate.strftime('%Y-%m-%d'),
@@ -385,7 +383,8 @@ class HelpView(QWidget, Ui_Help, QtTaskBase):
                     self.curSubVersion = len(bookList)
                 self.curUpdateTick = newTick
                 updateDateList.pop(0)
-                self.AddSqlTask("book", (bookList, newTick, self.curSubVersion), SqlServer.TaskTypeUpdateBook)
+                if bookList or not updateDateList:
+                    self.AddSqlTask("book", (bookList, newTick, self.curSubVersion), SqlServer.TaskTypeUpdateBook)
             else:
                 Log.Warn("db: check update err, index:{}, {}, {}->{}, st:{}, data:{}".format(
                     self.curIndex, type,

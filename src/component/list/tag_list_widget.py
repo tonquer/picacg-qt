@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QApplication, QListWidgetItem, QLabel, QAbstractIt
 
 from component.list.base_list_widget import BaseListWidget
 from component.scroll.smooth_scroll_bar import SmoothScrollBar
-from config.setting import Setting
+from component.scroll.touch_scroll import HandleWheelScroll, InstallTouchScroll
 from qt_owner import QtOwner
 
 
@@ -24,21 +24,24 @@ class TagListWidget(BaseListWidget):
         self.setHorizontalScrollBar(self.hScrollBar)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.horizontalScrollBar().setSingleStep(30)
+        InstallTouchScroll(self, [self.vScrollBar, self.hScrollBar])
         self.itemSelectionChanged.connect(self.UpdateItemStyles)
 
     def wheelEvent(self, arg__1) -> None:
         if not self.wheelStatus:
             return
-        if -arg__1.angleDelta().y() > 0 and abs(self.horizontalScrollBar().value() - self.horizontalScrollBar().maximum()) <= 2:
+        px = arg__1.pixelDelta()
+        if not px.isNull() and (px.x() != 0 or px.y() != 0):
+            delta = -(px.x() if px.x() != 0 else px.y())
+        else:
+            delta = -(arg__1.angleDelta().x() if arg__1.angleDelta().x() != 0 else arg__1.angleDelta().y())
+        if delta > 0 and abs(self.horizontalScrollBar().value() - self.horizontalScrollBar().maximum()) <= 2:
             arg__1.ignore()
             return
-        elif -arg__1.angleDelta().y() < 0 and abs(self.horizontalScrollBar().value() - self.horizontalScrollBar().minimum()) <= 2:
+        elif delta < 0 and abs(self.horizontalScrollBar().value() - self.horizontalScrollBar().minimum()) <= 2:
             arg__1.ignore()
             return
-        if Setting.IsGrabGesture.value:
-            return QListWidget.wheelEvent(self, arg__1)
-            # return
-        self.hScrollBar.ScrollValue(-arg__1.angleDelta().y())
+        HandleWheelScroll(arg__1, self.hScrollBar, area=self, orientation=Qt.Orientation.Horizontal)
 
     def _CalcItemSize(self, label: QLabel) -> QSize:
         label.ensurePolished()
@@ -68,7 +71,10 @@ class TagListWidget(BaseListWidget):
         self.setFixedHeight(max_h + 4)
 
     def AddItem(self, name, isSelectable=False):
-        label = QLabel(name)
+        text = str(name).strip().strip("\u200b\u200c\u200d\ufeff").strip() if name is not None else ""
+        if not text:
+            return None
+        label = QLabel(text)
         label.setAlignment(Qt.AlignCenter)
         label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         label.setStyleSheet(f"color: {QtOwner().GetThemeColorList(2)}; background: transparent; padding: 0px;")

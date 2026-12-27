@@ -4,6 +4,7 @@ from PySide6.QtCore import Signal, QSize, Qt
 from PySide6.QtWidgets import QWidget, QListWidgetItem, QHBoxLayout, QLineEdit, QPushButton, QLabel, QCheckBox
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 from config.setting import Setting
 from interface.ui_forbid_words import Ui_ForbidWords
 from interface.ui_local_fold import Ui_LocalFold
@@ -86,6 +87,7 @@ class ForbidWordsView(BaseMaskDialog, Ui_ForbidWords, QtTaskBase):
         QtTaskBase.__init__(self)
         self.owner = weakref.ref(owner)
         self.setupUi(self.widget)
+        InstallSmoothScroll(self.listWidget, vertical=True)
         self.widget.setMinimumSize(460, 500)
         self.widget.setMaximumWidth(560)
         titleLabel, subtitleLabel, divider = self.BuildDialogHeader(

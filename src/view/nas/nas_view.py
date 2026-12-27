@@ -9,6 +9,7 @@ from PySide6.QtGui import QCursor, QDesktopServices, QAction
 from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem, QListWidgetItem
 
 from component.dialog.bika_message_dialog import BikaMessageDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 
 from component.widget.nas_item_widget import NasItemWidget
 from config import config
@@ -36,6 +37,8 @@ class NasView(QtWidgets.QWidget, Ui_Nas, NasStatus):
         Ui_Nas.__init__(self)
         NasStatus.__init__(self)
         self.setupUi(self)
+        InstallSmoothScroll(self.tableWidget, vertical=True, horizontal=True)
+        InstallSmoothScroll(self.listWidget, vertical=True)
 
         self.tableWidget.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tableWidget.setEditTriggers(QAbstractItemView.NoEditTriggers)

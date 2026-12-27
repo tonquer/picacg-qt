@@ -22,6 +22,8 @@ class ComicLabel(QLabel):
     def ResetThemeCache(cls):
         cls._sharedSelectSvg = None
         cls._sharedSelectColor = ""
+        from component.list.comic_item_delegate import ComicItemDelegate
+        ComicItemDelegate.ResetThemeCache()
 
     @classmethod
     def _GetSelectSvg(cls):

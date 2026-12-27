@@ -146,6 +146,16 @@
         </widget>
        </item>
        <item>
+        <widget class="QRadioButton" name="compress3Radio">
+         <property name="text">
+          <string>PDF</string>
+         </property>
+         <attribute name="buttonGroup">
+          <string notr="true">compressGroup</string>
+         </attribute>
+        </widget>
+       </item>
+       <item>
         <spacer name="horizontalSpacer">
          <property name="orientation">
           <enum>Qt::Horizontal</enum>

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 from config import config
 from interface.ui_sr_select_widget import Ui_SrSelect
 from qt_owner import QtOwner
@@ -71,6 +72,7 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
         BaseMaskDialog.__init__(self, parent)
         Ui_SrSelect.__init__(self)
         self.setupUi(self.widget)
+        InstallSmoothScroll(self.tableWidget, vertical=True, horizontal=True)
         self.multiSelect = bool(multiSelect)
         self.curModelName = curModelName or ""
         if selectedModels:

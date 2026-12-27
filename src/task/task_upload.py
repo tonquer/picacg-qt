@@ -136,6 +136,8 @@ class TaskUpload(TaskBase, QtTaskBase):
 
     def MakeZip(self, task):
         assert isinstance(task, QtUpTask)
+        if task.nasInfo and getattr(task.nasInfo, "isPdf", False):
+            return self.MakePdfFile(task)
         return self.MakeZipFile(task)
 
     def UpData(self, task):
@@ -218,3 +220,15 @@ class TaskUpload(TaskBase, QtTaskBase):
                     pass
             return Str.CvZipError
         return Str.Ok
+
+    @classmethod
+    def MakePdfFile(cls, task):
+        from tools.pdf_util import MakePdfFromDir
+        title = ""
+        author = ""
+        if task.bookId:
+            bookInfo = BookMgr().GetBook(task.bookId)
+            if bookInfo:
+                title = getattr(bookInfo, "title", "") or ""
+                author = getattr(bookInfo, "author", "") or ""
+        return MakePdfFromDir(task.srcDir, task.desFile, title=title, author=author)

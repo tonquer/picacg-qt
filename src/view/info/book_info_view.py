@@ -6,7 +6,7 @@ from functools import partial
 from PySide6 import QtWidgets, QtCore, QtGui
 from PySide6.QtCore import Qt, QSize, QEvent, Signal
 from PySide6.QtGui import QColor, QFont, QPixmap, QIcon, QCursor
-from PySide6.QtWidgets import QListWidgetItem, QLabel, QApplication, QScroller, QPushButton, QButtonGroup, \
+from PySide6.QtWidgets import QListWidgetItem, QLabel, QApplication, QPushButton, QButtonGroup, \
     QListView, QWidget, QMenu
 from datetime import datetime
 
@@ -89,8 +89,6 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
 
         self.listWidget.clicked.connect(self.OpenReadImg2)
 
-        if Setting.IsGrabGesture.value:
-            QScroller.grabGesture(self.epsListWidget, QScroller.LeftMouseButtonGesture)
         # self.epsListWidget.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         # self.epsListWidget.verticalScrollBar().setStyleSheet(QssDataMgr().GetData('qt_list_scrollbar'))
         # self.epsListWidget.verticalScrollBar().setSingleStep(30)
@@ -492,7 +490,10 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
         return
 
     def AddTags(self, name):
-        box = QPushButton(name)
+        text = str(name).strip().strip("\u200b\u200c\u200d\ufeff").strip() if name is not None else ""
+        if not text:
+            return
+        box = QPushButton(text)
         box.setCursor(Qt.PointingHandCursor)
         # box.setMinimumWidth(160)
         # self.allBox[text] = box
@@ -510,9 +511,13 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
         info = BookMgr().GetBook(self.bookId)
         st = raw["st"]
         if info:
-            self.autorList.AddItem(info.author)
-            if hasattr(info, "chineseTeam"):
-                self.autorList.AddItem(info.chineseTeam)
+            author = str(info.author).strip().strip("\u200b\u200c\u200d\ufeff").strip() if info.author is not None else ""
+            if author:
+                self.autorList.AddItem(author)
+            chineseTeam = getattr(info, "chineseTeam", "")
+            chineseTeam = str(chineseTeam).strip().strip("\u200b\u200c\u200d\ufeff").strip() if chineseTeam is not None else ""
+            if chineseTeam and chineseTeam != author:
+                self.autorList.AddItem(chineseTeam)
             self.bookId = info.id
             title = info.title
             accent = QtOwner().GetThemeColorList(2)
@@ -534,9 +539,9 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
             self.bookName = info.title
             self.description.setPlainText(info.description)
 
-            for name in info.categories:
+            for name in info.categories or ():
                 self.categoriesList.AddItem(name)
-            for name in info.tags:
+            for name in info.tags or ():
                 self.AddTags(name)
             self.starButton.setText(str(info.totalLikes))
             self.views.setText(str(info.totalViews))

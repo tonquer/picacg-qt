@@ -7,6 +7,7 @@ from io import TextIOWrapper
 from PySide6.QtCore import QUrl, Signal, QTimer
 from PySide6.QtGui import QDesktopServices, Qt, QTextCursor, QColor, QFontDatabase
 from PySide6.QtWidgets import QWidget, QMessageBox, QTextEdit, QStyle
+from component.scroll.touch_scroll import InstallSmoothScroll
 from interface.ui_help_log_widget import Ui_HelpLogWidget
 from qt_owner import QtOwner
 from task.qt_task import QtTaskBase
@@ -21,6 +22,8 @@ class HelpLogWidget(QWidget, Ui_HelpLogWidget):
         QWidget.__init__(self, parent)
         Ui_HelpLogWidget.__init__(self)
         self.setupUi(self)
+        InstallSmoothScroll(self.textBrowser, vertical=True)
+        InstallSmoothScroll(self.textEdit, vertical=True)
         self.buttonGroup.setId(self.warnButton, logging.WARN)
         self.buttonGroup.setId(self.infoButton, logging.INFO)
         self.buttonGroup.setId(self.debugButton, logging.DEBUG)

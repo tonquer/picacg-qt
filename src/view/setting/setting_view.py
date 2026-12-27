@@ -7,7 +7,7 @@ from functools import partial
 from PySide6 import QtWidgets
 from PySide6.QtCore import QSettings, Qt, QUrl, QFile, QTranslator, QLocale, QEvent, QObject, QSignalBlocker
 from PySide6.QtGui import QDesktopServices, QFontDatabase
-from PySide6.QtWidgets import QFileDialog, QScroller, QScrollerProperties, QToolTip
+from PySide6.QtWidgets import QFileDialog, QToolTip
 
 from config import config
 from config.setting import Setting, SettingValue
@@ -68,7 +68,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         self.editReadRulesButton.clicked.connect(partial(self.OpenSrRuleEditor, "look"))
         self.editDownRulesButton.clicked.connect(partial(self.OpenSrRuleEditor, "download"))
         self.openDownloadDir.clicked.connect(partial(self.OpenDir, self.downloadDir))
-        self.openChatDir.clicked.connect(partial(self.OpenDir, self.chatDir))
         self.openCacheDir.clicked.connect(partial(self.OpenDir, self.cacheDir))
         self.openWaifu2xDir.clicked.connect(partial(self.OpenDir, self.waifu2xDir))
         self.openLogDir.clicked.connect(partial(self.OpenDir, self.logLabel))
@@ -89,14 +88,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             label.setMouseTracking(True)
             label.setAttribute(Qt.WA_Hover, True)
             label.installEventFilter(self)
-
-        if Setting.IsGrabGesture.value:
-            QScroller.grabGesture(self.scrollArea, QScroller.LeftMouseButtonGesture)
-            propertiesOne = QScroller.scroller(self).scrollerProperties()
-            propertiesOne.setScrollMetric(QScrollerProperties.MousePressEventDelay, 0)
-            propertiesOne.setScrollMetric(QScrollerProperties.VerticalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            propertiesOne.setScrollMetric(QScrollerProperties.HorizontalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            QScroller.scroller(self.scrollArea).setScrollerProperties(propertiesOne)
 
         self._settingControlsReady = True
         self.diskRefreshButton.clicked.connect(self.StartUpdateDiskCache)
@@ -426,7 +417,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindCheck(Setting.IsNotShowCloseTip, self.notShowCloseTipBox),
             BindCheck(Setting.IsUseScaleFactor, self.mainScaleBox),
             BindCheck(Setting.IsUpdate, self.checkBox_IsUpdate),
-            BindCheck(Setting.ChatProxy, self.chatProxy),
             BindCheck(Setting.IsOpenWaifu, self.readCheckBox),
             BindCheck(Setting.LookUseSrRules, self.readUseRulesCheck, self.UpdateSrRuleSummary),
             BindCheck(Setting.PreDownWaifu2x, self.preDownWaifu2x),
@@ -436,7 +426,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindCheck(Setting.IsOpenOpenGL, self.openglBox),
             BindCheck(Setting.CrossChapterPrefetch, self.crossChapterPrefetch),
             BindCheck(Setting.PrefetchWholeChapter, self.prefetchWholeChapter),
-            BindCheck(Setting.IsGrabGesture, self.grabGestureBox),
             BindCheck(Setting.IsOpenMemCache, self.openMemBox, self._UpdateCacheSetting),
             BindCheck(Setting.IsOpenDiskCache, self.openDiskBox, self._UpdateCacheSetting),
             BindLine(Setting.HttpProxy, self.httpEdit),
@@ -815,6 +804,8 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
                     scrollArea.update_backgroud()
             from component.label.comic_label import ComicLabel
             ComicLabel.ResetThemeCache()
+            from component.list.comic_item_delegate import ComicItemDelegate
+            ComicItemDelegate.ResetThemeCache()
             if hasattr(owner, "RefreshTheme"):
                 owner.RefreshTheme()
 
@@ -875,7 +866,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         if not url:
             url = "./"
         self.downloadDir.setText(os.path.join(url, config.SavePathDir))
-        self.chatDir.setText(os.path.join(Setting.GetCachePath(), config.ChatSavePath))
         self.cacheDir.setText(Setting.GetCachePath())
         self.waifu2xDir.setText(os.path.join(Setting.GetCachePath(), config.Waifu2xPath))
 

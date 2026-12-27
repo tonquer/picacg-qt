@@ -8,7 +8,6 @@ import struct
 import sys
 import urllib.parse
 import urllib.request
-import uuid
 from datetime import datetime, timedelta
 from urllib.parse import quote
 from curl_cffi import requests as requests2, CurlOpt, CurlHttpVersion
@@ -326,7 +325,7 @@ class ServerReq(object):
                     headers[k] = v
         proxy = self._MaskProxy(self.proxy)
         params = self.params
-        if isinstance(self, (LoginReq, RegisterReq, ForgotPasswordReq, ResetPasswordReq, ChangePasswordReq, GetNewChatLoginReq)):
+        if isinstance(self, (LoginReq, RegisterReq, ForgotPasswordReq, ResetPasswordReq, ChangePasswordReq)):
             params = {}
         else:
             params = self._MaskParams(params)
@@ -876,15 +875,6 @@ class SpeedTestPingReq(ServerReq):
         self.isParseRes = False
 
 
-# 获取聊天频道
-class GetChatReq(ServerReq):
-    def __init__(self):
-        url = config.Url + "chat"
-        method = "Get"
-        super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method),
-                                             {}, method)
-
-
 # 获取神魔推荐
 class GetCollectionsReq(ServerReq):
     def __init__(self):
@@ -899,93 +889,6 @@ class GetRandomReq(ServerReq):
         url = config.Url + "comics/random"
         method = "GET"
         super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method), {}, method)
-
-
-# 获取小程序列表
-class GetAPPsReq(ServerReq):
-    def __init__(self):
-        url = config.Url + "pica-apps"
-        method = "GET"
-        super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method), {}, method)
-        self.isParseRes = False
-
-
-# 锅贴登陆
-class LoginAPPReq(ServerReq):
-    def __init__(self, url, token):
-        url = url + "/?token=" + token
-        method = "GET"
-        super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method), {}, method)
-        self.isParseRes = False
-
-
-# 锅贴列表
-class AppInfoReq(ServerReq):
-    def __init__(self, token, page=0):
-        url = "https://post-api.wikawika.xyz"
-        url = url + "/posts?offset=" + str(page)
-        method = "GET"
-        header = {
-            "Referer": url + "/?token=" + token,
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.198 Safari/537.36",
-            "token": token,
-        }
-        super(self.__class__, self).__init__(url, header, {}, method)
-
-
-# 锅贴评论列表
-class AppCommentInfoReq(ServerReq):
-    def __init__(self, id, token="", page=0):
-        url = "https://post-api.wikawika.xyz"
-        url = url + "/posts/{}/comments?offset={}".format(id, str(page))
-        method = "GET"
-        if not token:
-            from server.server import Server
-            token = Server().token
-        header = {
-            "Referer": url + "/?token=" + token,
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.198 Safari/537.36",
-            "token": token,
-        }
-        super(self.__class__, self).__init__(url, header, {}, method)
-
-
-# 锅贴发送评论列表
-class AppSendCommentInfoReq(ServerReq):
-    def __init__(self, id, data="", token=""):
-        url = "https://post-api.wikawika.xyz"
-        url = url + "/comments"
-        method = "POST"
-        if not token:
-            from server.server import Server
-            token = Server().token
-        header = {
-            "Referer": url + "/?token=" + token,
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.198 Safari/537.36",
-            "token": token,
-            "Content-Type": "application/json",
-        }
-        data = {"content": data, "postId": id}
-        super(self.__class__, self).__init__(url, header, data, method)
-
-
-# 锅贴发送评论列表
-class AppCommentLikeReq(ServerReq):
-    def __init__(self, id, subID, token=""):
-        url = "https://post-api.wikawika.xyz"
-        url = url + "/comments/{}/like".format(subID)
-        method = "PUT"
-        if not token:
-            from server.server import Server
-            token = Server().token
-        header = {
-            "Referer": url + "/?token=" + token,
-            "user-agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.198 Safari/537.36",
-            "token": token,
-            "Content-Type": "application/json",
-        }
-        data = {"postId": id}
-        super(self.__class__, self).__init__(url, header, data, method)
 
 
 # 游戏区列表
@@ -1031,90 +934,6 @@ class SendGameCommentsReq(ServerReq):
         method = "POST"
         super(self.__class__, self).__init__(url, ToolUtil.GetHeader(url, method),
                                              {"content": content}, method)
-
-
-# 新聊天频道登录
-class GetNewChatLoginReq(ServerReq):
-    def __init__(self, user, passwd):
-        url = config.NewChatUrl + "auth/signin"
-        method = "POST"
-        header = ToolUtil.GetNewChatHeader()
-        data = {
-            "email": user,
-            "password": passwd
-        }
-        super(self.__class__, self).__init__(url, header,
-                                             data, method)
-
-
-# {"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYW1lIjoidG9ucXVlcjIiLCJpZCI6IjYwMTIyODdjNjFhYWU4MmZkMmMwZDM1NSIsImVtYWlsIjoidG9ucXVlcjIiLCJpYXQiOjE2Nzk1NDQ0MzMsImV4cCI6MTcxNTU0NDQzM30.DyFOhNnJtgfei0FzTFem66GVWrWyiPbnx7dP_IdO1Ho"}
-
-# 获取新聊天频道
-class GetNewChatReq(ServerReq):
-    def __init__(self, token):
-        url = config.NewChatUrl + "room/list"
-        method = "Get"
-        header = ToolUtil.GetNewChatHeader()
-        header["authorization"] = "Bearer " + token
-        super(self.__class__, self).__init__(url, header,
-                                             {}, method)
-        self.token = "Bearer " + token
-
-
-# {"rooms":[{"isAvailable":true,"id":"63de3c05eaa71845c0647003","title":"嗶咔公眾澡堂","description":"嗶咔公眾澡堂","minLevel":1,"minRegisterDays":2,"isPublic":true,"allowedCharacters":[],"icon":"https://live-server.bidobido.xyz/media/0pTiqgSSCrDw8bA_GTM8-.jpg"},{"isAvailable":true,"id":"63de1a77ba9358b220392bd4","title":"嗶咔高級會所","description":"嗶咔高級會所","minLevel":20,"minRegisterDays":365,"isPublic":true,"allowedCharacters":[],"icon":"https://live-server.bidobido.xyz/media/-YCNHEpt7KJQdyITWWjML.jpg"},{"isAvailable":true,"id":"63de14e8ba9358b220392bac","title":"嗶咔學習教室","description":"嗶咔學習教室","minLevel":2,"minRegisterDays":10,"isPublic":true,"allowedCharacters":[],"icon":"https://live-server.bidobido.xyz/media/01tXnwXH0NhR2SazzmHfg.jpg"}]}
-
-# 获取新聊天用户信息
-class GetNewChatProfileReq(ServerReq):
-    def __init__(self, token):
-        url = config.NewChatUrl + "user/profile"
-        method = "Get"
-        header = ToolUtil.GetNewChatHeader()
-        header["authorization"] = "Bearer " + token
-        super(self.__class__, self).__init__(url, header,
-                                             {}, method)
-
-        self.token = "Bearer " + token
-
-
-# 发送消息
-class SendNewChatMsgReq(ServerReq):
-    def __init__(self, token, roomId, msg, userMentions, replyId):
-        url = config.NewChatUrl + "message/send-message"
-        method = "POST"
-        header = ToolUtil.GetNewChatHeader()
-        header["authorization"] = "Bearer " + token
-        data = {
-            "roomId": roomId,
-            "message": msg,
-            "referenceId": str(uuid.uuid1()),
-            "userMentions": userMentions,
-        }
-        if replyId:
-            data["replyId"] = replyId
-        super(self.__class__, self).__init__(url, header,
-                                             data, method)
-        self.token = "Bearer " + token
-
-
-# 发送图片
-class SendNewChatImgMsgReq(ServerReq):
-    def __init__(self, token, roomId, msg, filePath):
-        url = config.NewChatUrl + "message/send-image"
-        method = "POST"
-        header = ToolUtil.GetNewChatHeader()
-        header.pop("content-type", None)
-
-        header["authorization"] = "Bearer " + token
-        super(self.__class__, self).__init__(url, header,
-                                             {}, method)
-        self.token = "Bearer " + token
-        self.file = {
-            "roomId": roomId,
-            "caption": msg,
-            "referenceId": str(uuid.uuid4()),
-            "userMentions": "[]",
-            "medias": filePath,
-        }
 
 
 # 获取pica号

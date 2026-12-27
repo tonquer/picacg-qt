@@ -114,9 +114,12 @@ class QtTaskBase:
             cleanFlag = self.__taskFlagId
         return TaskWaifu2x().AddConvertTaskByPathSetModel(loadPath, savePath, completeCallBack, backParam, model, cleanFlag)
 
-    def AddQImageTask(self, data, radio, toW, toH, model, callBack=None, backParam=None):
+    def AddQImageTask(self, data, radio, toW, toH, model, callBack=None, backParam=None, roundRadius=0.0):
         from task.task_qimage import TaskQImage
-        return TaskQImage().AddQImageTask(data, radio, toW, toH, model, callBack, backParam, cleanFlag=self.__taskFlagId)
+        return TaskQImage().AddQImageTask(
+            data, radio, toW, toH, model, callBack, backParam,
+            cleanFlag=self.__taskFlagId, roundRadius=roundRadius,
+        )
 
     def AddLocalTaskLoad(self, type, dir, backparam=None, callBack=None):
         from task.task_local import TaskLocal

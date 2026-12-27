@@ -10,11 +10,7 @@ if TYPE_CHECKING:
     from view.category.category_view import CategoryView
     from view.category.rank_view import RankView
 
-    from view.chat.chat_view import ChatView
-    from view.chat_new.chat_new_view import ChatNewView
-
     from view.comment.comment_view import CommentView
-    from view.comment.fried_comment_view import FriedCommentView
     from view.comment.game_comment_view import GameCommentView
     from view.comment.my_comment_view import MyCommentView
     from view.comment.sub_comment_view import SubCommentView
@@ -24,8 +20,6 @@ if TYPE_CHECKING:
     from view.download.download_all_view import DownloadAllView
     from view.download.download_dir_view import DownloadDirView
     from view.download.download_view import DownloadView
-
-    from view.fried.fried_view import FriedView
 
     from view.game.game_view import GameView
 
@@ -79,6 +73,11 @@ from tools.tool import ToolUtil
 
 
 class QtOwner(Singleton):
+    FMT_TYPE_ALL = 0        # 全部（静图：下载与超分）
+    FMT_TYPE_DOWNLOAD = 1   # 下载（静图）
+    FMT_TYPE_CONVERT = 2    # 超分（静图）
+    FMT_TYPE_ANIMATION = 3  # 动图（下载与超分）
+
     def __init__(self):
         Singleton.__init__(self)
         self._owner = None
@@ -95,10 +94,13 @@ class QtOwner(Singleton):
         self.dohIpDict = {}
         self.requestGeneration = 0
 
+        self.allFmtRule = {}
         self.downFmtRule = {}
         self.convertFmtRule = {}
+        self.aniFmtRule = {}
         self._downFmtLoaded = False
         self._convertFmtLoaded = False
+        self._aniFmtLoaded = False
         self.allSupportFmt = set()
 
         self._iconsInitialized = False
@@ -214,64 +216,123 @@ class QtOwner(Singleton):
         self.requestGeneration += 1
         return self.requestGeneration
 
-    def UpdateDownFmtRule(self):
-        from config.setting import Setting
-        self.downFmtRule = {}
-        self._downFmtLoaded = True
-        if not Setting.DownloadConvertFmt.value:
-            return
-        for v in Setting.DownloadConvertFmt.value.split(":"):
+    @staticmethod
+    def _NormalizeRuleFmt(fmt, allowWildcard=False):
+        s = str(fmt or "").strip().lower()
+        if not s:
+            return ""
+        if allowWildcard and s == "*":
+            return "*"
+        from tools.image_codec import NormalizeFormat
+        return NormalizeFormat(s) or s
+
+    @classmethod
+    def ParseConvertFmtRules(cls, raw):
+        allRule = {}
+        downRule = {}
+        convertRule = {}
+        aniRule = {}
+        if not raw:
+            return allRule, downRule, convertRule, aniRule
+        for v in str(raw).split(":"):
             v2 = v.split(",")
             if len(v2) < 3:
                 continue
             try:
-                indexType = int(v2[0])  # 0=all , 1=down, 2=convert
+                indexType = int(v2[0].strip())
             except ValueError:
                 continue
-            if indexType == 2:
+            srcFmt = cls._NormalizeRuleFmt(v2[1], allowWildcard=True)
+            dstFmt = cls._NormalizeRuleFmt(v2[2], allowWildcard=False)
+            if not srcFmt or not dstFmt or srcFmt == dstFmt:
                 continue
-            format1 = v2[1]
-            toFormat = v2[2]
-            self.downFmtRule[format1] = toFormat
+            if indexType == cls.FMT_TYPE_ALL:
+                allRule[srcFmt] = dstFmt
+            elif indexType == cls.FMT_TYPE_DOWNLOAD:
+                downRule[srcFmt] = dstFmt
+            elif indexType == cls.FMT_TYPE_CONVERT:
+                convertRule[srcFmt] = dstFmt
+            elif indexType == cls.FMT_TYPE_ANIMATION:
+                aniRule[srcFmt] = dstFmt
+        return allRule, downRule, convertRule, aniRule
 
-    def GetDownFmtRule(self, oldFmt):
-        if not self._downFmtLoaded:
-            self.UpdateDownFmtRule()
+    def _ReloadAllFmtRules(self):
+        from config.setting import Setting
+        allRule, downRule, convertRule, aniRule = self.ParseConvertFmtRules(Setting.DownloadConvertFmt.value)
+        self.allFmtRule = allRule
+        self.downFmtRule = downRule
+        self.convertFmtRule = convertRule
+        self.aniFmtRule = aniRule
+        self._downFmtLoaded = True
+        self._convertFmtLoaded = True
+        self._aniFmtLoaded = True
 
-        if oldFmt in self.downFmtRule:
-            return self.downFmtRule.get(oldFmt)
-        if "*" in self.downFmtRule:
-            return self.downFmtRule.get("*")
-        return oldFmt
+    def UpdateAllFmtRules(self):
+        self._ReloadAllFmtRules()
+
+    def UpdateDownFmtRule(self):
+        self._ReloadAllFmtRules()
 
     def UpdateConvertFmtRule(self):
-        from config.setting import Setting
-        self.convertFmtRule = {}
-        self._convertFmtLoaded = True
-        if not Setting.DownloadConvertFmt.value:
-            return
-        for v in Setting.DownloadConvertFmt.value.split(":"):
-            v2 = v.split(",")
-            if len(v2) < 3:
-                continue
-            try:
-                indexType = int(v2[0])  # 0=all , 1=down, 2=convert
-            except ValueError:
-                continue
-            if indexType == 1:
-                continue
-            format1 = v2[1]
-            toFormat = v2[2]
-            self.convertFmtRule[format1] = toFormat
+        self._ReloadAllFmtRules()
 
-    def GetConvertFmtRule(self, oldFmt):
+    def UpdateAniFmtRule(self):
+        self._ReloadAllFmtRules()
+
+    @staticmethod
+    def _ResolveStaticFmtRule(fmt, stageRule, allRule):
+        if fmt in stageRule:
+            return stageRule[fmt]
+        if fmt in allRule:
+            return allRule[fmt]
+        if "*" in stageRule:
+            return stageRule["*"]
+        if "*" in allRule:
+            return allRule["*"]
+        return fmt
+
+    def _ResolveAniFmtRule(self, fmt, stageRule=None, allRule=None):
+        if fmt in self.aniFmtRule:
+            return self.aniFmtRule[fmt]
+        if "*" in self.aniFmtRule:
+            return self.aniFmtRule["*"]
+        # 兼容未配置独立动图规则时的旧配置：仅匹配明确指定了源格式且目标为动图格式的精确规则，不匹配静图通配符 *
+        if not self.aniFmtRule:
+            aniTargets = ToolUtil.GetConvertAnimaFormats()
+            for ruleMap in (stageRule, allRule):
+                if ruleMap and fmt in ruleMap:
+                    candidate = ruleMap[fmt]
+                    if candidate in aniTargets:
+                        return candidate
+        return fmt
+
+    def GetAniFmtRule(self, oldFmt):
+        fmt = self._NormalizeRuleFmt(oldFmt, allowWildcard=False)
+        if not fmt:
+            return oldFmt
+        if not self._aniFmtLoaded:
+            self.UpdateAniFmtRule()
+        return self._ResolveAniFmtRule(fmt)
+
+    def GetDownFmtRule(self, oldFmt, isAni=False):
+        fmt = self._NormalizeRuleFmt(oldFmt, allowWildcard=False)
+        if not fmt:
+            return oldFmt
+        if not self._downFmtLoaded:
+            self.UpdateDownFmtRule()
+        if isAni:
+            return self._ResolveAniFmtRule(fmt, self.downFmtRule, self.allFmtRule)
+        return self._ResolveStaticFmtRule(fmt, self.downFmtRule, self.allFmtRule)
+
+    def GetConvertFmtRule(self, oldFmt, isAni=False):
+        fmt = self._NormalizeRuleFmt(oldFmt, allowWildcard=False)
+        if not fmt:
+            return oldFmt
         if not self._convertFmtLoaded:
             self.UpdateConvertFmtRule()
-        if oldFmt in self.convertFmtRule:
-            return self.convertFmtRule.get(oldFmt)
-        if "*" in self.convertFmtRule:
-            return self.convertFmtRule.get("*")
-        return oldFmt
+        if isAni:
+            return self._ResolveAniFmtRule(fmt, self.convertFmtRule, self.allFmtRule)
+        return self._ResolveStaticFmtRule(fmt, self.convertFmtRule, self.allFmtRule)
 
     # db不可使用
     def SetDbError(self):

@@ -7,8 +7,6 @@ class QtStrObj(QObject):
 
 
 class Str:
-    IconList = "😄😆😊😃😏😍😘😚😳😌😆😁😉😜😝😀😗😙😛😴😟😦😧😮😬😕😯😑😒😅😓😥😩😔😞😖😨😰😣😢😭😂😲😱😫😠😡😤😪😋😷😎😵👿😈😐😶😇👽💛💙💜💚💔💆💇💅👦👧👩👨👶👵👴👱👲👳👷👮👼👸😺😸😻😽😼🙀😿😹😾👹👺🙈🙉🙊💂💀🐾👄💋💧👂👀👃👅💌👤👥💬💭"
-
     obj = None
     strDict = dict()
 
@@ -79,7 +77,7 @@ class Str:
     NotFoundEps = 4001            # "未找到该章节"
     NotFoundPictureIndex = 4002   # "超过索引"
     NotFoundPicture = 4003        # "未找到该图片"
-    NotZIPFile = 4004        # "不是ZIP文件"
+    NotZIPFile = 4004        # "不是ZIP/CBZ/PDF文件"
     ErrorPath = 4005        # "错误的路径"
     NotPictureFile = 4006        # "没有发现图片文件"
     FileLock = 4007        # "文件已加密"
@@ -178,8 +176,6 @@ class Str:
     FavoriteLoading = 63   # 正在加载收藏分页
     Updated = 64           # 更新完成
     Picture = 65           # 图片
-    Sending = 66           # "正在发送"
-    OnlineNum = 67         # "在线人数"
     AlreadyLastChapter = 68  # 已经是第一章
     AlreadyNextChapter = 69  # 已经最后一章
     ChapterLoadFail = 70     # 章节加载失败
@@ -217,8 +213,6 @@ class Str:
     LastLook = 101           # 上次看到第
     Chapter = 102            # 章
     Looked = 103             # 看过
-    PressEnter = 104         # 按Enter发送消息
-    PressCtrlEnter = 105     # 按Ctrl+Enter发送消息
     DelWaifu2xConvert = 106     # 取消图片超分
     NeedResetSave = 107      # 需要重启保存
     CheckUp = 108            # 检查更新
@@ -257,7 +251,7 @@ class Str:
     ShowMin = 141     # 最小化
     DownloadAll = 143            # 批量下载
     ImportSimple = 144        # 导入单本目录
-    ImportSimpleZip = 145     # 导入单本Zip
+    ImportSimpleZip = 145     # 导入单本Zip/CBZ/PDF
     ImportSimpleDir = 146     # 批量导入单本目录
     ImportChipDir = 147       # 批量导入带章节目录
     SupportDrop = 148         # 支持批量拖拽文件夹导入
@@ -401,7 +395,7 @@ class Str:
         cls.strDict[cls.NotFoundEps] = QCoreApplication.translate("cls.obj",  "未找到该章节", None)
         cls.strDict[cls.NotFoundPictureIndex] = QCoreApplication.translate("cls.obj",  "超过索引", None)
         cls.strDict[cls.NotFoundPicture] = QCoreApplication.translate("cls.obj",  "未找到该图片", None)
-        cls.strDict[cls.NotZIPFile] = QCoreApplication.translate("cls.obj",  "不是ZIP文件", None)
+        cls.strDict[cls.NotZIPFile] = QCoreApplication.translate("cls.obj",  "不是ZIP/CBZ/PDF文件", None)
         cls.strDict[cls.ErrorPath] = QCoreApplication.translate("cls.obj",  "错误的路径", None)
         cls.strDict[cls.NotPictureFile] = QCoreApplication.translate("cls.obj",  "没有发现图片文件", None)
         cls.strDict[cls.FileLock] = QCoreApplication.translate("cls.obj",  "文件已加密", None)
@@ -491,8 +485,6 @@ class Str:
         cls.strDict[cls.FavoriteLoading] = QCoreApplication.translate("cls.obj",  "正在加载收藏分页", None)
         cls.strDict[cls.Updated] = QCoreApplication.translate("cls.obj",  "更新完成", None)
         cls.strDict[cls.Picture] = QCoreApplication.translate("cls.obj",  "图片", None)
-        cls.strDict[cls.Sending] = QCoreApplication.translate("cls.obj",  "正在发送", None)
-        cls.strDict[cls.OnlineNum] = QCoreApplication.translate("cls.obj",  "在线人数", None)
         cls.strDict[cls.AlreadyLastChapter] = QCoreApplication.translate("cls.obj",  "已经是第一章", None)
         cls.strDict[cls.AlreadyNextChapter] = QCoreApplication.translate("cls.obj",  "已经最后一章", None)
         cls.strDict[cls.ChapterLoadFail] = QCoreApplication.translate("cls.obj",  "章节加载失败", None)
@@ -529,8 +521,6 @@ class Str:
         cls.strDict[cls.LastLook] = QCoreApplication.translate("cls.obj",  "上次看到第", None)
         cls.strDict[cls.Chapter] = QCoreApplication.translate("cls.obj",  "章", None)
         cls.strDict[cls.Looked] = QCoreApplication.translate("cls.obj",  "看过", None)
-        cls.strDict[cls.PressEnter] = QCoreApplication.translate("cls.obj",  "按Enter发送消息", None)
-        cls.strDict[cls.PressCtrlEnter] = QCoreApplication.translate("cls.obj",  "按Ctrl+Enter发送消息", None)
         cls.strDict[cls.DelWaifu2xConvert] = QCoreApplication.translate("cls.obj",  "取消图片超分", None)
         cls.strDict[cls.NeedResetSave] = QCoreApplication.translate("cls.obj",  "需要重启保存", None)
         cls.strDict[cls.CheckUp] = QCoreApplication.translate("cls.obj",  "检查更新", None)
@@ -569,7 +559,7 @@ class Str:
         cls.strDict[cls.ShowMin] = QCoreApplication.translate("cls.obj", "最小化", None)
         cls.strDict[cls.DownloadAll] = QCoreApplication.translate("cls.obj", "批量下载", None)
         cls.strDict[cls.ImportSimple] = QCoreApplication.translate("cls.obj", "导入单本目录", None)
-        cls.strDict[cls.ImportSimpleZip] = QCoreApplication.translate("cls.obj", "导入单本Zip", None)
+        cls.strDict[cls.ImportSimpleZip] = QCoreApplication.translate("cls.obj", "导入单本Zip/CBZ/PDF", None)
         cls.strDict[cls.ImportSimpleDir] = QCoreApplication.translate("cls.obj", "批量导入单本目录", None)
         cls.strDict[cls.ImportChipDir] = QCoreApplication.translate("cls.obj", "批量导入带章节目录", None)
         cls.strDict[cls.SupportDrop] = QCoreApplication.translate("cls.obj", "支持批量拖拽文件夹导入", None)

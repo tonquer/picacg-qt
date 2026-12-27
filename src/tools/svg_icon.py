@@ -172,19 +172,6 @@ _SVG_PATHS: dict[str, str] = {
         'fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>'
         '<path d="M8 8.5h8M8 12h5" fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round"/>'
     ),
-    # 聊天室（PicACG）
-    "chat": (
-        '<path d="M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8l-4 3V6z" '
-        'fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>'
-        '<path d="M16 9h2a2 2 0 0 1 2 2v7l-3-2.2H11a2 2 0 0 1-2-2V13" '
-        'fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>'
-    ),
-    # 锅贴（PicACG）
-    "fried": (
-        '<path d="M12.5 3c.5 3-1.5 4.8-1.5 7.2 0 1.4 1 2.6 2.3 2.6 1.5 0 2.5-1.3 2.2-3 2.1 1.6 3.5 4 3.5 6.4 '
-        '0 3.5-2.8 5.8-7 5.8-4 0-7-2.6-7-6.5 0-3.4 2.2-6.5 5-8.5.8-.6 1.8-2.3 2.5-4z" '
-        'fill="none" stroke="{color}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>'
-    ),
     # 点赞爱心（PicACG BookInfoView starButton）
     "heart": (
         '<path d="M12 20.5s-7-4.5-8.8-9.2C2 8.1 4.1 4.5 7.6 4.5c2 0 3.6 1.1 4.4 2.6.8-1.5 2.4-2.6 4.4-2.6 '

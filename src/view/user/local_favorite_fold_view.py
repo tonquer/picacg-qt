@@ -2,6 +2,7 @@ from PySide6.QtCore import Signal, QSize, Qt
 from PySide6.QtWidgets import QWidget, QListWidgetItem, QHBoxLayout, QLineEdit, QPushButton, QLabel
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 from interface.ui_favorite_fold import Ui_FavoriteFold
 from qt_owner import QtOwner
 from task.qt_task import QtTaskBase
@@ -74,6 +75,7 @@ class LocalFavoriteFoldView(BaseMaskDialog, Ui_FavoriteFold, QtTaskBase):
         BaseMaskDialog.__init__(self, parent)
         QtTaskBase.__init__(self)
         self.setupUi(self.widget)
+        InstallSmoothScroll(self.listWidget, vertical=True)
         self.widget.setMinimumSize(420, 460)
         self.widget.setMaximumWidth(500)
         _, _, divider = self.BuildDialogHeader("")

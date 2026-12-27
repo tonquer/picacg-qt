@@ -160,16 +160,6 @@ class ToolUtil(object):
         return header
 
     @staticmethod
-    def GetNewChatHeader():
-        header = {
-            "user-agent": "Dart/2.19 (dart:io)",
-            "accept-encoding": "gzip",
-            "api-version": "1.0.3",
-            "content-type": "application/json; charset=UTF-8",
-        }
-        return header
-
-    @staticmethod
     def __ConFromNative(datas):
         # 以下是IDA PRO反编译的混淆代码
         key = ""
@@ -752,41 +742,46 @@ class ToolUtil(object):
     @staticmethod
     def SaveConvertPicture(data, path, format, isAni=False, rawFormat=""):
         from qt_owner import QtOwner
+        from tools.image_codec import NormalizeFormat
         if path and data:
-            newFormat = QtOwner().GetConvertFmtRule(rawFormat or format)
+            normFormat = NormalizeFormat(format) or format
+            normRaw = NormalizeFormat(rawFormat) if rawFormat else normFormat
+            newFormat = QtOwner().GetConvertFmtRule(normRaw, isAni=isAni)
             if isAni and newFormat not in ToolUtil.GetConvertAnimaFormats():
-                newFormat = format
+                newFormat = normFormat
 
-            if newFormat != format and newFormat in ToolUtil.AllFormatStr:
+            if newFormat != normFormat and newFormat in ToolUtil.AllFormatStr:
                 isSuc, newData = ToolUtil.ConvertPicture(data, newFormat, isAni)
                 path = ToolUtil._StripKnownPictureExt(path)
                 if isSuc:
                     path = ToolUtil.GetPictureName(path, newFormat)
                 else:
-                    path = ToolUtil.GetPictureName(path, format)
+                    path = ToolUtil.GetPictureName(path, normFormat)
             else:
                 newData = data
-                path = ToolUtil.GetPictureName(path, format)
+                path = ToolUtil.GetPictureName(path, normFormat)
             ToolUtil._AtomicWriteBytes(path, newData)
 
     @staticmethod
     def SaveDownloadPicture(data, path, format, isAni=False):
         from qt_owner import QtOwner
+        from tools.image_codec import NormalizeFormat
         if path and data:
-            newFormat = QtOwner().GetDownFmtRule(format)
+            normFormat = NormalizeFormat(format) or format
+            newFormat = QtOwner().GetDownFmtRule(normFormat, isAni=isAni)
             if isAni and newFormat not in ToolUtil.GetConvertAnimaFormats():
-                newFormat = format
+                newFormat = normFormat
 
-            if newFormat != format and newFormat in ToolUtil.AllFormatStr:
+            if newFormat != normFormat and newFormat in ToolUtil.AllFormatStr:
                 isSuc, newData = ToolUtil.ConvertPicture(data, newFormat, isAni)
                 path = ToolUtil._StripKnownPictureExt(path)
                 if isSuc:
                     path = ToolUtil.GetPictureName(path, newFormat)
                 else:
-                    path = ToolUtil.GetPictureName(path, format)
+                    path = ToolUtil.GetPictureName(path, normFormat)
             else:
                 newData = data
-                path = ToolUtil.GetPictureName(path, format)
+                path = ToolUtil.GetPictureName(path, normFormat)
             ToolUtil._AtomicWriteBytes(path, newData)
 
     @staticmethod
@@ -903,20 +898,6 @@ class ToolUtil(object):
             return "{}/{}.jpg".format(direction, a)
         else:
             return path
-
-    @staticmethod
-    def SaveFile(data, filePath):
-        if not data:
-            return
-        if not filePath:
-            return
-
-        try:
-            ToolUtil._AtomicWriteBytes(filePath, data)
-            Log.Debug("add chat cache, cachePath:{}".format(filePath))
-
-        except Exception as es:
-            Log.Error(es)
 
     @staticmethod
     def GetComicInfoXml(epsId, picNum, bookInfo):

@@ -26,6 +26,7 @@ class QtQImageTask(object):
         self.toH = 0
         self.toW = 0
         self.model = 0
+        self.roundRadius = 0.0
 
 
 class TaskQImage(TaskBase):
@@ -81,13 +82,18 @@ class TaskQImage(TaskBase):
                     else:
                         newQ = q
                     newQ.setDevicePixelRatio(info.radio)
+                    if info.roundRadius > 0 and info.toW > 0 and info.toH > 0:
+                        from component.list.comic_item_delegate import BakeRoundedCoverImage
+                        baked, _, _, _, _ = BakeRoundedCoverImage(newQ, info.toW, info.toH, info.roundRadius)
+                        if baked is not None and not baked.isNull():
+                            newQ = baked
             except Exception as es:
                 Log.Error(es)
             finally:
                 info.data = b""
                 self.taskObj.imageBack.emit(taskId, newQ)
 
-    def AddQImageTask(self, data, radio, toW, toH, model, callBack=None, backParam=None, cleanFlag=None):
+    def AddQImageTask(self, data, radio, toW, toH, model, callBack=None, backParam=None, cleanFlag=None, roundRadius=0.0):
         info = QtQImageTask(0)
         info.callBack = callBack
         info.backParam = backParam
@@ -96,6 +102,7 @@ class TaskQImage(TaskBase):
         info.toW = toW
         info.toH = toH
         info.model = model
+        info.roundRadius = roundRadius
 
         taskId = self._RegisterTask(info, cleanFlag)
         self._inQueue.put(taskId)

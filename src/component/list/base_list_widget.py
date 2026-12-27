@@ -1,9 +1,9 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QListWidget, QAbstractItemView, QScroller, QScrollerProperties
+from PySide6.QtWidgets import QListWidget, QAbstractItemView
 
 from component.scroll.smooth_scroll_bar import SmoothScrollBar
-from config.setting import Setting
+from component.scroll.touch_scroll import HandleWheelScroll, InstallTouchScroll, StopTouchScroll
 from qt_owner import QtOwner
 from task.qt_task import QtTaskBase
 from tools.str import Str
@@ -22,22 +22,11 @@ class BaseListWidget(QListWidget, QtTaskBase):
         self.LikeBack = None
         self.KillBack = None
         self.parentId = -1
-        self.vScrollBar = None
-        if Setting.IsGrabGesture.value:
-            QScroller.grabGesture(self, QScroller.LeftMouseButtonGesture)
-            propertiesOne = QScroller.scroller(self).scrollerProperties()
-            # print(propertiesOne.scrollMetric(propertiesOne.MousePressEventDelay))
-            propertiesOne.setScrollMetric(QScrollerProperties.MousePressEventDelay, 1)
-            propertiesOne.setScrollMetric(QScrollerProperties.VerticalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            propertiesOne.setScrollMetric(QScrollerProperties.HorizontalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            propertiesOne.setScrollMetric(QScrollerProperties.AcceleratingFlickMaximumTime , 0)
-            QScroller.scroller(self).setScrollerProperties(propertiesOne)
-            self.verticalScrollBar().valueChanged.connect(self.ValueChange)
-        else:
-            self.vScrollBar = SmoothScrollBar()
-            self.vScrollBar.setOrientation(Qt.Vertical)
-            self.setVerticalScrollBar(self.vScrollBar)
-            self.vScrollBar.MoveEvent.connect(self.OnActionTriggered)
+        self.vScrollBar = SmoothScrollBar()
+        self.vScrollBar.setOrientation(Qt.Vertical)
+        self.setVerticalScrollBar(self.vScrollBar)
+        self.vScrollBar.MoveEvent.connect(self.OnActionTriggered)
+        InstallTouchScroll(self, [self.vScrollBar], onTouchSettled=self._OnTouchSettled)
 
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.verticalScrollBar().setSingleStep(30)
@@ -62,11 +51,15 @@ class BaseListWidget(QListWidget, QtTaskBase):
     #     print(e)
     #     return QListWidget.event(self, e)
 
+    def _OnTouchSettled(self):
+        sb = self.verticalScrollBar()
+        if sb is not None and sb.maximum() > 0:
+            self.ValueChange(sb.value())
+
     def ClearWheelEvent(self):
         if self.vScrollBar:
             self.vScrollBar.Stop()
-        if QScroller.hasScroller(self):
-            QScroller.scroller(self).stop()
+        StopTouchScroll(self)
 
     def hideEvent(self, event):
         self.ClearWheelEvent()
@@ -89,16 +82,9 @@ class BaseListWidget(QListWidget, QtTaskBase):
     def wheelEvent(self, arg__1) -> None:
         if not self.wheelStatus:
             return
-        if Setting.IsGrabGesture.value:
-            return QListWidget.wheelEvent(self, arg__1)
-            # self.verticalScrollBar().setValue(-arg__1.angleDelta().y())
-            # return
-
         if self.vScrollBar:
-            self.vScrollBar.ScrollValue(-arg__1.angleDelta().y())
+            HandleWheelScroll(arg__1, self.vScrollBar, area=self, orientation=Qt.Orientation.Vertical)
         else:
-            # print(self.verticalScrollMode())
-            # print(self.verticalScrollBar().singleStep())
             return QListWidget.wheelEvent(self, arg__1)
 
     def OnActionTriggered(self):

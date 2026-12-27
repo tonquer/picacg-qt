@@ -55,7 +55,9 @@ class LocalReadEpsView(QWidget, Ui_LocalEps, QtTaskBase):
                 if self.showWaifu2x.isChecked():
                     continue
 
-            if v.isZipFile:
+            if v.isPdfFile:
+                categroup.append("pdf")
+            elif v.isZipFile:
                 categroup.append("zip")
             self.bookList.AddBookByLocal(v, "".join(categroup))
         pass

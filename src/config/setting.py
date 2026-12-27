@@ -132,7 +132,6 @@ class Setting:
     IsHttpProxy = SettingValue("ProxySetting", 0, False, ["", "Http", "Sock5", "system"])
     HttpProxy = SettingValue("ProxySetting", "", False)
     Sock5Proxy = SettingValue("ProxySetting", "", False)
-    ChatProxy = SettingValue("ProxySetting", 0, False)
     PreferCDNIP = SettingValue("ProxySetting", "104.18.227.172", False)
     PreferCDNList = SettingValue("ProxySetting", "104.18.227.172,104.16.16.230,104.16.108.62,104.24.169.89,104.19.229.139,104.21.73.214", False)
     IsUseHttps = SettingValue("ProxySetting", 1, False)
@@ -170,7 +169,7 @@ class Setting:
     IsOpenDiskCache = SettingValue("DownloadSetting", 0, False)
     DiskCacheSize = SettingValue("DownloadSetting", 10240, False)
     DiskCacheDay = SettingValue("DownloadSetting", 30, False)
-    DownloadConvertFmt = SettingValue("DownloadSetting", "", False)
+    DownloadConvertFmt = SettingValue("DownloadSetting", "3,gif,webp", False)
 
     # 超分设置
     Waifu2xModelPath = SettingValue("Waifu2xSetting", "", False)
@@ -236,13 +235,11 @@ class Setting:
     # Other
     UserId = SettingValue("Other", "", False)
     Password = SettingValue("Other", "", False)
-    ChatSendAction = SettingValue("Other", 0, False, ["CtrlEnter", "Enter"])
     ScreenIndex = SettingValue("Other", 0, False)
     AutoLogin = SettingValue("Other", 0, False)
     AutoSign = SettingValue("Other", 1, False)
     SavePassword = SettingValue("Other", 1, False)
     IsShowCmd = SettingValue("Other", 0, False)
-    IsGrabGesture = SettingValue("Other", 0, True)
     IsShowProxy5 = SettingValue("Other", 0, False)
     IsPreUpdate = SettingValue("Other", 0, False)
     SaveCacheAddress = SettingValue("Other", "104.21.91.145", False)

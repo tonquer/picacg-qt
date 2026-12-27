@@ -34,6 +34,18 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         self.reupdateBookIds = set()
         self.allFavoriteIds = dict()
         self.maxSortId = 0
+        self._syncSeq = 0
+        self._syncMode = "full"
+        self._syncReprobed = False
+        self._syncOrderedIds = []
+        self._syncSeenIds = set()
+        self._syncRemoteTotal = None
+        self._syncExpectedTotal = None
+        self._appendNewIds = []
+        self._appendSeenIds = set()
+        self._syncedRemoteTotal = None
+        self._syncedLocalCount = None
+        self._pageLimit = 20
         self.bookList.isFavorite = True
         self.bookList.isDelMenu = True
         self.bookList.LoadCallBack = self.LoadNextPage
@@ -86,6 +98,8 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         self.SetLocal(Setting.IsOpenLocalFavorite.value)
         if isLocal:
             self.InitFavorite()
+        else:
+            self._syncSeq += 1
 
     def SetLocal(self, isLocal):
         self.isLocal = isLocal
@@ -108,7 +122,17 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         self.spinBox.setValue(self.bookList.page)
         self.bookList.UpdateState()
 
+    def _ResetSyncBuffers(self):
+        self._syncOrderedIds = []
+        self._syncSeenIds = set()
+        self._syncRemoteTotal = None
+        self._syncExpectedTotal = None
+        self._appendNewIds = []
+        self._appendSeenIds = set()
+        self._syncReprobed = False
+
     def InitFavorite(self):
+        self._syncSeq += 1
         if not QtOwner().IsCanUseDb():
             self.SetLocal(False)
             # self.localWidget.setVisible(False)
@@ -118,19 +142,56 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             return
 
         self.SetLocal(True)
-        self.AddSqlTask("book", "", SqlServer.TaskTypeSelectFavorite, self.LoadAllFavoriteBack)
+        self.resetCnt = 5
+        self.reupdateBookIds.clear()
+        self._ResetSyncBuffers()
+        self.AddSqlTask("book", "", SqlServer.TaskTypeSelectFavorite, self.LoadAllFavoriteBack, self._syncSeq)
         return
 
-    def LoadAllFavoriteBack(self, data):
-        if not data and not QtOwner().IsCanUseDb():
+    def LoadAllFavoriteBack(self, data, syncSeq=None):
+        if syncSeq is not None and syncSeq != self._syncSeq:
             return
-        for _id, sordId in data:
-            self.allFavoriteIds[_id] = sordId
-        if self.allFavoriteIds:
-            self.maxSortId = max(self.allFavoriteIds.values()) + 1
+        if data is None:
+            return
+        if isinstance(data, dict):
+            rows = data.get("items") or []
+            meta = data.get("meta")
+        else:
+            rows = data
+            meta = None
+        if not rows and not QtOwner().IsCanUseDb():
+            return
+        self.allFavoriteIds.clear()
+        for _id, sortId in rows:
+            self.allFavoriteIds[_id] = sortId
+        self.maxSortId = max(self.allFavoriteIds.values()) if self.allFavoriteIds else 0
+        if meta is not None:
+            self._syncedRemoteTotal, self._syncedLocalCount = int(meta[0]), int(meta[1])
+        else:
+            self._syncedRemoteTotal = None
+            self._syncedLocalCount = None
         self.UpdatePageNum()
-        self.LoadPage(1)
+        if self.allFavoriteIds:
+            expectedTotal = self._GetExpectedRemoteTotal()
+            self._syncExpectedTotal = expectedTotal
+            self._syncMode = "probe"
+            self._syncReprobed = False
+            probePage = max(1, (expectedTotal - 1) // self._pageLimit + 1)
+            self.LoadPage(probePage, self._syncSeq)
+        else:
+            self._syncMode = "full"
+            self.LoadPage(1, self._syncSeq)
         return
+
+    def _GetSyncMetaTuple(self):
+        if self._syncedRemoteTotal is None:
+            return None
+        return (self._syncedRemoteTotal, self._syncedLocalCount)
+
+    def _GetExpectedRemoteTotal(self):
+        if self._syncedRemoteTotal is not None and self._syncedLocalCount == len(self.allFavoriteIds):
+            return self._syncedRemoteTotal
+        return len(self.allFavoriteIds)
 
     def UpdateSortId(self, bookId):
         self.maxSortId += 1
@@ -161,11 +222,17 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             info = BookMgr().GetBook(bookId)
             if info:
                 info.isFavourite = False
-            if self.isLocal:
-                stmt = SqlStatement("delete from favorite where id=? and user=?", (bookId, Setting.UserId.value))
-                self.AddSqlTask("book", stmt, SqlServer.TaskTypeSql)
             if bookId in self.allFavoriteIds:
                 self.allFavoriteIds.pop(bookId)
+                if self._syncedRemoteTotal is not None:
+                    self._syncedRemoteTotal = max(0, self._syncedRemoteTotal - 1)
+                    self._syncedLocalCount = len(self.allFavoriteIds)
+            if self.isLocal:
+                payload = {
+                    "delete_ids": [bookId],
+                    "sync_meta": self._GetSyncMetaTuple(),
+                }
+                self.AddSqlTask("book", payload, SqlServer.TaskTypeUpdateFavorite)
             self.bookList.DelBookID(bookId)
             # self.RefreshDataFocus()
 
@@ -174,8 +241,15 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             sortId = self.allFavoriteIds[bookId]
         else:
             sortId = self.UpdateSortId(bookId)
+            if self._syncedRemoteTotal is not None:
+                self._syncedRemoteTotal += 1
+                self._syncedLocalCount = len(self.allFavoriteIds)
         if self.isLocal:
-            self.AddSqlTask("book", [(bookId, sortId)], SqlServer.TaskTypeUpdateFavorite)
+            payload = {
+                "rows": [(bookId, sortId)],
+                "sync_meta": self._GetSyncMetaTuple(),
+            }
+            self.AddSqlTask("book", payload, SqlServer.TaskTypeUpdateFavorite)
 
     def LoadNextPage(self):
         if self.bookList.page >= self.bookList.pages:
@@ -183,13 +257,73 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             return
         self.RefreshData(self.bookList.page + 1)
 
-    def LoadPage(self, page):
+    def LoadPage(self, page, syncSeq=None):
         if not Setting.UserId.value:
+            return
+        if syncSeq is None:
+            syncSeq = self._syncSeq
+        elif syncSeq != self._syncSeq:
             return
         Log.Info("load favorite page:{}".format(page))
         self.SetTipText(Str.GetStr(Str.Update)+f":{page}")
-        self.AddHttpTask(req.FavoritesReq(page, "da"), self.UpdatePagesBack, page)
+        self.AddHttpTask(req.FavoritesReq(page, "da"), self.UpdatePagesBack, (page, syncSeq))
         # QtOwner().ShowLoading()
+
+    def _GetLocalTailIds(self, count):
+        if count <= 0:
+            return []
+        return [
+            bookId for bookId, _ in sorted(
+                self.allFavoriteIds.items(),
+                key=lambda item: item[1],
+                reverse=True,
+            )[:count]
+        ]
+
+    def _StartFullSync(self, syncSeq, firstPageIds=None, total=None, pages=None):
+        self._syncMode = "full"
+        self._syncOrderedIds = []
+        self._syncSeenIds = set()
+        self._appendNewIds = []
+        self._appendSeenIds = set()
+        self._syncRemoteTotal = None
+        if firstPageIds is not None:
+            self._syncRemoteTotal = total
+            for bookId in firstPageIds:
+                if bookId not in self._syncSeenIds:
+                    self._syncSeenIds.add(bookId)
+                    self._syncOrderedIds.append(bookId)
+            self.SetTipText(Str.GetStr(Str.FavoriteLoading) + "{}/{}".format(1, pages))
+            if pages > 1:
+                self.LoadPage(2, syncSeq)
+            else:
+                self.LoadPageComplete(True)
+            return
+        self.LoadPage(1, syncSeq)
+
+    def _CompleteAppendSync(self, remoteTotal):
+        self.SetLocal(True)
+        self.SetTipText(Str.GetStr(Str.Updated))
+        addedRows = []
+        for bookId in self._appendNewIds:
+            sortId = self.UpdateSortId(bookId)
+            addedRows.append((bookId, sortId))
+        totalCount = len(self.allFavoriteIds)
+        self._syncedRemoteTotal = remoteTotal
+        self._syncedLocalCount = totalCount
+        payload = {
+            "rows": addedRows,
+            "delete_ids": [],
+            "sync_meta": (remoteTotal, totalCount),
+        }
+        self.AddSqlTask("book", payload, SqlServer.TaskTypeUpdateFavorite)
+        Log.Info(
+            "favorite sync incremental append complete: local={}, remote_total={}, added={}".format(
+                totalCount, remoteTotal, len(addedRows)
+            )
+        )
+        self.UpdatePageNum()
+        self._ResetSyncBuffers()
 
     def SetTipText(self, str):
         self.msgLabel.setProperty("role", "danger")
@@ -293,50 +427,151 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
             self.spinBox.setEnabled(True)
             self.jumpButton.setEnabled(True)
 
-    def UpdatePagesBack(self, raw, page):
+    def UpdatePagesBack(self, raw, backParam):
+        if isinstance(backParam, tuple):
+            reqPage, syncSeq = backParam
+        else:
+            reqPage, syncSeq = backParam, self._syncSeq
+        if syncSeq != self._syncSeq:
+            return
+
         loadPage = 0
         try:
+            if raw.get("st", Status.Ok) != Status.Ok:
+                raise RuntimeError("favorite sync failed: {}".format(raw.get("st")))
             data = raw["data"]
             data = json.loads(data)
             info = data.get("data", {}).get("comics", {})
-            total = info["total"]
-            page = info["page"]
-            pages = info["pages"]
-            bookIds = []
+            total = int(info["total"])
+            page = int(info["page"])
+            pages = int(info["pages"])
+            limit = max(1, int(info.get("limit") or self._pageLimit or 20))
+            self._pageLimit = limit
+            pageBookIds = [bookInfo.get("_id") for bookInfo in info.get("docs", []) if bookInfo.get("_id")]
+            uniquePageIds = list(dict.fromkeys(pageBookIds))
 
-            # 判断一下 如果数量相等，并且这一页的数据全有，则不再做更新数据
-            isContinue = False
-            updateDict = {}
-            maxSortId = self.maxSortId
-            for bookInfo in info.get("docs", []):
-                bookId = bookInfo.get("_id")
-                self.reupdateBookIds.add(bookId)
-                maxSortId += 1
-                updateDict[bookId] = maxSortId
-                bookIds.append((bookId, maxSortId))
-                if bookId not in self.allFavoriteIds:
-                    isContinue = True
+            if self._syncMode == "probe":
+                expectedTotal = (
+                    self._syncExpectedTotal
+                    if self._syncExpectedTotal is not None
+                    else self._GetExpectedRemoteTotal()
+                )
+                if total == 0:
+                    if not self.allFavoriteIds:
+                        self.LoadPageComplete(False)
+                    else:
+                        self._syncOrderedIds = []
+                        self._syncRemoteTotal = 0
+                        self.LoadPageComplete(True)
+                    return
 
-            #
-            if page == 1 and isContinue == False and len(self.allFavoriteIds) == total:
-                self.LoadPageComplete(False)
+                expectedLastPage = max(1, (expectedTotal - 1) // limit + 1) if expectedTotal > 0 else 1
+                if not self._syncReprobed and expectedLastPage != reqPage:
+                    self._syncReprobed = True
+                    self.LoadPage(expectedLastPage, syncSeq)
+                    return
+
+                # 情况 1：总数一致且仍在最后一页，校验末尾页集合与本地最新 N 条一致即直接跳过
+                if total == expectedTotal and page == pages and uniquePageIds:
+                    localTailIds = self._GetLocalTailIds(len(uniquePageIds))
+                    if set(localTailIds) == set(uniquePageIds):
+                        Log.Info(
+                            "favorite sync skipped on last page {}: local={}, expected_total={}, remote_total={}".format(
+                                page, len(self.allFavoriteIds), expectedTotal, total
+                            )
+                        )
+                        self.LoadPageComplete(False)
+                        return
+
+                # 情况 2：总数增加且当前页仍处于合法范围内，尝试只增量追加尾部新增页
+                if total > expectedTotal and page <= pages and uniquePageIds:
+                    splitIdx = 0
+                    while splitIdx < len(uniquePageIds) and uniquePageIds[splitIdx] in self.allFavoriteIds:
+                        splitIdx += 1
+                    existingPrefix = uniquePageIds[:splitIdx]
+                    newSuffix = uniquePageIds[splitIdx:]
+                    if (
+                        splitIdx > 0
+                        and all(bid not in self.allFavoriteIds for bid in newSuffix)
+                        and set(self._GetLocalTailIds(splitIdx)) == set(existingPrefix)
+                    ):
+                        self._syncRemoteTotal = total
+                        self._appendNewIds = list(newSuffix)
+                        self._appendSeenIds = set(newSuffix)
+                        if pages > page:
+                            self._syncMode = "append"
+                            self.SetTipText(Str.GetStr(Str.FavoriteLoading) + "{}/{}".format(page, pages))
+                            self.LoadPage(page + 1, syncSeq)
+                            return
+                        if len(self._appendNewIds) == total - expectedTotal:
+                            self._CompleteAppendSync(total)
+                            return
+
+                Log.Info(
+                    "favorite sync fallback to full from page {}: local={}, expected_total={}, remote_total={}, pages={}".format(
+                        page, len(self.allFavoriteIds), expectedTotal, total, pages
+                    )
+                )
+                if page == 1:
+                    self._StartFullSync(syncSeq, firstPageIds=uniquePageIds, total=total, pages=pages)
+                else:
+                    self._StartFullSync(syncSeq)
                 return
-            self.maxSortId = maxSortId
-            self.allFavoriteIds.update(updateDict)
-            self.AddSqlTask("book", bookIds, SqlServer.TaskTypeUpdateFavorite)
+
+            if self._syncMode == "append":
+                expectedTotal = (
+                    self._syncExpectedTotal
+                    if self._syncExpectedTotal is not None
+                    else self._GetExpectedRemoteTotal()
+                )
+                remoteTotal = self._syncRemoteTotal if self._syncRemoteTotal is not None else total
+                if any(bid in self.allFavoriteIds for bid in uniquePageIds):
+                    Log.Info(
+                        "favorite sync append overlap on page {}, fallback to full".format(page)
+                    )
+                    self._StartFullSync(syncSeq)
+                    return
+                for bookId in uniquePageIds:
+                    if bookId not in self._appendSeenIds:
+                        self._appendSeenIds.add(bookId)
+                        self._appendNewIds.append(bookId)
+                self.SetTipText(Str.GetStr(Str.FavoriteLoading) + "{}/{}".format(page, pages))
+                if pages > page:
+                    self.LoadPage(page + 1, syncSeq)
+                    return
+                if len(self._appendNewIds) == remoteTotal - expectedTotal:
+                    self._CompleteAppendSync(remoteTotal)
+                else:
+                    Log.Info(
+                        "favorite sync append delta mismatch: added={}, expected_delta={}, fallback to full".format(
+                            len(self._appendNewIds), remoteTotal - expectedTotal
+                        )
+                    )
+                    self._StartFullSync(syncSeq)
+                return
+
+            # full 模式：按 da（旧到新）完整扫描第 1..pages 页
+            if page == 1 or self._syncRemoteTotal is None:
+                self._syncRemoteTotal = total
+            for bookId in pageBookIds:
+                if bookId not in self._syncSeenIds:
+                    self._syncSeenIds.add(bookId)
+                    self._syncOrderedIds.append(bookId)
+
             if pages > page:
                 loadPage = page + 1
             self.SetTipText(Str.GetStr(Str.FavoriteLoading) + "{}/{}".format(page, pages))
         except Exception as es:
             Log.Error(es)
-            loadPage = page
+            loadPage = reqPage
             self.resetCnt -= 1
         if self.resetCnt <= 0:
+            self._ResetSyncBuffers()
             self.SetTipText(Str.GetStr(Str.Error))
             self.SetLocal(False)
         else:
             if loadPage > 0:
-                self.LoadPage(loadPage)
+                self.LoadPage(loadPage, syncSeq)
             else:
                 self.LoadPageComplete()
 
@@ -344,8 +579,34 @@ class FavoriteView(QtWidgets.QWidget, Ui_Favorite, QtTaskBase):
         self.SetLocal(True)
         self.SetTipText(Str.GetStr(Str.Updated))
         if isUpdate:
-            delBookIds = set(self.allFavoriteIds.keys()) - self.reupdateBookIds
-            for bookId in delBookIds:
-                self.allFavoriteIds.pop(bookId)
-                stmt = SqlStatement("delete from favorite where id=? and user=?", (bookId, Setting.UserId.value))
-                self.AddSqlTask("book", stmt, SqlServer.TaskTypeSql)
+            oldFavoriteIds = dict(self.allFavoriteIds)
+            totalCount = len(self._syncOrderedIds)
+            newFavoriteIds = {}
+            changedRows = []
+            for idx, bookId in enumerate(self._syncOrderedIds):
+                sortId = idx + 1
+                newFavoriteIds[bookId] = sortId
+                if oldFavoriteIds.get(bookId) != sortId:
+                    changedRows.append((bookId, sortId))
+
+            delBookIds = list(set(oldFavoriteIds.keys()) - set(newFavoriteIds.keys()))
+            self.allFavoriteIds = newFavoriteIds
+            self.maxSortId = totalCount
+            self.reupdateBookIds = set(newFavoriteIds.keys())
+            remoteTotal = self._syncRemoteTotal if self._syncRemoteTotal is not None else totalCount
+            self._syncedRemoteTotal = remoteTotal
+            self._syncedLocalCount = totalCount
+
+            payload = {
+                "rows": changedRows,
+                "delete_ids": delBookIds,
+                "sync_meta": (remoteTotal, totalCount),
+            }
+            self.AddSqlTask("book", payload, SqlServer.TaskTypeUpdateFavorite)
+            Log.Info(
+                "favorite sync complete: local={}, remote_total={}, changed={}, deleted={}".format(
+                    totalCount, remoteTotal, len(changedRows), len(delBookIds)
+                )
+            )
+            self.UpdatePageNum()
+        self._ResetSyncBuffers()

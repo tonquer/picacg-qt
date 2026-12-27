@@ -327,32 +327,6 @@ class Ui_Navigation(object):
 
         self.verticalLayout_3.addWidget(self.rankButton)
 
-        self.chatButton = QToolButton(self.scrollAreaWidgetContents)
-        self.buttonGroup.addButton(self.chatButton)
-        self.chatButton.setObjectName(u"chatButton")
-        sizePolicy2.setHeightForWidth(self.chatButton.sizePolicy().hasHeightForWidth())
-        self.chatButton.setSizePolicy(sizePolicy2)
-        self.chatButton.setMinimumSize(QSize(0, 40))
-        self.chatButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.chatButton.setIconSize(QSize(18, 18))
-        self.chatButton.setCheckable(True)
-        self.chatButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-
-        self.verticalLayout_3.addWidget(self.chatButton)
-
-        self.chatNewButton = QToolButton(self.scrollAreaWidgetContents)
-        self.buttonGroup.addButton(self.chatNewButton)
-        self.chatNewButton.setObjectName(u"chatNewButton")
-        sizePolicy2.setHeightForWidth(self.chatNewButton.sizePolicy().hasHeightForWidth())
-        self.chatNewButton.setSizePolicy(sizePolicy2)
-        self.chatNewButton.setMinimumSize(QSize(0, 40))
-        self.chatNewButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.chatNewButton.setIconSize(QSize(18, 18))
-        self.chatNewButton.setCheckable(True)
-        self.chatNewButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-
-        self.verticalLayout_3.addWidget(self.chatNewButton)
-
         self.gameButton = QToolButton(self.scrollAreaWidgetContents)
         self.buttonGroup.addButton(self.gameButton)
         self.gameButton.setObjectName(u"gameButton")
@@ -365,19 +339,6 @@ class Ui_Navigation(object):
         self.gameButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
 
         self.verticalLayout_3.addWidget(self.gameButton)
-
-        self.friedButton = QToolButton(self.scrollAreaWidgetContents)
-        self.buttonGroup.addButton(self.friedButton)
-        self.friedButton.setObjectName(u"friedButton")
-        sizePolicy2.setHeightForWidth(self.friedButton.sizePolicy().hasHeightForWidth())
-        self.friedButton.setSizePolicy(sizePolicy2)
-        self.friedButton.setMinimumSize(QSize(0, 40))
-        self.friedButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.friedButton.setIconSize(QSize(18, 18))
-        self.friedButton.setCheckable(True)
-        self.friedButton.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-
-        self.verticalLayout_3.addWidget(self.friedButton)
 
         self.line_2 = QFrame(self.scrollAreaWidgetContents)
         self.line_2.setObjectName(u"line_2")
@@ -529,10 +490,7 @@ class Ui_Navigation(object):
         self.msgButton.setText(QCoreApplication.translate("Navigation", u"\u7559\u8a00\u677f", None))
         self.categoryButton.setText(QCoreApplication.translate("Navigation", u"\u5206\u7c7b", None))
         self.rankButton.setText(QCoreApplication.translate("Navigation", u"\u6392\u884c\u699c", None))
-        self.chatButton.setText(QCoreApplication.translate("Navigation", u"\u804a\u5929\u5ba4", None))
-        self.chatNewButton.setText(QCoreApplication.translate("Navigation", u"\u65b0\u804a\u5929\u5ba4", None))
         self.gameButton.setText(QCoreApplication.translate("Navigation", u"\u6e38\u620f\u533a", None))
-        self.friedButton.setText(QCoreApplication.translate("Navigation", u"\u9505\u8d34", None))
         self.label_3.setText(QCoreApplication.translate("Navigation", u"\u5176\u4ed6", None))
         self.downloadButton.setText(QCoreApplication.translate("Navigation", u"\u4e0b\u8f7d", None))
         self.nasButton.setText(QCoreApplication.translate("Navigation", u"\u7f51\u7edc\u5b58\u50a8", None))

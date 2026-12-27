@@ -1,11 +1,7 @@
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QListWidget, QAbstractItemView
 
 from component.list.base_list_widget import BaseListWidget
-from component.scroll.smooth_scroll_bar import SmoothScrollBar
-from config.setting import Setting
-from qt_owner import QtOwner
+from component.scroll.touch_scroll import HandleWheelScroll
 from task.qt_task import QtTaskBase
 
 
@@ -17,15 +13,12 @@ class EpsListWidget(BaseListWidget, QtTaskBase):
     def wheelEvent(self, arg__1) -> None:
         if not self.wheelStatus:
             return
-        if -arg__1.angleDelta().y() > 0 and abs(self.verticalScrollBar().value() - self.verticalScrollBar().maximum()) <= 2:
+        delta = -arg__1.pixelDelta().y() if not arg__1.pixelDelta().isNull() and arg__1.pixelDelta().y() != 0 else -arg__1.angleDelta().y()
+        if delta > 0 and abs(self.verticalScrollBar().value() - self.verticalScrollBar().maximum()) <= 2:
             arg__1.ignore()
             return
-        elif -arg__1.angleDelta().y() < 0 and abs(self.verticalScrollBar().value() - self.verticalScrollBar().minimum()) <= 2:
+        elif delta < 0 and abs(self.verticalScrollBar().value() - self.verticalScrollBar().minimum()) <= 2:
             arg__1.ignore()
             return
 
-        if Setting.IsGrabGesture.value:
-            return QListWidget.wheelEvent(self, arg__1)
-            # self.verticalScrollBar().setValue(-arg__1.angleDelta().y())
-        else:
-            self.vScrollBar.ScrollValue(-arg__1.angleDelta().y())
+        HandleWheelScroll(arg__1, self.vScrollBar, area=self, orientation=Qt.Orientation.Vertical)

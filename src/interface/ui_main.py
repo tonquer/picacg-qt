@@ -23,15 +23,12 @@ from component.widget.animation_stack_widget import AnimationStackWidget
 from component.widget.navigation_widget import NavigationWidget
 from view.category.category_view import CategoryView
 from view.category.rank_view import RankView
-from view.chat.chat_view import ChatView
-from view.chat_new.chat_new_view import ChatNewView
 from view.comment.comment_view import CommentView
 from view.comment.game_comment_view import GameCommentView
 from view.comment.my_comment_view import MyCommentView
 from view.comment.sub_comment_view import SubCommentView
 from view.download.download_all_view import DownloadAllView
 from view.download.download_view import DownloadView
-from view.fried.fried_view import FriedView
 from view.game.game_view import GameView
 from view.help.help_view import HelpView
 from view.index.index_view import IndexView
@@ -132,9 +129,6 @@ class Ui_Main(object):
         self.localReadEpsView = LocalReadEpsView()
         self.localReadEpsView.setObjectName(u"localReadEpsView")
         self.subStackWidget.addWidget(self.localReadEpsView)
-        self.chatNewView = ChatNewView()
-        self.chatNewView.setObjectName(u"chatNewView")
-        self.subStackWidget.addWidget(self.chatNewView)
         self.helpView = HelpView()
         self.helpView.setObjectName(u"helpView")
         self.subStackWidget.addWidget(self.helpView)
@@ -165,9 +159,6 @@ class Ui_Main(object):
         self.subCommentView = SubCommentView()
         self.subCommentView.setObjectName(u"subCommentView")
         self.subStackWidget.addWidget(self.subCommentView)
-        self.chatView = ChatView()
-        self.chatView.setObjectName(u"chatView")
-        self.subStackWidget.addWidget(self.chatView)
         self.loginNewView = LoginNewView()
         self.loginNewView.setObjectName(u"loginNewView")
         self.subStackWidget.addWidget(self.loginNewView)
@@ -204,9 +195,6 @@ class Ui_Main(object):
         self.bookEpsView = BookEpsView()
         self.bookEpsView.setObjectName(u"bookEpsView")
         self.subStackWidget.addWidget(self.bookEpsView)
-        self.friedView = FriedView()
-        self.friedView.setObjectName(u"friedView")
-        self.subStackWidget.addWidget(self.friedView)
 
         self.verticalLayout.addWidget(self.subStackWidget)
 

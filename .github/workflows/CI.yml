@@ -74,7 +74,7 @@ jobs:
         cp ../res/icon/Icon.icns ./
         pyinstaller --target-architecture=universal2 --clean --onedir --name PicACG \
             --hidden-import sr_vulkan --hidden-import sr_vulkan_plugin_heif --hidden-import _cffi_backend --collect-all curl_cffi --hidden-import PySide6 --hidden-import requests \
-            --hidden-import urllib3 --hidden-import websocket \
+            --hidden-import urllib3 \
             --hidden-import config \
             --hidden-import component \
             --hidden-import server \

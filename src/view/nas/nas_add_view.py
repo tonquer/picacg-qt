@@ -51,6 +51,7 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         self.buttonGroup.setId(self.dir3Radio, 2)
         self.compressGroup.setId(self.compress1Radio, 0)
         self.compressGroup.setId(self.compress2Radio, 1)
+        self.compressGroup.setId(self.compress3Radio, 2)
 
         self.dirButton.clicked.connect(self.SelectSavePath)
         self.comboBox.currentIndexChanged.connect(self.SwitchTips)
@@ -105,8 +106,10 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         self.comboBox.setCurrentIndex(nasInfo.type)
         self.portEdit.setText(str(nasInfo.port))
 
-        getattr(self, "compress{}Radio".format(nasInfo.compress_index+1)).setChecked(True)
-        getattr(self, "dir{}Radio".format(nasInfo.dir_index+1)).setChecked(True)
+        compressBtn = self.compressGroup.button(nasInfo.compress_index) or self.compress1Radio
+        compressBtn.setChecked(True)
+        dirBtn = self.buttonGroup.button(nasInfo.dir_index) or self.dir1Radio
+        dirBtn.setChecked(True)
         return
 
     def UpdateText(self, nasInfo):
@@ -120,8 +123,10 @@ class NasAddView(BaseMaskDialog, Ui_NasAdd, QtTaskBase):
         self.userEdit.setText(nasInfo.user)
         self.isWaifu2x.setChecked(bool(nasInfo.is_waifu2x))
         self.portEdit.setText(str(nasInfo.port))
-        getattr(self, "compress{}Radio".format(nasInfo.compress_index+1)).setChecked(True)
-        getattr(self, "dir{}Radio".format(nasInfo.dir_index+1)).setChecked(True)
+        compressBtn = self.compressGroup.button(nasInfo.compress_index) or self.compress1Radio
+        compressBtn.setChecked(True)
+        dirBtn = self.buttonGroup.button(nasInfo.dir_index) or self.dir1Radio
+        dirBtn.setChecked(True)
         return
 
     def GetNasInfo(self):

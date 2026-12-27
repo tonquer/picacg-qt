@@ -9,6 +9,7 @@ from PySide6.QtGui import QCursor, QDesktopServices, QAction, QIcon
 from PySide6.QtWidgets import QHeaderView, QAbstractItemView, QMenu, QTableWidgetItem
 
 from component.dialog.bika_message_dialog import BikaMessageDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 
 from config import config
 from config.setting import Setting
@@ -34,6 +35,7 @@ class DownloadView(QtWidgets.QWidget, Ui_Download, DownloadStatus):
         Ui_Download.__init__(self)
         DownloadStatus.__init__(self)
         self.setupUi(self)
+        InstallSmoothScroll(self.tableWidget, vertical=True, horizontal=True)
 
         # if config.Language == "English":
         #     HorizontalHeaderLabels = ["id", "Title", "Download Status", "Download Progress", "Download Chapters", "Download Speed", "Convert Progress", "Covert Chapters", "Covert Time", "Convert Status"]

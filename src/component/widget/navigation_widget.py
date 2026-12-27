@@ -1,9 +1,11 @@
 import re
 import time
 
-from PySide6.QtCore import Property, QPropertyAnimation, QRect, QEasingCurve, QFile, QEvent, QSize, QTimer
+from PySide6.QtCore import Property, QRect, QFile, QEvent, QSize, QTimer
 from PySide6.QtGui import QPixmap, Qt, QIcon
-from PySide6.QtWidgets import QWidget, QScroller, QScrollerProperties, QToolButton
+from PySide6.QtWidgets import QWidget, QToolButton
+
+from component.scroll.vsync_pacer import VsyncEasingAnimation
 from PySide6.QtCore import QCoreApplication
 
 from config import config
@@ -45,9 +47,9 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         self.timer.setInterval(1000*(second+10))
         self.timer.timeout.connect(self.HourTimeOut)
         self.timer.start()
-        self.__ani = QPropertyAnimation(self, b"navWidth", self)
-        self.__ani.setEasingCurve(QEasingCurve.OutCubic)
+        self.__ani = VsyncEasingAnimation(widget=self, parent=self)
         self.__ani.setDuration(160)
+        self.__ani.valueChanged.connect(self._setNavWidth)
         self.__ani.finished.connect(self._OnWidthAniFinished)
         self.__connect = None
         self.pictureData = ""
@@ -66,14 +68,6 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         self.picData = None
         self.offlineButton.SetState(False)
         self.offlineButton.Switch.connect(self.SwitchOffline)
-        
-        if Setting.IsGrabGesture.value:
-            QScroller.grabGesture(self.scrollArea, QScroller.LeftMouseButtonGesture)
-            propertiesOne = QScroller.scroller(self).scrollerProperties()
-            propertiesOne.setScrollMetric(QScrollerProperties.MousePressEventDelay, 0)
-            propertiesOne.setScrollMetric(QScrollerProperties.VerticalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            propertiesOne.setScrollMetric(QScrollerProperties.HorizontalOvershootPolicy, QScrollerProperties.OvershootAlwaysOff)
-            QScroller.scroller(self.scrollArea).setScrollerProperties(propertiesOne)
         self.proxyImgName.clicked.connect(self.OpenProxy)
         self.proxyName.clicked.connect(self.OpenProxy)
         self.hideButton.clicked.connect(self.OpenForbidWords)
@@ -95,10 +89,7 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
             (self.msgButton, "forum"),
             (self.categoryButton, "grid"),
             (self.rankButton, "rank"),
-            (self.chatButton, "chat"),
-            (self.chatNewButton, "chat"),
             (self.gameButton, "game"),
-            (self.friedButton, "fried"),
             (self.downloadButton, "download"),
             (self.nasButton, "cloud"),
             (self.localReadButton, "folder"),
@@ -138,7 +129,9 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         return self.width()
 
     def _setNavWidth(self, w):
-        w = int(w)
+        w = int(round(w))
+        if self.minimumWidth() == w and self.maximumWidth() == w:
+            return
         self.setMinimumWidth(w)
         self.setMaximumWidth(w)
 
@@ -519,5 +512,6 @@ class NavigationWidget(QWidget, Ui_Navigation, QtTaskBase):
         return
 
     def Stop(self):
+        self.__ani.stop()
         self.timer.stop()
         self.refresh_timer.stop()

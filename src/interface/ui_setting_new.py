@@ -117,27 +117,6 @@ class Ui_SettingNew(object):
 
         self.verticalLayout_4.addWidget(self.frame_1)
 
-        self.frame_16 = QFrame(self.scrollAreaWidgetContents)
-        self.frame_16.setObjectName(u"frame_16")
-        self.frame_16.setFrameShape(QFrame.Shape.StyledPanel)
-        self.frame_16.setFrameShadow(QFrame.Shadow.Raised)
-        self.verticalLayout_20 = QVBoxLayout(self.frame_16)
-        self.verticalLayout_20.setObjectName(u"verticalLayout_20")
-        self.label_37 = QLabel(self.frame_16)
-        self.label_37.setObjectName(u"label_37")
-        self.label_37.setMaximumSize(QSize(16777215, 19))
-        self.label_37.setFont(font1)
-
-        self.verticalLayout_20.addWidget(self.label_37)
-
-        self.grabGestureBox = QCheckBox(self.frame_16)
-        self.grabGestureBox.setObjectName(u"grabGestureBox")
-
-        self.verticalLayout_20.addWidget(self.grabGestureBox)
-
-
-        self.verticalLayout_4.addWidget(self.frame_16)
-
         self.frame_2 = QFrame(self.scrollAreaWidgetContents)
         self.frame_2.setObjectName(u"frame_2")
         self.frame_2.setFont(font1)
@@ -919,35 +898,6 @@ class Ui_SettingNew(object):
 
         self.verticalLayout_4.addWidget(self.frame_5)
 
-        self.frame_6 = QFrame(self.scrollAreaWidgetContents)
-        self.frame_6.setObjectName(u"frame_6")
-        self.frame_6.setFont(font1)
-        self.frame_6.setStyleSheet(u"")
-        self.verticalLayout_9 = QVBoxLayout(self.frame_6)
-        self.verticalLayout_9.setObjectName(u"verticalLayout_9")
-        self.label_9 = QLabel(self.frame_6)
-        self.label_9.setObjectName(u"label_9")
-        self.label_9.setMaximumSize(QSize(16777215, 19))
-        self.label_9.setFont(font1)
-
-        self.verticalLayout_9.addWidget(self.label_9)
-
-        self.chatProxy = QCheckBox(self.frame_6)
-        self.chatProxy.setObjectName(u"chatProxy")
-        self.chatProxy.setChecked(False)
-
-        self.verticalLayout_9.addWidget(self.chatProxy)
-
-
-        self.verticalLayout_4.addWidget(self.frame_6)
-
-        self.line_2 = QFrame(self.scrollAreaWidgetContents)
-        self.line_2.setObjectName(u"line_2")
-        self.line_2.setFrameShape(QFrame.Shape.HLine)
-        self.line_2.setFrameShadow(QFrame.Shadow.Sunken)
-
-        self.verticalLayout_4.addWidget(self.line_2)
-
         self.line_3 = QFrame(self.scrollAreaWidgetContents)
         self.line_3.setObjectName(u"line_3")
         self.line_3.setFrameShape(QFrame.Shape.HLine)
@@ -1662,32 +1612,6 @@ class Ui_SettingNew(object):
 
         self.verticalLayout_13.addLayout(self.horizontalLayout_18)
 
-        self.horizontalLayout_20 = QHBoxLayout()
-        self.horizontalLayout_20.setObjectName(u"horizontalLayout_20")
-        self.label_27 = QLabel(self.frame_11)
-        self.label_27.setObjectName(u"label_27")
-        self.label_27.setMinimumSize(QSize(80, 0))
-
-        self.horizontalLayout_20.addWidget(self.label_27)
-
-        self.chatDir = QLabel(self.frame_11)
-        self.chatDir.setObjectName(u"chatDir")
-        self.chatDir.setMinimumSize(QSize(150, 0))
-
-        self.horizontalLayout_20.addWidget(self.chatDir)
-
-        self.openChatDir = QPushButton(self.frame_11)
-        self.openChatDir.setObjectName(u"openChatDir")
-
-        self.horizontalLayout_20.addWidget(self.openChatDir)
-
-        self.horizontalSpacer_18 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_20.addItem(self.horizontalSpacer_18)
-
-
-        self.verticalLayout_13.addLayout(self.horizontalLayout_20)
-
         self.horizontalLayout_19 = QHBoxLayout()
         self.horizontalLayout_19.setObjectName(u"horizontalLayout_19")
         self.label_5 = QLabel(self.frame_11)
@@ -1772,8 +1696,6 @@ class Ui_SettingNew(object):
         self.generalLabel.setText(QCoreApplication.translate("SettingNew", u"\u901a\u7528", None))
         self.label_update.setText(QCoreApplication.translate("SettingNew", u"\u66f4\u65b0\uff1a", None))
         self.checkBox_IsUpdate.setText(QCoreApplication.translate("SettingNew", u"\u542f\u52a8\u65f6\u68c0\u67e5\u66f4\u65b0", None))
-        self.label_37.setText(QCoreApplication.translate("SettingNew", u"\u89e6\u63a7\uff08\u91cd\u542f\u751f\u6548\uff09\uff1a", None))
-        self.grabGestureBox.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u89e6\u63a7\u4f18\u5316", None))
         self.label_6.setText(QCoreApplication.translate("SettingNew", u"\u4e3b\u9898\uff1a", None))
         self.themeButton0.setText(QCoreApplication.translate("SettingNew", u"\u8ddf\u968f\u7cfb\u7edf", None))
         self.themeButton2.setText(QCoreApplication.translate("SettingNew", u"\u767d", None))
@@ -1886,8 +1808,6 @@ class Ui_SettingNew(object):
         self.label_32.setText(QCoreApplication.translate("SettingNew", u"\u4ee3\u7406\u5730\u5740", None))
         self.proxy3.setText(QCoreApplication.translate("SettingNew", u"\u4f7f\u7528\u7cfb\u7edf\u4ee3\u7406", None))
         self.openProxy.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u5206\u6d41\u8bbe\u7f6e", None))
-        self.label_9.setText(QCoreApplication.translate("SettingNew", u"\u804a\u5929\u5ba4\uff1a", None))
-        self.chatProxy.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u4ee3\u7406", None))
         self.waifu2xLabel.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u8bbe\u7f6e", None))
         self.label_sr_model_path.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u6a21\u578b\u76ee\u5f55\uff08\u8bbe\u7f6e models \u6587\u4ef6\u5939\u8def\u5f84\uff0c\u7559\u7a7a\u4f7f\u7528\u9ed8\u8ba4\u76ee\u5f55\uff09", None))
         self.waifu2xModelPathEdit.setPlaceholderText(QCoreApplication.translate("SettingNew", u"\u8bf7\u9009\u62e9\u5305\u542b waifu2x / janai \u7b49\u5b50\u76ee\u5f55\u7684 models \u6587\u4ef6\u5939", None))
@@ -1965,9 +1885,6 @@ class Ui_SettingNew(object):
         self.label_4.setText(QCoreApplication.translate("SettingNew", u"\u7f13\u5b58", None))
         self.cacheDir.setText("")
         self.openCacheDir.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))
-        self.label_27.setText(QCoreApplication.translate("SettingNew", u"\u804a\u5929\u7f13\u5b58", None))
-        self.chatDir.setText("")
-        self.openChatDir.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))
         self.label_5.setText(QCoreApplication.translate("SettingNew", u"\u8d85\u5206\u7f13\u5b58", None))
         self.waifu2xDir.setText("")
         self.openWaifu2xDir.setText(QCoreApplication.translate("SettingNew", u"\u6253\u5f00\u76ee\u5f55", None))

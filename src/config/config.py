@@ -1,6 +1,5 @@
 BaseUrl = "http://68.183.234.72/"            # 获得ip列表接口
 Url = "https://picaapi.picacomic.com/"       # 域名
-NewChatUrl = "https://live-server.bidobido.xyz/"       # 域名
 ApiKey = "C69BAF41DA5ABD1FFEDC6D2FEA56B"     # apiKey
 AppChannel = "3"
 Version = "2.2.1.3.3.4"                      # 版本号
@@ -19,7 +18,6 @@ ResetDownloadCnt = 5           # 下载图片重试次数
 ResetDownloadCntDefault = 2           # 下载封面重试次数
 
 ConvertThreadNum = 3           # 同时转换数量
-ChatSavePath = "chat"
 SavePathDir = "commies"        # 下载目录
 ResetCnt = 5                   # 下载重试次数
 
@@ -86,7 +84,6 @@ SrModelDownloadUrl = "https://github.com/moecodelab/sr-ncnn-vulkan-models"
 
 ApiDomain = [
     "picaapi.picacomic.com",
-    "post-api.wikawika.xyz"
 ]
 
 ImageDomain = [

@@ -506,6 +506,47 @@ class SqlLifecycleTests(unittest.TestCase):
         self.assertEqual((7, 123), (view.curSubVersion, view.curUpdateTick))
         owner.ShowError.assert_called_once()
 
+    def test_download_data_back_empty_list_advances_without_loop(self):
+        with patch.dict(sys.modules, {"images_rc": sys.modules.get("images_rc", ModuleType("images_rc"))}):
+            from tools.str import Str
+            from view.help.help_view import HelpView
+
+            # 404/空列表作为中间日期：弹出当前项、推进 curUpdateTick、不切换源、不写空 SQL，继续加载下一项
+            view = SimpleNamespace(
+                curIndex=0,
+                curSubVersion=3,
+                curUpdateTick=1000,
+                AddSqlTask=Mock(),
+                CheckLoadNextDayData=Mock(),
+            )
+            updateDateList = [
+                ("2026-01-01", 2000, "day"),
+                ("2026-01-02", 3000, "day"),
+            ]
+            HelpView.DownloadDataBack(view, {"st": Str.Ok, "data": "404: Not Found", "list": []}, updateDateList)
+
+            self.assertEqual(0, view.curIndex)
+            self.assertEqual(2000, view.curUpdateTick)
+            self.assertEqual([("2026-01-02", 3000, "day")], updateDateList)
+            view.AddSqlTask.assert_not_called()
+            view.CheckLoadNextDayData.assert_called_once_with(updateDateList)
+
+            # 404/空列表作为最后一天：弹出后写回 DB 水位线并结束队列
+            HelpView.DownloadDataBack(view, {"st": Str.Ok, "data": "404: Not Found", "list": []}, updateDateList)
+
+            self.assertEqual(0, view.curIndex)
+            self.assertEqual(3000, view.curUpdateTick)
+            self.assertEqual([], updateDateList)
+            view.AddSqlTask.assert_called_once_with("book", ([], 3000, 3), SqlServer.TaskTypeUpdateBook)
+            self.assertEqual(2, view.CheckLoadNextDayData.call_count)
+            self.assertEqual([], view.CheckLoadNextDayData.call_args[0][0])
+
+            # 失败状态（非 Ok）不弹出当前项，递增 curIndex 切换源重试
+            err_list = [("2026-01-03", 4000, "day")]
+            HelpView.DownloadDataBack(view, {"st": Status.Error, "data": "err", "list": []}, err_list)
+            self.assertEqual(1, view.curIndex)
+            self.assertEqual([("2026-01-03", 4000, "day")], err_list)
+
 
 if __name__ == "__main__":
     unittest.main()

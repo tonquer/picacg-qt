@@ -58,8 +58,9 @@ class ReadNewGraphicsItem(QGraphicsItem):
     PROGRESS_MIN_D = 28.0  # 进度环最小直径（小于它视觉上看不清）
     PROGRESS_MAX_D = 56.0  # 进度环最大直径（再大就喧宾夺主）
     PROGRESS_RATIO = 0.28  # 直径 = 占位框短边 × 这个值（再钳制到上面两个极值）
-    SPIN_INTERVAL = 80  # 不确定态（总大小未知）转圈动画的帧间隔 ms
-    SPIN_STEP = 0.12  # 每帧相位推进量（1.0 = 转一整圈）
+    SPIN_INTERVAL = 80  # 兼容保留参数（已升级为 VSync 满帧驱动）
+    SPIN_STEP = 0.12  # 兼容保留参数
+    SPIN_SPEED = 1.5  # 不确定态转圈转速（圈/秒，等效原 0.12 / 0.08s = 1.5 rps）
     SPIN_ARC = 100  # 不确定态那段弧的角度（度）
 
     # 不确定态进度环的旋转相位（0~1，1 = 转满一圈）。模块级全局：所有 item 共享
@@ -300,8 +301,10 @@ class ReadNewGraphicsItem(QGraphicsItem):
 
     def boundingRect(self) -> QRectF:
         """item 占据的矩形（本地坐标）。Qt 用它做裁剪/碰撞索引，
-        必须覆盖 paint 画到的全部区域——所以接缝叠加也要算进来。"""
-        return self._padded_rect()
+        必须覆盖 paint 画到的全部区域——除了接缝叠加外，还预留 1px 容差覆盖
+        _pixmap_draw_rect / _fit_content_size 为保持 1:1 快路径允许的 ±1 设备像素偏差，
+        避免 MinimalViewportUpdate 下边缘出现 1px 残影或闪动。"""
+        return self._padded_rect().adjusted(-1.0, -1.0, 1.0, 1.0)
 
     def _aligned_rect(self, w: float, h: float) -> QRectF:
         """_fit 模式下把 w×h 的内容放进 item 矩形（_w×_h）时的目标矩形。
@@ -409,10 +412,34 @@ class ReadNewGraphicsItem(QGraphicsItem):
         # 绘制优先级：QMovie 当前帧 > 静态 QPixmap > 占位框。
         # 注意 currentPixmap() 返回的是内部帧的共享副本，每帧取的开销约等于一次
         # 引用计数，不要缓存它（缓存了就永远停在某一帧）。
-        pm = self._movie.currentPixmap() if self._movie is not None else None
+        from_movie = self._movie is not None
+        pm = self._movie.currentPixmap() if from_movie else None
         if pm is None or pm.isNull():
+            from_movie = False
             pm = self.pixmap
         if pm is not None and not pm.isNull():
+            # QMovie 回退路径产出的帧默认 dpr=1.0，但 _movie_scaled_size 是按物理像素
+            # （target * dpr）解码的；若帧尺寸刚好匹配物理目标尺寸，补齐 dpr 让它同样走
+            # 精确 1:1 快路径，避免小数 DPI 下双线性缩放引发闪烁与 5 倍开销。
+            if from_movie and not hasattr(self._movie, "setDevicePixelRatio"):
+                view_dpr = (
+                    widget.devicePixelRatioF()
+                    if widget is not None
+                    else (painter.device().devicePixelRatioF() if painter.device() is not None else 1.0)
+                ) or 1.0
+                if view_dpr > 1.0 + 1e-6 and (pm.devicePixelRatio() or 1.0) <= 1.0 + 1e-6:
+                    z = (self.transform().m11() or 1.0) if self._fit else 1.0
+                    tol = 1.0 / (view_dpr * z) + 1e-6
+                    pw = pm.width() / (view_dpr * z)
+                    ph = pm.height() / (view_dpr * z)
+                    if not self._fit:
+                        if abs(pw - self._w) <= tol and abs(ph - self._h) <= tol:
+                            pm.setDevicePixelRatio(view_dpr)
+                    else:
+                        sc = min(self._w / pm.width(), self._h / pm.height())
+                        cw, ch = pm.width() * sc, pm.height() * sc
+                        if abs(pw - cw) <= tol and abs(ph - ch) <= tol:
+                            pm.setDevicePixelRatio(view_dpr)
             sr = QRectF(pm.rect())    # 源矩形（PM 自身单位；见下面关于 dpr 的说明）
             if self._fit:
                 cw, ch = self._fit_content_size(pm)

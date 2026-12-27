@@ -36,8 +36,6 @@ from tools.status import Status
 from tools.str import Str
 from tools.tool import ToolUtil
 from tools.user import User
-from view.chat.chat_websocket import _BuildWsProxyKwargs
-from view.chat_new.chat_new_websocket import _MaskWsUrl
 from view.download.download_item import DownloadItem
 from view.nas.nas_item import NasInfoItem, NasUploadItem
 from view.nas.nas_status import NasStatus
@@ -63,30 +61,22 @@ class SecurityAndNetworkFixTests(unittest.TestCase):
             self.assertNotIn("old-secret-pw", pri_cp)
             self.assertNotIn("new-secret-pw", pri_cp)
 
-            chat_login = req.GetNewChatLoginReq("alice@example.com", "chat-secret-pw")
-            pri_chat = chat_login.GetPri()
-            self.assertNotIn("chat-secret-pw", pri_chat)
+            login = req.LoginReq("alice@example.com", "login-secret-pw")
+            pri_login = login.GetPri()
+            self.assertNotIn("login-secret-pw", pri_login)
 
-            app_login = req.LoginAPPReq("https://example.invalid", "my-app-token")
-            self.assertNotIn("my-app-token", app_login.GetPri())
-
-            app_info = req.AppInfoReq("my-app-token")
-            pri_app = app_info.GetPri()
-            self.assertNotIn("my-app-token", pri_app)
+            token_req = req.ServerReq(
+                "https://example.invalid/?token=my-app-token",
+                {"token": "my-app-token", "Referer": "https://example.invalid/?token=my-app-token"},
+                {},
+                "GET",
+            )
+            pri_token = token_req.GetPri()
+            self.assertNotIn("my-app-token", pri_token)
 
         with patch.object(Setting.LogIndex, "_value", 1):
-            app_login = req.LoginAPPReq("https://example.invalid", "my-app-token")
-            self.assertNotIn("my-app-token", app_login.GetPri())
-
-    def test_new_chat_auth_headers_are_strings_and_img_req_does_not_open_fd(self):
-        r1 = req.GetNewChatProfileReq("tok")
-        r2 = req.SendNewChatMsgReq("tok", "room1", "hi", [], "")
-        r3 = req.SendNewChatImgMsgReq("tok", "room1", "cap", "/nonexistent/file.png")
-        self.assertIsInstance(r1.headers["authorization"], str)
-        self.assertIsInstance(r2.headers["authorization"], str)
-        self.assertIsInstance(r3.headers["authorization"], str)
-        self.assertEqual(r3.headers["authorization"], "Bearer tok")
-        self.assertEqual(r3.file["medias"], "/nonexistent/file.png")
+            token_req = req.ServerReq("https://example.invalid/?token=my-app-token", {}, {}, "GET")
+            self.assertNotIn("my-app-token", token_req.GetPri())
 
     def test_user_logout_clears_token_and_bumps_request_generation(self):
         user = User()
@@ -169,6 +159,14 @@ class SecurityAndNetworkFixTests(unittest.TestCase):
         with patch.object(user_handler, "TaskBase") as base:
             base.taskObj.taskBack.emit.side_effect = lambda bid, raw: emitted.append((bid, pickle.loads(raw)))
 
+            # DownloadDatabaseReqHandler 404 must emit Status.Ok with empty list
+            t_db_404 = Task(SimpleNamespace(timeout=5), backParam=10)
+            t_db_404.status = Status.Ok
+            t_db_404.res = SimpleNamespace(raw=SimpleNamespace(status_code=404), GetText=lambda: "404: Not Found")
+            user_handler.DownloadDatabaseReqHandler()(t_db_404)
+            self.assertEqual(emitted[-1][1]["st"], Status.Ok)
+            self.assertEqual(emitted[-1][1]["list"], [])
+
             # DownloadDatabaseReqHandler non-200 must emit Status.Error
             t_db = Task(SimpleNamespace(timeout=5), backParam=11)
             t_db.status = Status.Ok
@@ -190,31 +188,6 @@ class SecurityAndNetworkFixTests(unittest.TestCase):
             # GetEchConfigReq resetCnt equals len(resetUrl)
             ech_req = req.GetEchConfigReq("example.com", ["https://doh1", "https://doh2"])
             self.assertEqual(ech_req.resetCnt, 1)
-
-    def test_ws_proxy_parsing_and_token_masking(self):
-        with (
-            patch.object(Setting.ChatProxy, "_value", 1),
-            patch.object(Setting.IsHttpProxy, "_value", 1),
-            patch.object(Setting.HttpProxy, "_value", "127.0.0.1:7890"),
-        ):
-            kw = _BuildWsProxyKwargs()
-            self.assertEqual(kw["http_proxy_host"], "127.0.0.1")
-            self.assertEqual(kw["http_proxy_port"], 7890)
-            self.assertEqual(kw["proxy_type"], "http")
-
-        with (
-            patch.object(Setting.ChatProxy, "_value", 1),
-            patch.object(Setting.IsHttpProxy, "_value", 1),
-            patch.object(Setting.HttpProxy, "_value", "http://u:p@127.0.0.1:8080/"),
-        ):
-            kw = _BuildWsProxyKwargs()
-            self.assertEqual(kw["http_proxy_host"], "127.0.0.1")
-            self.assertEqual(kw["http_proxy_port"], 8080)
-            self.assertEqual(kw["http_proxy_auth"], ("u", "p"))
-
-        masked = _MaskWsUrl("wss://chat.example/?token=jwt-secret&room=123")
-        self.assertNotIn("jwt-secret", masked)
-        self.assertIn("room=123", masked)
 
 
 class StorageToolAndNasFixTests(unittest.TestCase):

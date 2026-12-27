@@ -4,6 +4,7 @@ from PySide6.QtCore import Signal, QSize, Qt
 from PySide6.QtWidgets import QWidget, QListWidgetItem, QHBoxLayout, QLineEdit, QPushButton, QLabel
 
 from component.dialog.base_mask_dialog import BaseMaskDialog
+from component.scroll.touch_scroll import InstallSmoothScroll
 from interface.ui_local_fold import Ui_LocalFold
 from qt_owner import QtOwner
 from server import req, Status
@@ -81,6 +82,7 @@ class LocalFoldView(BaseMaskDialog, Ui_LocalFold, QtTaskBase):
         QtTaskBase.__init__(self)
         self.owner = weakref.ref(owner)
         self.setupUi(self.widget)
+        InstallSmoothScroll(self.listWidget, vertical=True)
         self.widget.setMinimumSize(420, 460)
         self.widget.setMaximumWidth(500)
         _, _, divider = self.BuildDialogHeader("")

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QMenu,
 )
 
+from component.scroll.touch_scroll import InstallSmoothScroll
 from config import config
 from config.setting import Setting
 from interface.ui_waifu2x_tool import Ui_Waifu2xTool
@@ -358,6 +359,7 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
         self.historyList.customContextMenuRequested.connect(self._OnHistoryContextMenu)
         self.historyList.installEventFilter(self)
         self.historyList.viewport().installEventFilter(self)
+        InstallSmoothScroll(self.historyList, vertical=True)
         self.clearHistoryButton.clicked.connect(self.ClearHistory)
 
         self.modelName.clicked.connect(self.OpenSrSelect)

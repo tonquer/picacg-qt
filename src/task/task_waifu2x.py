@@ -136,9 +136,9 @@ class TaskWaifu2x(TaskBase):
                 if ToolUtil.IsSrNeedConvertFormat(mat):
                     task.imgData = ToolUtil.GetCanConvertUseData(task.imgData)
 
-                if task.convertType ==  "download":
+                if task.convertType == "download":
                     from qt_owner import QtOwner
-                    newFormat = QtOwner().GetConvertFmtRule(mat)
+                    newFormat = QtOwner().GetConvertFmtRule(mat, isAni=isAni)
                     if isAni:
                         # 动图：目标是 sr_vulkan 支持的动图格式（gif/webp/apng/jxl，按 HAS_AVIF_ENCODE 含 avif）直接导出
                         task.model['format'] = newFormat if newFormat in ToolUtil.GetSrExportAnimaFormats() else ""

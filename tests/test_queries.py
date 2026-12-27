@@ -15,6 +15,7 @@ sys.modules.setdefault("images_rc", ModuleType("images_rc"))
 from PySide6.QtWidgets import QApplication, QFrame
 
 from component.list.base_list_widget import BaseListWidget
+from config.setting import Setting, SettingValue
 from qt_owner import QtOwner
 from server.book_mapping import DbBook, book_from_row, books_from_cursor
 from server.book_query import BookQuery, FavoriteQuery, books_by_ids_statement, execute_statement
@@ -266,6 +267,257 @@ class SearchAndFavoriteBarUiTests(unittest.TestCase):
             self.app.processEvents()
             self.assertTrue(view.widget.isHidden())
             self.assertEqual(view.searchWidget.height(), collapsed_height)
+
+
+class LocalFavoriteSyncTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self._saved_settings = {}
+        for name, val in vars(Setting).items():
+            if isinstance(val, SettingValue):
+                self._saved_settings[name] = dict(val.__dict__)
+        save_patch = patch.object(Setting, "SaveSettingV")
+        save_patch.start()
+        self.addCleanup(save_patch.stop)
+        self.addCleanup(self._restore_settings)
+        Setting.UserId.SetValue("u1")
+        Setting.IsOpenLocalFavorite.SetValue(True)
+
+    def _restore_settings(self):
+        for name, state in self._saved_settings.items():
+            getattr(Setting, name).__dict__.update(state)
+
+    @staticmethod
+    def _page_payload(book_ids, page, pages, total, limit=20):
+        return {
+            "st": Status.Ok,
+            "data": json.dumps({
+                "data": {
+                    "comics": {
+                        "docs": [{"_id": bid} for bid in book_ids],
+                        "limit": limit,
+                        "page": page,
+                        "pages": pages,
+                        "total": total,
+                    }
+                }
+            }),
+        }
+
+    def _make_view(self):
+        view = FavoriteView()
+        self.addCleanup(view.close)
+        sql_tasks = []
+        http_tasks = []
+        view.AddSqlTask = lambda table, data, task_type, callback=None, back_param=None: sql_tasks.append(
+            (table, data, task_type, callback, back_param)
+        )
+        view.AddHttpTask = lambda request, callback=None, back_param=None: http_tasks.append(
+            (request, callback, back_param)
+        )
+        return view, sql_tasks, http_tasks
+
+    def test_da_last_page_match_short_circuits_in_one_request(self):
+        with patch.object(QtOwner, "IsCanUseDb", return_value=True), \
+                patch.object(BaseListWidget, "ClearTask"), \
+                patch("view.user.favorite_view.req.FavoritesReq", side_effect=lambda page, sort: (page, sort)):
+            view, sql_tasks, http_tasks = self._make_view()
+            view.InitFavorite()
+            self.assertEqual(len(sql_tasks), 1)
+            _, _, task_type, cb, seq = sql_tasks[0]
+            self.assertEqual(task_type, SqlServer.TaskTypeSelectFavorite)
+
+            items = [(f"b{i}", i) for i in range(1, 24)]
+            cb({"items": items, "meta": (23, 23)}, seq)
+            self.assertEqual(len(http_tasks), 1)
+            self.assertEqual(http_tasks[0][0], (2, "da"))
+
+            _, http_cb, back_param = http_tasks[0]
+            http_cb(self._page_payload(["b21", "b22", "b23"], page=2, pages=2, total=23), back_param)
+            self.assertEqual(len(http_tasks), 1)
+            self.assertEqual(len(sql_tasks), 1)
+            self.assertEqual(len(view.allFavoriteIds), 23)
+            self.assertTrue(view.isLocal)
+
+    def test_da_last_page_incremental_append_avoids_rescanning_earlier_pages(self):
+        with patch.object(QtOwner, "IsCanUseDb", return_value=True), \
+                patch.object(BaseListWidget, "ClearTask"), \
+                patch("view.user.favorite_view.req.FavoritesReq", side_effect=lambda page, sort: (page, sort)):
+            view, sql_tasks, http_tasks = self._make_view()
+            view.InitFavorite()
+            _, _, _, cb, seq = sql_tasks.pop()
+            # 22 local items (pages=2, remainder=2 on page 2); remote added 20 new items -> total=42, pages=3
+            items = [(f"b{i}", i) for i in range(1, 23)]
+            cb({"items": items, "meta": (22, 22)}, seq)
+            self.assertEqual(http_tasks[-1][0], (2, "da"))
+
+            _, http_cb, bp = http_tasks[-1]
+            page2_ids = [f"b{i}" for i in range(21, 41)]
+            http_cb(self._page_payload(page2_ids, page=2, pages=3, total=42), bp)
+            self.assertEqual(http_tasks[-1][0], (3, "da"))
+
+            _, http_cb, bp = http_tasks[-1]
+            http_cb(self._page_payload(["b41", "b42"], page=3, pages=3, total=42), bp)
+            # Only page 2 and page 3 fetched (never re-fetched page 1!)
+            self.assertEqual([req[0] for req in http_tasks], [(2, "da"), (3, "da")])
+            self.assertEqual(len(view.allFavoriteIds), 42)
+            self.assertEqual(view.allFavoriteIds["b42"], 42)
+            self.assertEqual(view.maxSortId, 42)
+            update_tasks = [t for t in sql_tasks if t[2] == SqlServer.TaskTypeUpdateFavorite]
+            self.assertEqual(len(update_tasks), 1)
+            self.assertEqual(len(update_tasks[0][1]["rows"]), 20)
+            self.assertEqual(update_tasks[0][1]["rows"][0], ("b23", 23))
+            self.assertEqual(update_tasks[0][1]["rows"][-1], ("b42", 42))
+            self.assertEqual(update_tasks[0][1]["sync_meta"], (42, 42))
+
+    def test_da_last_page_detects_equal_total_replacement_and_hidden_delete_then_full_resyncs(self):
+        with patch.object(QtOwner, "IsCanUseDb", return_value=True), \
+                patch.object(BaseListWidget, "ClearTask"), \
+                patch("view.user.favorite_view.req.FavoritesReq", side_effect=lambda page, sort: (page, sort)):
+            # 1) Equal total replacement (old item deleted, new item added on last page)
+            view, sql_tasks, http_tasks = self._make_view()
+            view.InitFavorite()
+            _, _, _, cb, seq = sql_tasks.pop()
+            items = [(f"b{i}", i) for i in range(1, 23)]
+            cb({"items": items, "meta": (22, 22)}, seq)
+            self.assertEqual(http_tasks[-1][0], (2, "da"))
+
+            _, http_cb, bp = http_tasks[-1]
+            http_cb(self._page_payload(["b22", "new1"], page=2, pages=2, total=22), bp)
+            # Must fall back to full sync starting at page 1
+            self.assertEqual(http_tasks[-1][0], (1, "da"))
+
+            _, http_cb, bp = http_tasks[-1]
+            http_cb(self._page_payload([f"b{i}" for i in range(2, 22)], page=1, pages=2, total=22), bp)
+            self.assertEqual(http_tasks[-1][0], (2, "da"))
+            _, http_cb, bp = http_tasks[-1]
+            http_cb(self._page_payload(["b22", "new1"], page=2, pages=2, total=22), bp)
+
+            self.assertNotIn("b1", view.allFavoriteIds)
+            self.assertEqual(view.allFavoriteIds["new1"], 22)
+            update_tasks = [t for t in sql_tasks if t[2] == SqlServer.TaskTypeUpdateFavorite]
+            self.assertEqual(len(update_tasks), 1)
+            self.assertEqual(update_tasks[0][1]["delete_ids"], ["b1"])
+            self.assertEqual(update_tasks[0][1]["sync_meta"], (22, 22))
+
+            # 2) Hidden delete + more adds (total 22 -> 23, delta=+1, but 2 new items appear on page 2)
+            view2, sql_tasks2, http_tasks2 = self._make_view()
+            view2.InitFavorite()
+            _, _, _, cb2, seq2 = sql_tasks2.pop()
+            cb2({"items": items, "meta": (22, 22)}, seq2)
+            _, http_cb2, bp2 = http_tasks2[-1]
+            http_cb2(self._page_payload(["b22", "new1", "new2"], page=2, pages=2, total=23), bp2)
+            # Delta mismatch (2 new != delta 1) -> must fall back to page 1!
+            self.assertEqual(http_tasks2[-1][0], (1, "da"))
+
+    def test_remote_total_greater_than_unique_docs_short_circuits_on_reopen_and_tracks_local_edits(self):
+        # Simulates PicACG returning {'limit': 20, 'page': 1, 'pages': 2, 'total': 24} while unique docs is 23
+        conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
+        conn.execute("CREATE TABLE favorite (id VARCHAR, user VARCHAR, sortId BIGINT)")
+        conn.execute("CREATE UNIQUE INDEX id_user ON favorite (id, user)")
+        sql_server = SqlServer.__new__(SqlServer)
+
+        with patch.object(QtOwner, "IsCanUseDb", return_value=True), \
+                patch.object(BaseListWidget, "ClearTask"), \
+                patch("view.user.favorite_view.req.FavoritesReq", side_effect=lambda page, sort: (page, sort)):
+            view, sql_tasks, http_tasks = self._make_view()
+
+            def run_sql_tasks():
+                while sql_tasks:
+                    _, data, task_type, callback, back_param = sql_tasks.pop(0)
+                    if task_type == SqlServer.TaskTypeSelectFavorite:
+                        res = sql_server._SelectFavoriteIds(conn, data, 0)
+                        if callback:
+                            callback(res, back_param)
+                    elif task_type == SqlServer.TaskTypeUpdateFavorite:
+                        sql_server._UpdateFavorite(conn, data, 0)
+
+            # 1) Initial full sync (empty DB -> starts at page 1): total=24, unique docs=23
+            view.InitFavorite()
+            run_sql_tasks()
+            self.assertEqual(http_tasks[0][0], (1, "da"))
+            _, http_cb, bp = http_tasks.pop(0)
+            http_cb(self._page_payload([f"b{i}" for i in range(1, 21)], page=1, pages=2, total=24), bp)
+            _, http_cb, bp = http_tasks.pop(0)
+            http_cb(self._page_payload(["b20", "b21", "b22", "b23"], page=2, pages=2, total=24), bp)
+            run_sql_tasks()
+            self.assertEqual(len(view.allFavoriteIds), 23)
+            self.assertEqual(view.allFavoriteIds["b23"], 23)
+
+            # 2) Reopen app: probes last page (2) directly, total=24 matches meta -> short-circuits!
+            view2, sql_tasks2, http_tasks2 = self._make_view()
+            view2.InitFavorite()
+            _, data, _, cb, seq = sql_tasks2.pop(0)
+            cb(sql_server._SelectFavoriteIds(conn, data, 0), seq)
+            self.assertEqual(http_tasks2[0][0], (2, "da"))
+            _, http_cb2, bp2 = http_tasks2[0]
+            http_cb2(self._page_payload(["b20", "b21", "b22", "b23"], page=2, pages=2, total=24), bp2)
+            self.assertEqual(len(http_tasks2), 1)
+            self.assertEqual(sql_tasks2, [])
+
+            # 3) Local add increments expected remote_total (24 -> 25), next reopen still short-circuits
+            view2.AddFavorites("b24")
+            _, data, _, _, _ = sql_tasks2.pop(0)
+            sql_server._UpdateFavorite(conn, data, 0)
+            view3, sql_tasks3, http_tasks3 = self._make_view()
+            view3.InitFavorite()
+            _, data, _, cb3, seq3 = sql_tasks3.pop(0)
+            cb3(sql_server._SelectFavoriteIds(conn, data, 0), seq3)
+            self.assertEqual(http_tasks3[0][0], (2, "da"))
+            _, http_cb3, bp3 = http_tasks3[0]
+            http_cb3(self._page_payload(["b20", "b21", "b22", "b23", "b24"], page=2, pages=2, total=25), bp3)
+            self.assertEqual(len(http_tasks3), 1)
+            self.assertEqual(sql_tasks3, [])
+
+            # 4) Remote delete (total 25 -> 24) falls back to full sync from page 1
+            view4, sql_tasks4, http_tasks4 = self._make_view()
+            view4.InitFavorite()
+            _, data, _, cb4, seq4 = sql_tasks4.pop(0)
+            cb4(sql_server._SelectFavoriteIds(conn, data, 0), seq4)
+            _, http_cb4, bp4 = http_tasks4[0]
+            http_cb4(self._page_payload(["b21", "b22", "b23", "b24"], page=2, pages=2, total=24), bp4)
+            self.assertEqual(http_tasks4[-1][0], (1, "da"))
+
+    def test_sync_failure_preserves_local_state_and_reinit_ignores_stale_callbacks(self):
+        with patch.object(QtOwner, "IsCanUseDb", return_value=True), \
+                patch.object(BaseListWidget, "ClearTask"), \
+                patch("view.user.favorite_view.req.FavoritesReq", side_effect=lambda page, sort: (page, sort)), \
+                patch("view.user.favorite_view.Log.Error"):
+            view, sql_tasks, http_tasks = self._make_view()
+            view.InitFavorite()
+            _, _, _, cb, seq1 = sql_tasks.pop()
+            cb([("a", 1), ("b", 2)], seq1)
+
+            # Fail probe/full until resetCnt is exhausted
+            for _ in range(5):
+                _, http_cb, bp = http_tasks[-1]
+                http_cb({"st": Status.Error}, bp)
+
+            self.assertFalse(view.isLocal)
+            self.assertEqual(view.allFavoriteIds, {"a": 1, "b": 2})
+            self.assertEqual(sql_tasks, [])
+
+            # Re-init resets resetCnt & invalidates stale callbacks
+            view.InitFavorite()
+            self.assertEqual(view.resetCnt, 5)
+            _, _, _, cb2, seq2 = sql_tasks.pop()
+            cb([("stale", 99)], seq1)
+            self.assertEqual(view.allFavoriteIds, {"a": 1, "b": 2})
+            cb2([("old", 1)], seq2)
+            self.assertEqual(view.allFavoriteIds, {"old": 1})
+            _, http_cb, bp_fresh = http_tasks[-1]
+            http_cb(self._page_payload(["ignored"], page=1, pages=1, total=1), bp)
+            self.assertEqual(view.allFavoriteIds, {"old": 1})
+            http_cb(self._page_payload([], page=1, pages=0, total=0), bp_fresh)
+            self.assertEqual(view.allFavoriteIds, {})
+            update_tasks = [t for t in sql_tasks if t[2] == SqlServer.TaskTypeUpdateFavorite]
+            self.assertEqual(len(update_tasks), 1)
+            self.assertEqual(update_tasks[0][1]["delete_ids"], ["old"])
+            self.assertEqual(update_tasks[0][1]["sync_meta"], (0, 0))
 
 
 if __name__ == "__main__":

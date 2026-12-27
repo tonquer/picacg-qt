@@ -141,11 +141,11 @@ class SettingViewTests(unittest.TestCase):
         controls = (
             ("notShowCloseTipBox", "IsNotShowCloseTip"),
             ("mainScaleBox", "IsUseScaleFactor"), ("checkBox_IsUpdate", "IsUpdate"),
-            ("chatProxy", "ChatProxy"), ("readCheckBox", "IsOpenWaifu"),
+            ("readCheckBox", "IsOpenWaifu"),
             ("preDownWaifu2x", "PreDownWaifu2x"), ("coverCheckBox", "CoverIsOpenWaifu"),
             ("downAuto", "DownloadAuto"), ("openglBox", "IsOpenOpenGL"),
             ("crossChapterPrefetch", "CrossChapterPrefetch"),
-            ("prefetchWholeChapter", "PrefetchWholeChapter"), ("grabGestureBox", "IsGrabGesture"))
+            ("prefetchWholeChapter", "PrefetchWholeChapter"))
         for control_name, setting_name in controls:
             with self.subTest(control=control_name):
                 item = getattr(Setting, setting_name)

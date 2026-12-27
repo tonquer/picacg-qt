@@ -172,7 +172,7 @@
        </layout>
       </item>
       <item>
-       <widget class="QScrollArea" name="authorScrollArea">
+       <widget class="SmoothScrollArea" name="authorScrollArea">
         <property name="sizePolicy">
          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
           <horstretch>0</horstretch>
@@ -447,6 +447,12 @@
    <class>WheelSpinBox</class>
    <extends>QSpinBox</extends>
    <header location="global">component.box.wheel_spin_box.h</header>
+  </customwidget>
+  <customwidget>
+   <class>SmoothScrollArea</class>
+   <extends>QScrollArea</extends>
+   <header location="global">component.scroll_area.smooth_scroll_area.h</header>
+   <container>1</container>
   </customwidget>
  </customwidgets>
  <resources/>

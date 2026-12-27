@@ -87,6 +87,12 @@ class Ui_NasAdd(object):
 
         self.horizontalLayout.addWidget(self.compress2Radio)
 
+        self.compress3Radio = QRadioButton(NasAdd)
+        self.compressGroup.addButton(self.compress3Radio)
+        self.compress3Radio.setObjectName(u"compress3Radio")
+
+        self.horizontalLayout.addWidget(self.compress3Radio)
+
         self.horizontalSpacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.horizontalLayout.addItem(self.horizontalSpacer)
@@ -289,6 +295,7 @@ class Ui_NasAdd(object):
         self.label_8.setText(QCoreApplication.translate("NasAdd", u"\u5b58\u50a8\u540d/\u522b\u540d", None))
         self.compress1Radio.setText(QCoreApplication.translate("NasAdd", u"Zip", None))
         self.compress2Radio.setText(QCoreApplication.translate("NasAdd", u"cbz(\u5e26\u6f2b\u753b\u4fe1\u606f)", None))
+        self.compress3Radio.setText(QCoreApplication.translate("NasAdd", u"PDF", None))
         self.label_path.setText(QCoreApplication.translate("NasAdd", u"\u8def\u5f84", None))
 #if QT_CONFIG(tooltip)
         self.titleEdit.setToolTip(QCoreApplication.translate("NasAdd", u"\u957f\u7bc7", None))

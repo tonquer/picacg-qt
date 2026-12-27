@@ -49,6 +49,13 @@ class NasUploadItem(QtTaskBase):
         return nasInfo.compress_index == 1
 
     @property
+    def isPdf(self):
+        nasInfo = QtOwner().owner.nasView.nasDict.get(self.nasId)
+        if not nasInfo:
+            return False
+        return nasInfo.compress_index == 2
+
+    @property
     def completeNum(self):
         return len(self.epsIds)
 
@@ -189,6 +196,8 @@ class NasUploadItem(QtTaskBase):
             upPath = nasInfo.path + "/" + day + "/"
         if self.isCbz and desFile.endswith(".zip"):
             desFile = desFile[:-4] + ".cbz"
+        elif self.isPdf and desFile.endswith(".zip"):
+            desFile = desFile[:-4] + ".pdf"
 
         return Str.CvUpload, (nasInfo, srcDir, desFile, upPath)
 
@@ -235,7 +244,7 @@ class NasInfoItem(QtTaskBase):
         self.type = 0
         self.user = ""
         self.passwd = ""
-        self.compress_index = 0  # 压缩方式 0: zip, 1: cbz
+        self.compress_index = 0  # 压缩方式 0: zip, 1: cbz, 2: pdf
         self.save_index = 0      #
         self.dir_index = 0       # 目录设置
         self.is_waifu2x = 0
@@ -248,6 +257,10 @@ class NasInfoItem(QtTaskBase):
         return self.compress_index == 1
 
     @property
+    def isPdf(self):
+        return self.compress_index == 2
+
+    @property
     def showTitle(self):
         if self.is_waifu2x:
             return self.title + "(waifu2x)"
@@ -256,4 +269,6 @@ class NasInfoItem(QtTaskBase):
     def GetCompressName(self):
         if self.compress_index == 0:
             return "zip"
+        if self.compress_index == 2:
+            return "pdf"
         return "cbz"

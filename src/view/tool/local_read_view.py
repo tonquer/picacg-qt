@@ -218,7 +218,7 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
         for category in self.categoryBook.keys():
             item = self.tagsList.AddItem(category, True)
 
-            if category == self.curSelectCategory:
+            if item and category == self.curSelectCategory:
                 item.setSelected(True)
         self.tagsList.AddItem("+")
         self.tagsList.UpdateItemStyles()
@@ -544,12 +544,13 @@ class LocalReadView(QWidget, Ui_Local, QtTaskBase):
             self.Init(forceReload=True)
         return
 
-    # 导入单本Zip
+    # 导入单本Zip/CBZ/PDF
     def CheckAction2(self):
+        fileFilter = "Comic Files(*.zip *.cbz *.pdf)"
         if self.lastPath:
-            filename = QFileDialog.getOpenFileName(self, "Open Zip", self.lastPath, "Image Files(*.zip)")
+            filename = QFileDialog.getOpenFileName(self, "Open Comic File", self.lastPath, fileFilter)
         else:
-            filename = QFileDialog.getOpenFileName(self, "Open Zip", ".", "Image Files(*.zip)")
+            filename = QFileDialog.getOpenFileName(self, "Open Comic File", ".", fileFilter)
         if filename and len(filename) >= 1:
             name = filename[0]
             if os.path.isfile(name):

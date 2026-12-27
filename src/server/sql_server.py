@@ -297,9 +297,21 @@ class SqlServer(Singleton):
             return dbVer, nums, time, version
 
     def _SelectFavoriteIds(self, conn, sql, backId):
+        cleanUser = self._CleanText(Setting.UserId.value)
         with closing(conn.cursor()) as cur:
-            cur.execute("select id, sortId from favorite where user = ?", (Setting.UserId.value,))
-            return [(data[0], data[1]) for data in cur.fetchall()]
+            cur.execute("select id, sortId from favorite where user = ?", (cleanUser,))
+            items = [(data[0], data[1]) for data in cur.fetchall()]
+            meta = None
+            cur.execute("select 1 from sqlite_master where type='table' and name='favorite_sync_meta'")
+            if cur.fetchone():
+                cur.execute(
+                    "select remote_total, local_count from favorite_sync_meta where user = ?",
+                    (cleanUser,),
+                )
+                row = cur.fetchone()
+                if row is not None:
+                    meta = (int(row[0]), int(row[1]))
+            return {"items": items, "meta": meta}
 
     def _GetRawAuthorNormCache(self, conn):
         cache = getattr(self, "_authorNormCache", None)
@@ -636,15 +648,43 @@ class SqlServer(Singleton):
 
     def _UpdateFavorite(self, conn, addData, backId):
         cleanUser = self._CleanText(Setting.UserId.value)
+        if isinstance(addData, dict):
+            rows = addData.get("rows") or []
+            deleteIds = addData.get("delete_ids") or []
+            syncMeta = addData.get("sync_meta")
+        else:
+            rows = addData or []
+            deleteIds = []
+            syncMeta = None
         with conn:
             with closing(conn.cursor()) as cur:
-                for bookId, sortId in addData:
+                for bookId, sortId in rows:
                     if not bookId:
                         continue
                     cur.execute(
                         "replace INTO favorite(id, user, sortId) VALUES (?, ?, ?)",
                         (self._CleanText(bookId), cleanUser, sortId),
                     )
+                for bookId in deleteIds:
+                    if not bookId:
+                        continue
+                    cur.execute(
+                        "delete from favorite where id=? and user=?",
+                        (self._CleanText(bookId), cleanUser),
+                    )
+                if syncMeta is not None:
+                    remoteTotal, localCount = syncMeta
+                    cur.execute(
+                        "CREATE TABLE IF NOT EXISTS favorite_sync_meta "
+                        "(user VARCHAR PRIMARY KEY, remote_total BIGINT, local_count BIGINT)"
+                    )
+                    cur.execute(
+                        "replace INTO favorite_sync_meta(user, remote_total, local_count) VALUES (?, ?, ?)",
+                        (cleanUser, int(remoteTotal), int(localCount)),
+                    )
+        snapCache = getattr(self, "_authorSnapshotCache", None)
+        if isinstance(snapCache, dict):
+            snapCache.pop(conn, None)
         return {"st": Status.Ok}
 
     @staticmethod

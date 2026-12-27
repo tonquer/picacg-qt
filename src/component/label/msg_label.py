@@ -1,10 +1,11 @@
 import os
 import time
 
-from PySide6.QtCore import Qt, QPoint, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QRectF, Property
+from PySide6.QtCore import Qt, QPoint, QRectF, Property
 from PySide6.QtGui import QPen, QPainterPath, QPainter, QColor
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QFileDialog
 
+from component.scroll.vsync_pacer import VsyncEasingAnimation
 from config.setting import Setting
 from tools.log import Log
 
@@ -26,10 +27,12 @@ class MsgLabel(QWidget):
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setMaximumWidth(420)
         layout.addWidget(self.label)
-        self.animationGroup = QParallelAnimationGroup(self)
-        self.animationGroup.finished.connect(self.close)  # 动画结束时关闭窗口
-        self.opacityAnimation = None
-        self.moveAnimation = None
+        self._anim = VsyncEasingAnimation(widget=self, parent=self)
+        self._anim.setDuration(2600)
+        self._anim.progressChanged.connect(self._OnAnimProgress)
+        self._anim.finished.connect(self.close)  # 动画结束时关闭窗口
+        self._startPos = QPoint()
+        self._endPos = QPoint()
 
     def _applyToastStyle(self, isError: bool):
         self._isError = isError
@@ -55,12 +58,13 @@ class MsgLabel(QWidget):
         return self.label.text()
 
     def stop(self):
+        self._anim.stop()
         self.hide()
-        self.animationGroup.stop()
-        self.animationGroup.clear()
-        self.opacityAnimation = None
-        self.moveAnimation = None
         self.close()
+
+    def closeEvent(self, event):
+        self._anim.stop()
+        super(MsgLabel, self).closeEvent(event)
 
     def show(self):
         self.adjustSize()
@@ -74,27 +78,30 @@ class MsgLabel(QWidget):
             self.move(startPos)
             self.initAnimation(startPos, endPos)
 
+    def _OnAnimProgress(self, t: float):
+        # 轻柔上浮（OutCubic）
+        moveEased = 1.0 - (1.0 - t) ** 3
+        nx = int(round(self._startPos.x() + (self._endPos.x() - self._startPos.x()) * moveEased))
+        ny = int(round(self._startPos.y() + (self._endPos.y() - self._startPos.y()) * moveEased))
+        if nx != self.x() or ny != self.y():
+            self.move(nx, ny)
+        # 透明度：前 70% 保持 0.98，后 30% 按 InQuad 淡出到 0
+        if t <= 0.7:
+            op = 0.98
+        else:
+            u = min(1.0, (t - 0.7) / 0.3)
+            op = 0.98 * (1.0 - u * u)
+        self.setWindowOpacity(op)
+
     def initAnimation(self, startPos, endPos):
-        self.animationGroup.stop()
-        self.animationGroup.clear()
-        # 透明度动画
-        opacityAnimation = QPropertyAnimation(self, b"opacity")
-        opacityAnimation.setStartValue(0.98)
-        opacityAnimation.setKeyValueAt(0.7, 0.98)
-        opacityAnimation.setEndValue(0.0)
-        opacityAnimation.setEasingCurve(QEasingCurve.InQuad)
-        opacityAnimation.setDuration(2600)
-        # 轻柔上浮动画
-        moveAnimation = QPropertyAnimation(self, b"pos")
-        moveAnimation.setStartValue(startPos)
-        moveAnimation.setEndValue(endPos)
-        moveAnimation.setEasingCurve(QEasingCurve.OutCubic)
-        moveAnimation.setDuration(2600)
-        self.animationGroup.addAnimation(opacityAnimation)
-        self.animationGroup.addAnimation(moveAnimation)
-        self.animationGroup.start()
-        self.opacityAnimation = opacityAnimation
-        self.moveAnimation = moveAnimation
+        self._anim.stop()
+        self._startPos = QPoint(startPos)
+        self._endPos = QPoint(endPos)
+        self.setWindowOpacity(0.98)
+        self._anim.setDuration(2600)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.start()
 
     def paintEvent(self, event):
         super(MsgLabel, self).paintEvent(event)

@@ -1,5 +1,4 @@
 PySide6==6.9.3
-websocket-client==0.59.0
 sr-vulkan>=3.3.0
 sr-vulkan-plugin-heif
 Pysocks

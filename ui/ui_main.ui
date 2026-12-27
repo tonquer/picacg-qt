@@ -142,7 +142,6 @@
             <widget class="NasView" name="nasView"/>
             <widget class="LocalReadAllView" name="localReadAllView"/>
             <widget class="LocalReadEpsView" name="localReadEpsView"/>
-            <widget class="ChatNewView" name="chatNewView"/>
             <widget class="HelpView" name="helpView"/>
             <widget class="MyCommentView" name="myCommentView"/>
             <widget class="SettingView" name="settingView"/>
@@ -153,7 +152,6 @@
             <widget class="RankView" name="rankView"/>
             <widget class="CommentView" name="commentView"/>
             <widget class="SubCommentView" name="subCommentView"/>
-            <widget class="ChatView" name="chatView"/>
             <widget class="LoginNewView" name="loginNewView"/>
             <widget class="FavoriteView" name="favorityView"/>
             <widget class="HistoryView" name="historyView"/>
@@ -166,7 +164,6 @@
             <widget class="LocalReadView" name="localReadView"/>
             <widget class="DownloadAllView" name="downloadAllView"/>
             <widget class="BookEpsView" name="bookEpsView"/>
-            <widget class="FriedView" name="friedView"/>
            </widget>
           </item>
          </layout>
@@ -241,12 +238,6 @@
    <container>1</container>
   </customwidget>
   <customwidget>
-   <class>ChatView</class>
-   <extends>QWidget</extends>
-   <header location="global">view.chat.chat_view.h</header>
-   <container>1</container>
-  </customwidget>
-  <customwidget>
    <class>FavoriteView</class>
    <extends>QWidget</extends>
    <header location="global">view.user.favorite_view.h</header>
@@ -307,12 +298,6 @@
    <container>1</container>
   </customwidget>
   <customwidget>
-   <class>FriedView</class>
-   <extends>QWidget</extends>
-   <header location="global">view.fried.fried_view.h</header>
-   <container>1</container>
-  </customwidget>
-  <customwidget>
    <class>DownloadAllView</class>
    <extends>QWidget</extends>
    <header location="global">view.download.download_all_view.h</header>
@@ -322,12 +307,6 @@
    <class>LocalReadView</class>
    <extends>QWidget</extends>
    <header location="global">view.tool.local_read_view.h</header>
-   <container>1</container>
-  </customwidget>
-  <customwidget>
-   <class>ChatNewView</class>
-   <extends>QWidget</extends>
-   <header location="global">view.chat_new.chat_new_view.h</header>
    <container>1</container>
   </customwidget>
   <customwidget>

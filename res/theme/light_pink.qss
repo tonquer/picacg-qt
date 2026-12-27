@@ -203,6 +203,12 @@ QScrollArea {
   border: none;
 }
 
+ComicListWidget,
+CategoryListWidget {
+  background-color: #F8F9FB;
+  border: none;
+}
+
 QToolTip {
   color: #1E293B;
   background-color: #FFFFFF;
@@ -1606,52 +1612,6 @@ NasView QListWidget::item:hover {
 
 NasItemWidget {
   background-color: transparent;
-}
-
-/* Chat & Fried message bubbles */
-QWidget#ChatRoomMsg QWidget#widget,
-QWidget#ChatNewRoomMsg QWidget#widget,
-QWidget#FriedMsg QWidget#widget {
-  background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-}
-
-QWidget#ChatRoomMsg QWidget#replayWidget,
-QWidget#ChatNewRoomMsg QWidget#replayWidget {
-  background-color: #FFFFFF;
-  border: none;
-  border-left: 3px solid #EC4899;
-  border-radius: 6px;
-}
-
-QWidget#ChatRoomMsg QLabel#levelLabel,
-QWidget#ChatRoomMsg QLabel#titleLabel,
-QWidget#ChatNewRoomMsg QLabel#levelLabel,
-QWidget#ChatNewRoomMsg QLabel#titleLabel,
-QWidget#FriedMsg QLabel#levelLabel,
-QWidget#FriedMsg QLabel#titleLabel {
-  background-color: rgba(236, 72, 153, 0.12);
-  color: #EC4899;
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-weight: 600;
-}
-
-QWidget#ChatRoomMsg QLabel#nameLabel,
-QWidget#ChatNewRoomMsg QLabel#nameLabel,
-QWidget#FriedMsg QLabel#nameLabel {
-  color: #1E293B;
-  font-weight: 600;
-}
-
-QWidget#ChatRoomMsg QLabel#indexLabel,
-QWidget#ChatRoomMsg QLabel#infoLabel,
-QWidget#ChatNewRoomMsg QLabel#indexLabel,
-QWidget#ChatNewRoomMsg QLabel#infoLabel,
-QWidget#FriedMsg QLabel#indexLabel,
-QWidget#FriedMsg QLabel#infoLabel {
-  color: #64748B;
 }
 
 QTreeView::branch {

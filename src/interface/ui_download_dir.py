@@ -81,25 +81,15 @@ class Ui_DownloadDir(object):
 
         self.gridLayout.addWidget(self.cacheDir, 1, 1, 1, 1)
 
-        self.label_7 = QLabel(DownloadDir)
-        self.label_7.setObjectName(u"label_7")
-
-        self.gridLayout.addWidget(self.label_7, 2, 0, 1, 1)
-
-        self.chatDir = QLabel(DownloadDir)
-        self.chatDir.setObjectName(u"chatDir")
-
-        self.gridLayout.addWidget(self.chatDir, 2, 1, 1, 1)
-
         self.label_4 = QLabel(DownloadDir)
         self.label_4.setObjectName(u"label_4")
 
-        self.gridLayout.addWidget(self.label_4, 3, 0, 1, 1)
+        self.gridLayout.addWidget(self.label_4, 2, 0, 1, 1)
 
         self.waifu2xDir = QLabel(DownloadDir)
         self.waifu2xDir.setObjectName(u"waifu2xDir")
 
-        self.gridLayout.addWidget(self.waifu2xDir, 3, 1, 1, 1)
+        self.gridLayout.addWidget(self.waifu2xDir, 2, 1, 1, 1)
 
 
         self.verticalLayout.addLayout(self.gridLayout)
@@ -196,8 +186,6 @@ class Ui_DownloadDir(object):
         self.downloadDir.setText("")
         self.label_5.setText(QCoreApplication.translate("DownloadDir", u"\u7f13\u5b58:", None))
         self.cacheDir.setText("")
-        self.label_7.setText(QCoreApplication.translate("DownloadDir", u"\u804a\u5929:", None))
-        self.chatDir.setText("")
         self.label_4.setText(QCoreApplication.translate("DownloadDir", u"\u8d85\u5206\u7f13\u5b58:", None))
         self.waifu2xDir.setText("")
         self.openMemBox.setText(QCoreApplication.translate("DownloadDir", u"\u5f00\u542f\u5185\u5b58\u7f13\u5b58", None))

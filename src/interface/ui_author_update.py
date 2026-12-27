@@ -17,12 +17,13 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidgetItem,
-    QPushButton, QScrollArea, QSizePolicy, QSpacerItem,
-    QVBoxLayout, QWidget)
+    QPushButton, QSizePolicy, QSpacerItem, QVBoxLayout,
+    QWidget)
 
 from component.box.wheel_combo_box import WheelComboBox
 from component.box.wheel_spin_box import WheelSpinBox
 from component.list.comic_list_widget import ComicListWidget
+from component.scroll_area.smooth_scroll_area import SmoothScrollArea
 
 class Ui_AuthorUpdate(object):
     def setupUi(self, AuthorUpdate):
@@ -117,7 +118,7 @@ class Ui_AuthorUpdate(object):
 
         self.verticalLayout_top.addLayout(self.authorFilterBarLayout)
 
-        self.authorScrollArea = QScrollArea(self.widget)
+        self.authorScrollArea = SmoothScrollArea(self.widget)
         self.authorScrollArea.setObjectName(u"authorScrollArea")
         sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         sizePolicy1.setHorizontalStretch(0)

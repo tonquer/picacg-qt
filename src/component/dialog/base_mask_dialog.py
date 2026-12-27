@@ -1,11 +1,13 @@
 # coding:utf-8
 import sys
-from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QKeySequence, QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame,
                                QGraphicsDropShadowEffect, QGraphicsOpacityEffect,
                                QLabel, QPushButton, QSizePolicy, QSpacerItem,
                                QStyle, QVBoxLayout, QWidget)
+
+from component.scroll.vsync_pacer import VsyncEasingAnimation
 
 from config.setting import Setting
 
@@ -228,9 +230,28 @@ class BaseMaskDialog(QDialog):
     def reject(self):
         self.close()
 
+    def _stopFadeAnimation(self):
+        ani = getattr(self, "_opacityAni", None)
+        if ani is not None:
+            ani.stop()
+            ani.deleteLater()
+            self._opacityAni = None
+        effect = getattr(self, "_opacityEffect", None)
+        if effect is not None:
+            if self.graphicsEffect() is effect:
+                self.setGraphicsEffect(None)
+            else:
+                effect.deleteLater()
+            self._opacityEffect = None
+
     def closeEvent(self, arg__1) -> None:
+        self._stopFadeAnimation()
         self.closed.emit()
         arg__1.accept()
+
+    def hideEvent(self, e) -> None:
+        self._stopFadeAnimation()
+        super().hideEvent(e)
 
     def __setShadowEffect(self):
         """ 添加阴影 """
@@ -244,14 +265,18 @@ class BaseMaskDialog(QDialog):
         self._updateMaskStyle()
         self.SyncFooterButtonOrder()
         self._syncHostGeometry()
+        self._stopFadeAnimation()
         opacityEffect = QGraphicsOpacityEffect(self)
+        opacityEffect.setOpacity(0.0)
         self.setGraphicsEffect(opacityEffect)
-        opacityAni = QPropertyAnimation(opacityEffect, b'opacity', self)
-        opacityAni.setStartValue(0)
-        opacityAni.setEndValue(1)
+        opacityAni = VsyncEasingAnimation(widget=self, parent=self)
+        opacityAni.setStartValue(0.0)
+        opacityAni.setEndValue(1.0)
         opacityAni.setDuration(180)
-        opacityAni.setEasingCurve(QEasingCurve.OutCubic)
-        opacityAni.finished.connect(opacityEffect.deleteLater)
+        opacityAni.valueChanged.connect(opacityEffect.setOpacity)
+        opacityAni.finished.connect(self._stopFadeAnimation)
+        self._opacityEffect = opacityEffect
+        self._opacityAni = opacityAni
         opacityAni.start()
         super().showEvent(e)
         self._updateDialogMascotGeometry()

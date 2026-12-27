@@ -221,7 +221,6 @@ class DialogButtonLayoutTests(unittest.TestCase):
             self.assertIn('QPushButton[variant="danger"]', qss)
             self.assertIn('QPushButton[variant="secondary"]', qss)
             self.assertIn("NasItemWidget", qss)
-            self.assertIn("QWidget#ChatRoomMsg QWidget#widget", qss)
             self.assertNotIn("checklist_invert.svg", qss)
             self.assertNotIn("checkbox_checked_invert.svg", qss)
             self.assertNotIn("{primary}", qss)
@@ -236,22 +235,10 @@ class DialogButtonLayoutTests(unittest.TestCase):
             self.assertEqual("#EC4899", QtOwner().GetSemanticColor("primary"))
             self.assertEqual("#DC2626", QtOwner().GetSemanticColor("danger"))
 
-    def test_chat_and_fried_widgets_instantiate_cleanly(self):
+    def test_help_log_and_comic_label_instantiate_cleanly(self):
         with patch.dict(sys.modules, _ensure_optional_deps()):
-            from view.chat.chat_msg_widget import ChatMsgWidget
-            from view.chat_new.chat_new_msg_widget import ChatNewMsgWidget
-            from view.fried.qt_fried_msg import QtFriedMsg
             from view.help.help_log_widget import HelpLogWidget
             from component.label.comic_label import ComicLabel
-
-            room = QWidget()
-            self.addCleanup(room.deleteLater)
-            for cls in (ChatMsgWidget, ChatNewMsgWidget, QtFriedMsg):
-                w = cls(room)
-                self.addCleanup(w.deleteLater)
-                self.assertTrue(w.widget.testAttribute(Qt.WidgetAttribute.WA_StyledBackground))
-                self.assertNotIn("skin_aio_friend_bubble", w.styleSheet())
-                self.assertNotIn("skin_aio_friend_bubble", w.widget.styleSheet())
 
             log_w = HelpLogWidget()
             self.addCleanup(log_w.deleteLater)

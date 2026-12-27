@@ -30,7 +30,7 @@ class DownloadDirView(BaseMaskDialog, Ui_DownloadDir, QtTaskBase):
         self.verticalLayout.insertWidget(1, subtitleLabel)
         self.verticalLayout.insertWidget(2, divider)
         self.label.hide()
-        for lbl in (self.label_3, self.label_5, self.label_7, self.label_4):
+        for lbl in (self.label_3, self.label_5, self.label_4):
             lbl.setProperty("role", "muted")
 
         self.selectDir.clicked.connect(self.SelectSavePath)
@@ -51,7 +51,6 @@ class DownloadDirView(BaseMaskDialog, Ui_DownloadDir, QtTaskBase):
         if Setting.SavePath.value:
             self.lineEdit.setText(Setting.SavePath.value)
             self.downloadDir.setText(os.path.join(Setting.SavePath.value, config.SavePathDir))
-            self.chatDir.setText(os.path.join(Setting.GetCachePath(), config.ChatSavePath))
             self.cacheDir.setText(Setting.GetCachePath())
             self.waifu2xDir.setText(os.path.join(Setting.GetCachePath(), config.Waifu2xPath))
         self.widget.adjustSize()
@@ -65,7 +64,6 @@ class DownloadDirView(BaseMaskDialog, Ui_DownloadDir, QtTaskBase):
                 cacheBase = os.path.join(url, config.CachePathDir)
             else:
                 cacheBase = Setting.GetCachePath()
-            self.chatDir.setText(os.path.join(cacheBase, config.ChatSavePath))
             self.cacheDir.setText(cacheBase)
             self.waifu2xDir.setText(os.path.join(cacheBase, config.Waifu2xPath))
 

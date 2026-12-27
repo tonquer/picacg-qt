@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QListView,
     QListWidgetItem,
-    QScroller,
 )
 
 from config.setting import Setting
@@ -159,8 +158,6 @@ class GameInfoView(QtWidgets.QWidget, Ui_GameInfo, QtTaskBase):
         self.epsListWidget.setSpacing(12)
         self.epsListWidget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.epsListWidget.setFocusPolicy(Qt.NoFocus)
-        if Setting.IsGrabGesture.value:
-            QScroller.grabGesture(self.epsListWidget, QScroller.LeftMouseButtonGesture)
 
         self.androidLink = ""
         self.iosLink = ""
