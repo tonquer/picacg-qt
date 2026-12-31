@@ -490,10 +490,15 @@ class MainView(Main, QtTaskBase):
         return super(self.__class__, self).keyReleaseEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.ForwardButton:
-            self.SwitchWidgetNext()
-        elif event.button() == Qt.BackButton:
-            self.SwitchWidgetLast()
+        if event.button() in (Qt.ForwardButton, Qt.BackButton):
+            if self.totalStackWidget.currentIndex() == 1:
+                self.readView.scrollArea.handle_side_button(event.button() == Qt.ForwardButton)
+                event.accept()
+                return
+            if event.button() == Qt.ForwardButton:
+                self.SwitchWidgetNext()
+            else:
+                self.SwitchWidgetLast()
         self.searchView.lineEdit.CheckClick(event.pos())
         return super(self.__class__, self).mousePressEvent(event)
 

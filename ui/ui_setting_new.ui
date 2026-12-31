@@ -22,11 +22,11 @@
      <property name="enabled">
       <bool>true</bool>
      </property>
-     <property name="role" stdset="0">
-      <string notr="true">danger</string>
-     </property>
      <property name="text">
       <string>你修改的部分设置，需要重启生效</string>
+     </property>
+     <property name="role" stdset="0">
+      <string notr="true">danger</string>
      </property>
     </widget>
    </item>
@@ -96,9 +96,9 @@
         <property name="geometry">
          <rect>
           <x>0</x>
-          <y>-1756</y>
+          <y>0</y>
           <width>732</width>
-          <height>3295</height>
+          <height>3633</height>
          </rect>
         </property>
         <property name="styleSheet">
@@ -239,7 +239,7 @@
             <item>
              <layout class="QHBoxLayout" name="horizontalLayout_theme_color">
               <item>
-               <widget class="QComboBox" name="colorBox">
+               <widget class="WheelComboBox" name="colorBox">
                 <item>
                  <property name="text">
                   <string>橙色</string>
@@ -288,7 +288,7 @@
             <item>
              <layout class="QHBoxLayout" name="horizontalLayout_dialog_btn_style">
               <item>
-               <widget class="QComboBox" name="dialogButtonStyleBox">
+               <widget class="WheelComboBox" name="dialogButtonStyleBox">
                 <item>
                  <property name="text">
                   <string>跟随系统（Win左确定 / Mac右确定）</string>
@@ -1202,14 +1202,14 @@
                 <property name="toolTip">
                  <string>设置当前页之后预取的图片数量，下载并发数固定为5</string>
                 </property>
-                <property name="role" stdset="0">
-                 <string notr="true">helpIcon</string>
-                </property>
                 <property name="text">
                  <string>ⓘ</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignmentFlag::AlignCenter</set>
+                </property>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                </widget>
               </item>
@@ -1286,11 +1286,11 @@
                 <property name="toolTip">
                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;滚动模式下，显示的范围，需小于预下载数量，调大滚动时可减少加载图的闪烁&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </property>
-                <property name="role" stdset="0">
-                 <string notr="true">helpIcon</string>
-                </property>
                 <property name="text">
                  <string>ⓘ</string>
+                </property>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                </widget>
               </item>
@@ -1329,14 +1329,14 @@
                 <property name="toolTip">
                  <string>预取页数大于剩余页数时，提前预取下一章节</string>
                 </property>
-                <property name="role" stdset="0">
-                 <string notr="true">helpIcon</string>
-                </property>
                 <property name="text">
                  <string>ⓘ</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignmentFlag::AlignCenter</set>
+                </property>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                </widget>
               </item>
@@ -1375,14 +1375,14 @@
                 <property name="toolTip">
                  <string>忽略预取数量限制，预取当前页之后直到本章末尾的全部图片</string>
                 </property>
-                <property name="role" stdset="0">
-                 <string notr="true">helpIcon</string>
-                </property>
                 <property name="text">
                  <string>ⓘ</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignmentFlag::AlignCenter</set>
+                </property>
+                <property name="role" stdset="0">
+                 <string notr="true">helpIcon</string>
                 </property>
                </widget>
               </item>
@@ -1723,14 +1723,14 @@
             </item>
             <item>
              <widget class="QLabel" name="modelPathStatusLabel">
-              <property name="role" stdset="0">
-               <string notr="true">muted</string>
-              </property>
               <property name="text">
                <string/>
               </property>
               <property name="wordWrap">
                <bool>true</bool>
+              </property>
+              <property name="role" stdset="0">
+               <string notr="true">muted</string>
               </property>
              </widget>
             </item>
@@ -2005,16 +2005,6 @@
             <item>
              <layout class="QHBoxLayout" name="horizontalLayout_readRules">
               <item>
-               <widget class="QCheckBox" name="readUseRulesCheck">
-                <property name="text">
-                 <string>启用智能超分规则表（按分辨率与标签自动选择模型和倍率）</string>
-                </property>
-                <property name="checked">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
-              <item>
                <widget class="QPushButton" name="editReadRulesButton">
                 <property name="text">
                  <string>配置看图规则</string>
@@ -2042,156 +2032,6 @@
                <string>优先使用下载转换好的缓存</string>
               </property>
              </widget>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_21">
-              <item>
-               <widget class="QLabel" name="label_28">
-                <property name="text">
-                 <string>为了保证速度，图片分辨率小于等于该值时才进行转换（默认4096P）</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="WheelSpinBox" name="lookMaxBox">
-                <property name="minimumSize">
-                 <size>
-                  <width>80</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="minimum">
-                 <number>360</number>
-                </property>
-                <property name="maximum">
-                 <number>10000</number>
-                </property>
-                <property name="value">
-                 <number>4096</number>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_20">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_5">
-              <item>
-               <widget class="QLabel" name="label_14">
-                <property name="minimumSize">
-                 <size>
-                  <width>60</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>156</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string>模型</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QToolButton" name="readModelName">
-                <property name="maximumSize">
-                 <size>
-                  <width>360</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string/>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_3">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_6">
-              <item>
-               <widget class="QLabel" name="label_15">
-                <property name="minimumSize">
-                 <size>
-                  <width>60</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>156</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string>放大倍数</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="WheelDoubleSpinBox" name="readScale">
-                <property name="minimumSize">
-                 <size>
-                  <width>150</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="decimals">
-                 <number>1</number>
-                </property>
-                <property name="maximum">
-                 <double>32.000000000000000</double>
-                </property>
-                <property name="singleStep">
-                 <double>0.100000000000000</double>
-                </property>
-                <property name="value">
-                 <double>2.000000000000000</double>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_4">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
             </item>
            </layout>
           </widget>
@@ -2427,16 +2267,6 @@
             <item>
              <layout class="QHBoxLayout" name="horizontalLayout_downRules">
               <item>
-               <widget class="QCheckBox" name="downUseRulesCheck">
-                <property name="text">
-                 <string>启用智能超分规则表</string>
-                </property>
-                <property name="checked">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
-              <item>
                <widget class="QPushButton" name="editDownRulesButton">
                 <property name="text">
                  <string>配置下载规则</string>
@@ -2445,113 +2275,6 @@
               </item>
               <item>
                <spacer name="horizontalSpacer_downRules">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_9">
-              <item>
-               <widget class="QLabel" name="label_18">
-                <property name="minimumSize">
-                 <size>
-                  <width>60</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>156</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string>模型</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QToolButton" name="downModelName">
-                <property name="maximumSize">
-                 <size>
-                  <width>360</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string/>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_6">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
-            </item>
-            <item>
-             <layout class="QHBoxLayout" name="horizontalLayout_7">
-              <item>
-               <widget class="QLabel" name="label_19">
-                <property name="minimumSize">
-                 <size>
-                  <width>60</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>156</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="text">
-                 <string>放大倍数</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="WheelDoubleSpinBox" name="downScale">
-                <property name="minimumSize">
-                 <size>
-                  <width>150</width>
-                  <height>0</height>
-                 </size>
-                </property>
-                <property name="decimals">
-                 <number>1</number>
-                </property>
-                <property name="maximum">
-                 <double>32.000000000000000</double>
-                </property>
-                <property name="singleStep">
-                 <double>0.100000000000000</double>
-                </property>
-                <property name="value">
-                 <double>2.000000000000000</double>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <spacer name="horizontalSpacer_7">
                 <property name="orientation">
                  <enum>Qt::Orientation::Horizontal</enum>
                 </property>
@@ -3141,11 +2864,11 @@
  <resources/>
  <connections/>
  <buttongroups>
-  <buttongroup name="showCloseButtonGroup"/>
-  <buttongroup name="themeGroup"/>
   <buttongroup name="saveNameGroup"/>
-  <buttongroup name="proxyGroup"/>
+  <buttongroup name="showCloseButtonGroup"/>
   <buttongroup name="logGroup"/>
+  <buttongroup name="proxyGroup"/>
+  <buttongroup name="themeGroup"/>
   <buttongroup name="languageGroup"/>
  </buttongroups>
 </ui>

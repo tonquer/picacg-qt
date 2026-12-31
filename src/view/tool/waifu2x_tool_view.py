@@ -273,8 +273,9 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
         self.curIndex = 0
         # self.resize(800, 900)
         self.checkBox.setChecked(True)
-        from config.setting import Setting
-        self._selectedModels = [Setting.LookModelName.value] if Setting.LookModelName.value else []
+        from tools.sr_rules import SrRuleEngine
+        default_model = SrRuleEngine.DefaultFallbackModel("look")
+        self._selectedModels = [default_model] if default_model else []
         self._UpdateModelButtonDisplay()
 
         # self.comboBox.setCurrentIndex(self.index)
@@ -369,9 +370,10 @@ class Waifu2xToolView(QtWidgets.QWidget, Ui_Waifu2xTool, QtTaskBase):
         from tools.sr_models import SrModelManager
         models = [m for m in getattr(self, "_selectedModels", []) if m]
         if not models:
-            from config.setting import Setting
-            if Setting.LookModelName.value:
-                models = [Setting.LookModelName.value]
+            from tools.sr_rules import SrRuleEngine
+            default_model = SrRuleEngine.DefaultFallbackModel("look")
+            if default_model:
+                models = [default_model]
                 self._selectedModels = models
         if len(models) <= 1:
             model_name = models[0] if models else ""

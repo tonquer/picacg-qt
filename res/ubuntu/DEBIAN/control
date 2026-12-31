@@ -1,9 +1,8 @@
 Package: picacg
-Version: 1.5.8.1
+Version: 1.5.9
 Section: utils
 Priority: optional
 Architecture: amd64
-Depends:
 Installed-Size: 102400
 Maintainer: tonquer
 Description: A picacg comic browser

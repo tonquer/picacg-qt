@@ -567,6 +567,27 @@ class ReqAndDohTests(unittest.TestCase):
         ):
             self.assertEqual(GlobalConfig.GetAddress(2), [GlobalConfig.Address.value[0]])
 
+    def test_ech_timer_timeout_does_not_refetch_doh(self):
+        from view.user.login_new_view import LoginNewView
+
+        view = SimpleNamespace(
+            timer=Mock(),
+            InitEchConfig=Mock(),
+            proxyWidget=SimpleNamespace(InitDohDns=Mock()),
+        )
+
+        LoginNewView.Init(view)
+        view.timer.start.assert_called_once()
+        view.InitEchConfig.assert_called_once()
+        view.proxyWidget.InitDohDns.assert_called_once_with(force=True)
+
+        view.InitEchConfig.reset_mock()
+        view.proxyWidget.InitDohDns.reset_mock()
+
+        LoginNewView.HourTimeOut(view)
+        view.InitEchConfig.assert_called_once()
+        view.proxyWidget.InitDohDns.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

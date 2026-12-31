@@ -306,7 +306,10 @@ def HandleWheelScroll(event, scrollBar, area=None, orientation=Qt.Orientation.Ve
             QScrollBar.setValue(scrollBar, target)
             if hasattr(scrollBar, "Stop"):
                 scrollBar.Stop()
-            if hasattr(scrollBar, "MoveEvent") and (target == scrollBar.maximum() or target == scrollBar.minimum()):
+            if hasattr(scrollBar, "MoveEvent") and (
+                (px < 0 and target == scrollBar.maximum())
+                or (px > 0 and target == scrollBar.minimum() and scrollBar.minimum() < scrollBar.maximum())
+            ):
                 scrollBar.MoveEvent.emit()
             event.accept()
             return True

@@ -1,0 +1,20 @@
+# 统一仓库内所有文本文件使用 LF 换行符
+* text=auto eol=lf
+
+# Windows 批处理脚本保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 显式标记二进制资源文件
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.qm binary
+*.7z binary
+*.zip binary
+*.apk binary
+*.db binary

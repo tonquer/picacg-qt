@@ -39,7 +39,7 @@ Issues1 = "https://github.com/tonquer/picacg-qt/issues"
 
 UpdateVersion = "v1.5.9"
 RealVersion = "v1.5.9"
-TimeVersion = "2026-12-25"
+TimeVersion = "2027-1-1"
 DbVersion = ""
 
 Waifu2xVersion = "1.2.0"

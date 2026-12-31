@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import sys
 from functools import partial
 
 from PySide6 import QtWidgets, QtCore, QtGui
@@ -317,9 +318,10 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
 
         hasCache = False
         if bookId:
-            path = os.path.join(Setting.GetCachePath(), "book/{}".format(bookId))
-            waifuPath = os.path.join(Setting.GetCachePath(), "waifu2x/book/{}".format(bookId))
-            hasCache = os.path.isdir(path) or os.path.isdir(waifuPath)
+            cachePaths = self._GetBookCachePaths(bookId)
+            hasDiskRoot = bool(Setting.SavePath.value) if sys.platform == "win32" else bool(Setting.GetCachePath())
+            hasDiskCache = hasDiskRoot and any(os.path.isdir(p) for p in cachePaths)
+            hasCache = hasDiskCache or TaskCache().HasMemData(bookId)
         if hasCache:
             self.clearButton.setIcon(RenderSvgIcon("trash", dangerColor, 20))
         else:
@@ -661,7 +663,7 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
             if Setting.CoverIsOpenWaifu.value:
                 w, h, mat,_ = ToolUtil.GetPictureSize(self.pictureData)
                 if max(w, h) <= Setting.CoverMaxNum.value:
-                    model = ToolUtil.GetModelByIndex(Setting.CoverLookModelName.value, Setting.CoverLookScale.value, mat)
+                    model = ToolUtil.GetCoverScaleModel(Setting.CoverLookScale.value, mat)
                     otherParams = {"bookId": self.bookId, "type": "cover"}
                     self.AddConvertTask(self.path, self.pictureData, model, self.Waifu2xPictureBack, otherParams=otherParams)
         else:
@@ -840,24 +842,30 @@ class BookInfoView(QtWidgets.QWidget, Ui_BookInfo, QtTaskBase):
                 self.UpdateFavoriteIcon()
                 QtOwner().OpenLocalFavoriteFold(self.bookId)
 
+    @staticmethod
+    def _GetBookCachePaths(bookId):
+        cacheRoot = Setting.GetCachePath()
+        bid = str(bookId)
+        imgPath = os.path.join(cacheRoot, "book", bid)
+        waifuPath = os.path.join(cacheRoot, "waifu2x", "book", bid)
+        return imgPath, waifuPath
+
     def ClearCache(self):
         if not self.bookId:
             return
-        cacheRoot = Setting.GetCachePath()
-        if not cacheRoot:
-            return
-        path = os.path.join(cacheRoot, "book", str(self.bookId))
-        waifuPath = os.path.join(cacheRoot, "waifu2x", "book", str(self.bookId))
+        imgPath, waifuPath = self._GetBookCachePaths(self.bookId)
         if BikaMessageDialog.Confirm(
             self,
             Str.GetStr(Str.ClearCache),
-            Str.GetStr(Str.ConfirmClearBookCache).format(path, waifuPath),
+            Str.GetStr(Str.ConfirmClearBookCache).format(imgPath, waifuPath),
         ):
-            if os.path.isdir(path):
-                shutil.rmtree(path, True)
-            if os.path.isdir(waifuPath):
-                shutil.rmtree(waifuPath, True)
-            TaskCache().RemoveCacheDiskByPrefixes([path, waifuPath])
+            hasDiskRoot = bool(Setting.SavePath.value) if sys.platform == "win32" else bool(Setting.GetCachePath())
+            if hasDiskRoot:
+                allPaths = [imgPath, waifuPath]
+                for cacheDir in allPaths:
+                    if os.path.isdir(cacheDir):
+                        shutil.rmtree(cacheDir, True)
+                TaskCache().RemoveCacheDiskByPrefixes(allPaths)
             TaskCache().ClearMemData(self.bookId)
         self.UpdateFavoriteIcon()
 

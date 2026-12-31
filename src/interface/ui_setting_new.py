@@ -15,10 +15,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
-    QCommandLinkButton, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QRadioButton, QSizePolicy,
-    QSpacerItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QCommandLinkButton,
+    QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QRadioButton, QSizePolicy, QSpacerItem,
+    QToolButton, QVBoxLayout, QWidget)
 
 from component.box.wheel_combo_box import WheelComboBox
 from component.box.wheel_double_spin_box import WheelDoubleSpinBox
@@ -82,7 +82,7 @@ class Ui_SettingNew(object):
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, -1756, 732, 3295))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 732, 3633))
         self.scrollAreaWidgetContents.setStyleSheet(u"")
         self.verticalLayout_4 = QVBoxLayout(self.scrollAreaWidgetContents)
         self.verticalLayout_4.setObjectName(u"verticalLayout_4")
@@ -160,7 +160,7 @@ class Ui_SettingNew(object):
 
         self.horizontalLayout_theme_color = QHBoxLayout()
         self.horizontalLayout_theme_color.setObjectName(u"horizontalLayout_theme_color")
-        self.colorBox = QComboBox(self.frame_2)
+        self.colorBox = WheelComboBox(self.frame_2)
         self.colorBox.addItem("")
         self.colorBox.addItem("")
         self.colorBox.setObjectName(u"colorBox")
@@ -183,7 +183,7 @@ class Ui_SettingNew(object):
 
         self.horizontalLayout_dialog_btn_style = QHBoxLayout()
         self.horizontalLayout_dialog_btn_style.setObjectName(u"horizontalLayout_dialog_btn_style")
-        self.dialogButtonStyleBox = QComboBox(self.frame_2)
+        self.dialogButtonStyleBox = WheelComboBox(self.frame_2)
         self.dialogButtonStyleBox.addItem("")
         self.dialogButtonStyleBox.addItem("")
         self.dialogButtonStyleBox.addItem("")
@@ -656,8 +656,8 @@ class Ui_SettingNew(object):
         self.prefetchCountHelp = QLabel(self.prefetchFrame)
         self.prefetchCountHelp.setObjectName(u"prefetchCountHelp")
         self.prefetchCountHelp.setMaximumSize(QSize(24, 24))
-        self.prefetchCountHelp.setProperty(u"role", u"helpIcon")
         self.prefetchCountHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.prefetchCountHelp.setProperty(u"role", u"helpIcon")
 
         self.prefetchCountLayout.addWidget(self.prefetchCountHelp)
 
@@ -728,8 +728,8 @@ class Ui_SettingNew(object):
         self.crossChapterPrefetchHelp = QLabel(self.prefetchFrame)
         self.crossChapterPrefetchHelp.setObjectName(u"crossChapterPrefetchHelp")
         self.crossChapterPrefetchHelp.setMaximumSize(QSize(24, 24))
-        self.crossChapterPrefetchHelp.setProperty(u"role", u"helpIcon")
         self.crossChapterPrefetchHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.crossChapterPrefetchHelp.setProperty(u"role", u"helpIcon")
 
         self.crossChapterPrefetchLayout.addWidget(self.crossChapterPrefetchHelp)
 
@@ -750,8 +750,8 @@ class Ui_SettingNew(object):
         self.prefetchWholeChapterHelp = QLabel(self.prefetchFrame)
         self.prefetchWholeChapterHelp.setObjectName(u"prefetchWholeChapterHelp")
         self.prefetchWholeChapterHelp.setMaximumSize(QSize(24, 24))
-        self.prefetchWholeChapterHelp.setProperty(u"role", u"helpIcon")
         self.prefetchWholeChapterHelp.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.prefetchWholeChapterHelp.setProperty(u"role", u"helpIcon")
 
         self.prefetchWholeChapterLayout.addWidget(self.prefetchWholeChapterHelp)
 
@@ -956,8 +956,8 @@ class Ui_SettingNew(object):
 
         self.modelPathStatusLabel = QLabel(self.frame_10)
         self.modelPathStatusLabel.setObjectName(u"modelPathStatusLabel")
-        self.modelPathStatusLabel.setProperty(u"role", u"muted")
         self.modelPathStatusLabel.setWordWrap(True)
+        self.modelPathStatusLabel.setProperty(u"role", u"muted")
 
         self.verticalLayout_12.addWidget(self.modelPathStatusLabel)
 
@@ -1083,12 +1083,6 @@ class Ui_SettingNew(object):
 
         self.horizontalLayout_readRules = QHBoxLayout()
         self.horizontalLayout_readRules.setObjectName(u"horizontalLayout_readRules")
-        self.readUseRulesCheck = QCheckBox(self.frame_8)
-        self.readUseRulesCheck.setObjectName(u"readUseRulesCheck")
-        self.readUseRulesCheck.setChecked(True)
-
-        self.horizontalLayout_readRules.addWidget(self.readUseRulesCheck)
-
         self.editReadRulesButton = QPushButton(self.frame_8)
         self.editReadRulesButton.setObjectName(u"editReadRulesButton")
 
@@ -1105,77 +1099,6 @@ class Ui_SettingNew(object):
         self.preDownWaifu2x.setObjectName(u"preDownWaifu2x")
 
         self.verticalLayout_10.addWidget(self.preDownWaifu2x)
-
-        self.horizontalLayout_21 = QHBoxLayout()
-        self.horizontalLayout_21.setObjectName(u"horizontalLayout_21")
-        self.label_28 = QLabel(self.frame_8)
-        self.label_28.setObjectName(u"label_28")
-
-        self.horizontalLayout_21.addWidget(self.label_28)
-
-        self.lookMaxBox = WheelSpinBox(self.frame_8)
-        self.lookMaxBox.setObjectName(u"lookMaxBox")
-        self.lookMaxBox.setMinimumSize(QSize(80, 0))
-        self.lookMaxBox.setMinimum(360)
-        self.lookMaxBox.setMaximum(10000)
-        self.lookMaxBox.setValue(4096)
-
-        self.horizontalLayout_21.addWidget(self.lookMaxBox)
-
-        self.horizontalSpacer_20 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_21.addItem(self.horizontalSpacer_20)
-
-
-        self.verticalLayout_10.addLayout(self.horizontalLayout_21)
-
-        self.horizontalLayout_5 = QHBoxLayout()
-        self.horizontalLayout_5.setObjectName(u"horizontalLayout_5")
-        self.label_14 = QLabel(self.frame_8)
-        self.label_14.setObjectName(u"label_14")
-        self.label_14.setMinimumSize(QSize(60, 0))
-        self.label_14.setMaximumSize(QSize(156, 16777215))
-
-        self.horizontalLayout_5.addWidget(self.label_14)
-
-        self.readModelName = QToolButton(self.frame_8)
-        self.readModelName.setObjectName(u"readModelName")
-        self.readModelName.setMaximumSize(QSize(360, 16777215))
-
-        self.horizontalLayout_5.addWidget(self.readModelName)
-
-        self.horizontalSpacer_3 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_5.addItem(self.horizontalSpacer_3)
-
-
-        self.verticalLayout_10.addLayout(self.horizontalLayout_5)
-
-        self.horizontalLayout_6 = QHBoxLayout()
-        self.horizontalLayout_6.setObjectName(u"horizontalLayout_6")
-        self.label_15 = QLabel(self.frame_8)
-        self.label_15.setObjectName(u"label_15")
-        self.label_15.setMinimumSize(QSize(60, 0))
-        self.label_15.setMaximumSize(QSize(156, 16777215))
-
-        self.horizontalLayout_6.addWidget(self.label_15)
-
-        self.readScale = WheelDoubleSpinBox(self.frame_8)
-        self.readScale.setObjectName(u"readScale")
-        self.readScale.setMinimumSize(QSize(150, 0))
-        self.readScale.setDecimals(1)
-        self.readScale.setMaximum(32.000000000000000)
-        self.readScale.setSingleStep(0.100000000000000)
-        self.readScale.setValue(2.000000000000000)
-
-        self.horizontalLayout_6.addWidget(self.readScale)
-
-        self.horizontalSpacer_4 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_6.addItem(self.horizontalSpacer_4)
-
-
-        self.verticalLayout_10.addLayout(self.horizontalLayout_6)
 
 
         self.verticalLayout_4.addWidget(self.frame_8)
@@ -1293,12 +1216,6 @@ class Ui_SettingNew(object):
 
         self.horizontalLayout_downRules = QHBoxLayout()
         self.horizontalLayout_downRules.setObjectName(u"horizontalLayout_downRules")
-        self.downUseRulesCheck = QCheckBox(self.frame_9)
-        self.downUseRulesCheck.setObjectName(u"downUseRulesCheck")
-        self.downUseRulesCheck.setChecked(True)
-
-        self.horizontalLayout_downRules.addWidget(self.downUseRulesCheck)
-
         self.editDownRulesButton = QPushButton(self.frame_9)
         self.editDownRulesButton.setObjectName(u"editDownRulesButton")
 
@@ -1310,54 +1227,6 @@ class Ui_SettingNew(object):
 
 
         self.verticalLayout_11.addLayout(self.horizontalLayout_downRules)
-
-        self.horizontalLayout_9 = QHBoxLayout()
-        self.horizontalLayout_9.setObjectName(u"horizontalLayout_9")
-        self.label_18 = QLabel(self.frame_9)
-        self.label_18.setObjectName(u"label_18")
-        self.label_18.setMinimumSize(QSize(60, 0))
-        self.label_18.setMaximumSize(QSize(156, 16777215))
-
-        self.horizontalLayout_9.addWidget(self.label_18)
-
-        self.downModelName = QToolButton(self.frame_9)
-        self.downModelName.setObjectName(u"downModelName")
-        self.downModelName.setMaximumSize(QSize(360, 16777215))
-
-        self.horizontalLayout_9.addWidget(self.downModelName)
-
-        self.horizontalSpacer_6 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_9.addItem(self.horizontalSpacer_6)
-
-
-        self.verticalLayout_11.addLayout(self.horizontalLayout_9)
-
-        self.horizontalLayout_7 = QHBoxLayout()
-        self.horizontalLayout_7.setObjectName(u"horizontalLayout_7")
-        self.label_19 = QLabel(self.frame_9)
-        self.label_19.setObjectName(u"label_19")
-        self.label_19.setMinimumSize(QSize(60, 0))
-        self.label_19.setMaximumSize(QSize(156, 16777215))
-
-        self.horizontalLayout_7.addWidget(self.label_19)
-
-        self.downScale = WheelDoubleSpinBox(self.frame_9)
-        self.downScale.setObjectName(u"downScale")
-        self.downScale.setMinimumSize(QSize(150, 0))
-        self.downScale.setDecimals(1)
-        self.downScale.setMaximum(32.000000000000000)
-        self.downScale.setSingleStep(0.100000000000000)
-        self.downScale.setValue(2.000000000000000)
-
-        self.horizontalLayout_7.addWidget(self.downScale)
-
-        self.horizontalSpacer_7 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_7.addItem(self.horizontalSpacer_7)
-
-
-        self.verticalLayout_11.addLayout(self.horizontalLayout_7)
 
 
         self.verticalLayout_4.addWidget(self.frame_9)
@@ -1838,13 +1707,8 @@ class Ui_SettingNew(object):
 
         self.label_12.setText(QCoreApplication.translate("SettingNew", u"\u770b\u56fe\u8d85\u5206\u6a21\u5f0f", None))
         self.readCheckBox.setText(QCoreApplication.translate("SettingNew", u"\u662f\u5426\u542f\u7528", None))
-        self.readUseRulesCheck.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u667a\u80fd\u8d85\u5206\u89c4\u5219\u8868\uff08\u6309\u5206\u8fa8\u7387\u4e0e\u6807\u7b7e\u81ea\u52a8\u9009\u62e9\u6a21\u578b\u548c\u500d\u7387\uff09", None))
         self.editReadRulesButton.setText(QCoreApplication.translate("SettingNew", u"\u914d\u7f6e\u770b\u56fe\u89c4\u5219", None))
         self.preDownWaifu2x.setText(QCoreApplication.translate("SettingNew", u"\u4f18\u5148\u4f7f\u7528\u4e0b\u8f7d\u8f6c\u6362\u597d\u7684\u7f13\u5b58", None))
-        self.label_28.setText(QCoreApplication.translate("SettingNew", u"\u4e3a\u4e86\u4fdd\u8bc1\u901f\u5ea6\uff0c\u56fe\u7247\u5206\u8fa8\u7387\u5c0f\u4e8e\u7b49\u4e8e\u8be5\u503c\u65f6\u624d\u8fdb\u884c\u8f6c\u6362\uff08\u9ed8\u8ba44096P\uff09", None))
-        self.label_14.setText(QCoreApplication.translate("SettingNew", u"\u6a21\u578b", None))
-        self.readModelName.setText("")
-        self.label_15.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
         self.label_24.setText(QCoreApplication.translate("SettingNew", u"\u5c01\u9762\u8d85\u5206\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u6240\u6709\u5c01\u9762\u4f1a\u7ecf\u8fc7\u8d85\u5206\u5904\u7406\uff09", None))
         self.coverCheckBox.setText(QCoreApplication.translate("SettingNew", u"\u662f\u5426\u542f\u7528", None))
         self.label_22.setText(QCoreApplication.translate("SettingNew", u"\u4e3a\u4e86\u4fdd\u8bc1\u901f\u5ea6\uff0c\u5c01\u9762\u5206\u8fa8\u7387\u5c0f\u4e8e\u7b49\u4e8e\u8be5\u503c\u65f6\u624d\u8fdb\u884c\u8f6c\u6362\uff08\u9ed8\u8ba4400P\uff09", None))
@@ -1853,11 +1717,7 @@ class Ui_SettingNew(object):
         self.label_26.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
         self.label_16.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u8d85\u5206\u6a21\u5f0f\uff08\u5f00\u542f\u540e\u4e0b\u8f7d\u5b8c\u6210\u4f1a\u7ecf\u8fc7\u8d85\u5206\u5904\u7406\uff09", None))
         self.downAuto.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u5b8c\u540e\u81ea\u52a8\u8f6c\u6362", None))
-        self.downUseRulesCheck.setText(QCoreApplication.translate("SettingNew", u"\u542f\u7528\u667a\u80fd\u8d85\u5206\u89c4\u5219\u8868", None))
         self.editDownRulesButton.setText(QCoreApplication.translate("SettingNew", u"\u914d\u7f6e\u4e0b\u8f7d\u89c4\u5219", None))
-        self.label_18.setText(QCoreApplication.translate("SettingNew", u"\u6a21\u578b", None))
-        self.downModelName.setText("")
-        self.label_19.setText(QCoreApplication.translate("SettingNew", u"\u653e\u5927\u500d\u6570", None))
         self.downloadLabel.setText(QCoreApplication.translate("SettingNew", u"\u4e0b\u8f7d\u4e0e\u7f13\u5b58", None))
         self.label_36.setText(QCoreApplication.translate("SettingNew", u"\u4fdd\u5b58\u8def\u5f84\u683c\u5f0f\u8bbe\u7f6e\uff08\u65b0\u4e0b\u8f7d\u7684\u6587\u4ef6\u624d\u80fd\u751f\u6548\uff09", None))
         self.saveNameButton0.setText(QCoreApplication.translate("SettingNew", u"\u4f5c\u54c1\u540d\uff08\u9ed8\u8ba4\uff09", None))

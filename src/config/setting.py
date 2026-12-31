@@ -118,6 +118,12 @@ class Setting:
     # ScaleLevel = SettingValue("GeneraSetting", 0, True, ["Auto", 100, 125, 150, 175, 200])
     IsUseScaleFactor = SettingValue("GeneraSetting", 0, True)
     ScaleFactor = SettingValue("GeneraSetting", 100, True)
+    RefreshRateMode = SettingValue(
+        "GeneraSetting",
+        0,
+        False,
+        ["auto", "screen", "60", "120", "144", "180", "240", "480"],
+    )
 
     # IsUseTitleBar = SettingValue("GeneraSetting", 1, True)
 
@@ -182,26 +188,15 @@ class Setting:
     CoverIsOpenWaifu = SettingValue("Waifu2xSetting", 0, False)
     CoverMaxNum = SettingValue("Waifu2xSetting", 400, False)
     CoverLookModel = SettingValue("Waifu2xSetting", 0, False)
-    CoverLookModelName = SettingValue("Waifu2xSetting", "MODEL_WAIFU2X_ANIME_UP2X_DENOISE3X", False)
+    CoverLookModelName = SettingValue("Waifu2xSetting", "MODEL_ILLUSTRATIONJANAI_V3DENOISE_SPAN_S_UP2X", False)
     # CoverLookModel = SettingValue("Waifu2xSetting", 0, False)
     # CoverLookNoise = SettingValue("Waifu2xSetting", 3, False)
     CoverLookScale = SettingValue("Waifu2xSetting", 2.0, False)
 
     IsOpenWaifu = SettingValue("Waifu2xSetting", 0, False)
-    LookMaxNum = SettingValue("Waifu2xSetting", 4096, False)
-    LookModelName = SettingValue("Waifu2xSetting", "MODEL_WAIFU2X_ANIME_UP2X_DENOISE3X", False)
-    # LookModel = SettingValue("Waifu2xSetting", 0, False)
-    # LookNoise = SettingValue("Waifu2xSetting", 3, False)
-    LookScale = SettingValue("Waifu2xSetting", 2.0, False)
-    LookUseSrRules = SettingValue("Waifu2xSetting", 1, False)
     LookSrRules = SettingValue("Waifu2xSetting", "", False)
 
     DownloadAuto = SettingValue("Waifu2xSetting", 0, False)
-    DownloadModelName = SettingValue("Waifu2xSetting", "MODEL_WAIFU2X_CUNET_UP2X_DENOISE3X", False)
-    # DownloadModel = SettingValue("Waifu2xSetting", 1, False)
-    # DownloadNoise = SettingValue("Waifu2xSetting", 3, False)
-    DownloadScale = SettingValue("Waifu2xSetting", 2.0, False)
-    DownloadUseSrRules = SettingValue("Waifu2xSetting", 1, False)
     DownloadSrRules = SettingValue("Waifu2xSetting", "", False)
 
     # 看图设置
@@ -229,7 +224,7 @@ class Setting:
     BatchSrState = SettingValue("BatchSrTool", "", False)
     BatchSrFmt = SettingValue("BatchSrTool", "", False)
 
-    BatchSrModelName = SettingValue("BatchSrTool", "MODEL_WAIFU2X_CUNET_UP2X_DENOISE3X", False)
+    BatchSrModelName = SettingValue("BatchSrTool", "MODEL_REALCUGAN_PRO_UP2X_DENOISE3X", False)
     BatchSrScale = SettingValue("BatchSrTool", 2.0, False)
 
     # Other
@@ -349,6 +344,12 @@ class Setting:
     @staticmethod
     def GetStatePath():
         return Setting._xdgDir("XDG_STATE_HOME", ".local/state")
+
+    @staticmethod
+    def GetModelPath():
+        if sys.platform == "win32":
+            return "models"
+        return os.path.join(Setting.GetStatePath(), "models")
 
     @staticmethod
     def GetLogPath():

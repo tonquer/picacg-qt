@@ -3,7 +3,7 @@ from functools import partial
 from PySide6 import QtWidgets
 from PySide6.QtCore import QEvent, Qt, QPersistentModelIndex, QRect, QTimer
 from PySide6.QtGui import QCursor, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import QListWidgetItem, QMenu, QApplication, QListView
+from PySide6.QtWidgets import QAbstractItemView, QListWidgetItem, QMenu, QApplication, QListView
 from unicodedata import category
 
 from component.dialog.bika_message_dialog import BikaMessageDialog
@@ -41,12 +41,27 @@ class ComicListWidget(BaseListWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.itemClicked.connect(self.SelectItem)
         self.setItemDelegate(ComicItemDelegate(self))
+        self._hiddenCacheTimer = QTimer(self)
+        self._hiddenCacheTimer.setSingleShot(True)
+        self._hiddenCacheTimer.timeout.connect(self._ReleaseHiddenCache)
+        self.model().rowsRemoved.connect(self._InvalidateRowLayout)
+        self.model().rowsMoved.connect(self._InvalidateRowLayout)
+        self.model().layoutChanged.connect(self._InvalidateRowLayout)
+        if self.vScrollBar is not None and hasattr(self.vScrollBar, "SetSubPixelViewport"):
+            self.vScrollBar.SetSubPixelViewport(self.viewport())
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self._hoveredRow = -1
+        self._pointerInViewport = False
+        self._lastScrollSubOffset = 0.0
+        self._paintPassId = 0
         self._pendingLazyLoads = []
         self._lazyLoadScheduled = False
+        self._coverRefresh = {}
+        self._coverTimer = QTimer(self)
+        self._coverTimer.setSingleShot(True)
+        self._coverTimer.timeout.connect(self._RefreshVisibleCovers)
         self._ApplyViewportBackground()
         self.isDelMenu = False
         self.isGame = False
@@ -90,7 +105,7 @@ class ComicListWidget(BaseListWidget):
         pal.setColor(QPalette.ColorRole.Base, bg)
         pal.setColor(QPalette.ColorRole.Window, bg)
         vp.setPalette(pal)
-        vp.setAutoFillBackground(True)
+        vp.setAutoFillBackground(False)
         vp.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
 
     def _UpdateCardItem(self, item):
@@ -146,74 +161,190 @@ class ComicListWidget(BaseListWidget):
             self._ApplyViewportBackground()
             self.viewport().update()
 
+    def _UpdateHoverRow(self, newRow: int) -> None:
+        if newRow == self._hoveredRow:
+            return
+        oldRow = self._hoveredRow
+        self._hoveredRow = newRow
+        vp = self.viewport()
+        if vp is None:
+            return
+        model = self.model()
+        if model is not None:
+            vpRect = vp.rect()
+            if 0 <= oldRow < self.count():
+                oldIdx = model.index(oldRow, 0)
+                if oldIdx.isValid():
+                    r = self.visualRect(oldIdx)
+                    if r.isValid() and vpRect.intersects(r):
+                        vp.update(r)
+            if 0 <= newRow < self.count():
+                newIdx = model.index(newRow, 0)
+                if newIdx.isValid():
+                    r = self.visualRect(newIdx)
+                    if r.isValid() and vpRect.intersects(r):
+                        vp.update(r)
+        if newRow >= 0:
+            vp.setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            vp.unsetCursor()
+
+    def event(self, event):
+        dprEvt = getattr(QEvent.Type, "DevicePixelRatioChange", None)
+        res = BaseListWidget.event(self, event)
+        if dprEvt is not None and event is not None and event.type() == dprEvt:
+            vp = self.viewport()
+            delegate = self.itemDelegate()
+            if vp is not None:
+                if hasattr(delegate, "PurgeStaleDprCache"):
+                    delegate.PurgeStaleDprCache(vp.devicePixelRatioF() or 1.0)
+                vp.update()
+        return res
+
     def mouseMoveEvent(self, event):
+        self._pointerInViewport = True
         idx = self.indexAt(event.position().toPoint())
         row = idx.row() if idx.isValid() else -1
-        if row != self._hoveredRow:
-            oldRow = self._hoveredRow
-            self._hoveredRow = row
-            if oldRow >= 0 and oldRow < self.count():
-                oldIdx = self.model().index(oldRow, 0)
-                if oldIdx.isValid():
-                    self.viewport().update(self.visualRect(oldIdx))
-            if row >= 0:
-                self.viewport().update(self.visualRect(idx))
-                self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
-            else:
-                self.viewport().unsetCursor()
+        self._UpdateHoverRow(row)
         BaseListWidget.mouseMoveEvent(self, event)
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:
-        BaseListWidget.scrollContentsBy(self, dx, dy)
+        vp = self.viewport()
+        delegate = self.itemDelegate()
+        if dy and isinstance(delegate, ComicItemDelegate):
+            delegate.rowCache.scroll(dy)
+        needFull = False
+        if (dx != 0 or dy != 0) and vp is not None:
+            dpr = vp.devicePixelRatioF() or 1.0
+            subOffset = float(getattr(self.vScrollBar, "subOffset", 0.0) or 0.0) if self.vScrollBar is not None else 0.0
+            subChanged = abs(subOffset - self._lastScrollSubOffset) > 1e-9
+            self._lastScrollSubOffset = subOffset
+            if (
+                subChanged
+                or abs(dy * dpr - round(dy * dpr)) > 1e-3
+                or abs(dx * dpr - round(dx * dpr)) > 1e-3
+            ):
+                needFull = True
+
+        # 确定本帧需要整视口重绘且处于普通按像素滚动态时，跳过 QListView::scrollContentsBy 内的
+        # viewport().scroll(dx, dy) 软件后备缓冲整屏搬运，仅更新编辑器几何与悬停状态并请求整视口重绘；
+        # 其余局部滚动帧与拖拽/编辑态仍走基类局部搬运路径。
+        skipBackingScroll = (
+            needFull
+            and vp is not None
+            and (dy == 0 or self.verticalScrollMode() == QAbstractItemView.ScrollPerPixel)
+            and (dx == 0 or self.horizontalScrollMode() == QAbstractItemView.ScrollPerPixel)
+            and self.state() == QAbstractItemView.NoState
+        )
+        if skipBackingScroll:
+            self.updateEditorGeometries()
+        else:
+            BaseListWidget.scrollContentsBy(self, dx, dy)
+
         if dx != 0 or dy != 0:
-            vp = self.viewport()
             if vp is not None:
-                if self._hoveredRow >= 0:
+                if self._hoveredRow >= 0 or self._pointerInViewport:
                     pos = vp.mapFromGlobal(QCursor.pos())
                     if vp.rect().contains(pos):
                         idx = self.indexAt(pos)
-                        self._hoveredRow = idx.row() if idx.isValid() else -1
+                        newRow = idx.row() if idx.isValid() else -1
                     else:
-                        self._hoveredRow = -1
-                dpr = vp.devicePixelRatioF() or 1.0
-                if abs(dy * dpr - round(dy * dpr)) > 1e-3 or abs(dx * dpr - round(dx * dpr)) > 1e-3:
+                        newRow = -1
+                    self._UpdateHoverRow(newRow)
+                if needFull:
                     vp.update()
 
     def leaveEvent(self, event):
-        if self._hoveredRow >= 0:
-            oldRow = self._hoveredRow
-            self._hoveredRow = -1
-            if oldRow < self.count():
-                oldIdx = self.model().index(oldRow, 0)
-                if oldIdx.isValid():
-                    self.viewport().update(self.visualRect(oldIdx))
-            self.viewport().unsetCursor()
+        self._pointerInViewport = False
+        self._UpdateHoverRow(-1)
         BaseListWidget.leaveEvent(self, event)
+
+    def _InvalidateRowLayout(self):
+        delegate = self.itemDelegate()
+        if isinstance(delegate, ComicItemDelegate):
+            delegate.rowCache.invalidateLayout()
+
+    def _ReleaseHiddenCache(self):
+        delegate = self.itemDelegate()
+        if not self.isVisible() and isinstance(delegate, ComicItemDelegate):
+            delegate.ClearCardCache()
+
+    def showEvent(self, event):
+        self._hiddenCacheTimer.stop()
+        BaseListWidget.showEvent(self, event)
+
+    def hideEvent(self, event):
+        self._pointerInViewport = False
+        self._hoveredRow = -1
+        self._InvalidateRowLayout()
+        # 短暂切页可复用现有像素；其他列表有内存压力时仍可立即回收。
+        self._hiddenCacheTimer.start(750)
+        BaseListWidget.hideEvent(self, event)
+        delegate = self.itemDelegate()
+        if isinstance(delegate, ComicItemDelegate):
+            delegate.RetryVisibleRows()
 
     def UpdateState(self, isLoading=False):
         BaseListWidget.UpdateState(self, isLoading)
         self.viewport().update()
 
     def clear(self) -> None:
+        self._coverTimer.stop()
+        self._coverRefresh.clear()
         self._pendingLazyLoads.clear()
+        self._pointerInViewport = False
         self._hoveredRow = -1
+        delegate = self.itemDelegate()
+        if hasattr(delegate, "ClearCardCache"):
+            delegate.ClearCardCache()
         if self.viewport() is not None:
             self.viewport().unsetCursor()
         BaseListWidget.clear(self)
         self.viewport().update()
 
+    def closeEvent(self, event):
+        delegate = self.itemDelegate()
+        if hasattr(delegate, "ClearCardCache"):
+            delegate.ClearCardCache()
+        BaseListWidget.closeEvent(self, event)
+
     def resizeEvent(self, event):
+        self._InvalidateRowLayout()
         BaseListWidget.resizeEvent(self, event)
+        delegate = self.itemDelegate()
+        if isinstance(delegate, ComicItemDelegate) and not delegate.rowCache.eligible(self, self.viewport()):
+            delegate.rowCache.clear()
         if self._ShouldShowEmptyState():
             self.viewport().update()
 
     def paintEvent(self, event):
+        if self.vScrollBar is not None:
+            self._lastScrollSubOffset = float(getattr(self.vScrollBar, "subOffset", 0.0) or 0.0)
         vp = self.viewport()
-        if vp is not None:
-            bgPainter = QPainter(vp)
-            bgPainter.fillRect(event.rect(), ComicItemDelegate._GetPalette()["bg_base"])
-            bgPainter.end()
-        BaseListWidget.paintEvent(self, event)
+        delegate = self.itemDelegate()
+        passActive = False
+        try:
+            if vp is not None:
+                self._paintPassId += 1
+                region = event.region()
+                bgRegion = region
+                if isinstance(delegate, ComicItemDelegate):
+                    passActive = True
+                    bgRegion = delegate.BeginPaintPass(self, vp, region, self._paintPassId)
+                if not bgRegion.isEmpty() or passActive:
+                    bgColor = ComicItemDelegate._GetPalette()["bg_base"]
+                    bgPainter = QPainter(vp)
+                    try:
+                        for rc in bgRegion:
+                            bgPainter.fillRect(rc, bgColor)
+                        if passActive:
+                            delegate.PaintCachedRows(self, vp, bgPainter, region)
+                    finally:
+                        bgPainter.end()
+            BaseListWidget.paintEvent(self, event)
+        finally:
+            if passActive:
+                delegate.EndPaintPass()
         if not self._ShouldShowEmptyState():
             return
         pm = self._GetEmptyPixmap()
@@ -601,6 +732,7 @@ class ComicListWidget(BaseListWidget):
             w = self.itemWidget(item)
             if w and w.id == bookID:
                 item.setHidden(True)
+                self._InvalidateRowLayout()
                 break
         self.viewport().update()
 
@@ -632,19 +764,56 @@ class ComicListWidget(BaseListWidget):
             widget.SetPictureErr(status)
         return
 
+    def _ScheduleCoverRefresh(self, index, card):
+        if card._uid not in self._coverRefresh:
+            self._coverRefresh[card._uid] = QPersistentModelIndex(index)
+        if not self._coverTimer.isActive():
+            self._coverTimer.start(0)
+
+    def _RefreshVisibleCovers(self):
+        # 仅派发当前可见项。离屏封面再次进入绘制时会按最新 DPR 补解。
+        if not self.isVisible():
+            self._coverRefresh.clear()
+            return
+        dpr = self.viewport().devicePixelRatioF()
+        for _ in range(min(4, len(self._coverRefresh))):
+            uid, index = self._coverRefresh.popitem()
+            if not index.isValid() or not self.visualRect(index).intersects(self.viewport().rect()):
+                continue
+            card = self.GetCardData(index)
+            if not card or card._uid != uid or not card.picData or card.isShiled:
+                continue
+            if abs(card._coverDpr - dpr) > 1e-3:
+                self.ConvertQImage(card, card._enhancedCover or card.picData, index)
+        if self._coverRefresh:
+            self._coverTimer.start(0)
+
     def ConvertQImage(self, widget, data, indexModel):
         toW = widget.picLabel.width()
         toH = widget.picLabel.height()
-        widget.cacheImageTaskId = self.AddQImageTask(data, self.devicePixelRatio(), toW, toH, 0,
-                                                self.ConvertQImageBack, QPersistentModelIndex(indexModel), roundRadius=8.0)
+        if widget.cacheImageTaskId:
+            self.ClearQImageTaskById(widget.cacheImageTaskId)
+        widget._coverGeneration += 1
+        widget._coverDpr = self.viewport().devicePixelRatioF()
+        request = (QPersistentModelIndex(indexModel), widget._uid, widget._coverGeneration)
+        widget.cacheImageTaskId = self.AddQImageTask(
+            data, widget._coverDpr, toW, toH, 0,
+            self.ConvertQImageBack, request, roundRadius=8.0
+        )
 
-    def ConvertQImageBack(self, data, indexModel):
+    def ConvertQImageBack(self, data, request):
+        indexModel, uid, generation = request
         if not indexModel.isValid():
             return
         widget = self.indexWidget(indexModel)
-        if not widget:
+        if not widget or widget._uid != uid or widget._coverGeneration != generation:
             return
         widget.cacheImageTaskId = 0
+        if abs(widget._coverDpr - self.viewport().devicePixelRatioF()) > 1e-3:
+            # 旧任务返回时可能已离屏且尚无首张位图，下次可见仍须补解。
+            widget._coverDpr = -1.0
+            self._ScheduleCoverRefresh(indexModel, widget)
+            return
         widget.SetQImage(data)
         return
 
@@ -707,7 +876,7 @@ class ComicListWidget(BaseListWidget):
         if widget and widget.picData:
             w, h, mat,_ = ToolUtil.GetPictureSize(widget.picData)
             if max(w, h) <= Setting.CoverMaxNum.value or not isIfSize:
-                model = ToolUtil.GetModelByIndex(Setting.CoverLookModelName.value, Setting.CoverLookScale.value, mat)
+                model = ToolUtil.GetCoverScaleModel(Setting.CoverLookScale.value, mat)
                 widget.isWaifu2xLoading = True
 
                 otherParams = {"bookId": widget.id, "type": "cover"}

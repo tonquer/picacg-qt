@@ -86,20 +86,7 @@
         <string notr="true">muted</string>
        </property>
        <property name="text">
-        <string>支持 Waifu2x、Real-CUGAN、RealSR（支持 GPU/CPU）及 Real-ESRGAN / JaNai / APISR / ClearReality / Nomos / OpenModelDB 等系列（仅 GPU）</string>
-       </property>
-       <property name="wordWrap">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLabel" name="label">
-       <property name="role" stdset="0">
-        <string notr="true">muted</string>
-       </property>
-       <property name="text">
-        <string>黑白/彩页混合漫画推荐 JaNai Auto；彩漫插画高速推荐 IllustrationJaNai V3 SPAN；低配或 CPU 模式推荐 Waifu2x / Real-CUGAN</string>
+        <string>支持 Waifu2x、Real-CUGAN、RealSR、Real-ESRGAN、JaNai、APISR、ClearReality、Nomos 及 OpenModelDB 等全部系列（均支持 Vulkan GPU / CPU）</string>
        </property>
        <property name="wordWrap">
         <bool>true</bool>

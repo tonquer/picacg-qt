@@ -163,12 +163,11 @@ class SettingViewTests(unittest.TestCase):
     def test_numeric_controls_preserve_types_and_loaded_limits(self):
         controls = (
             ("scaleBox", "ScaleFactor", 150), ("coverSize", "CoverSize", 150),
-            ("categorySize", "CategorySize", 120), ("lookMaxBox", "LookMaxNum", 1024),
+            ("categorySize", "CategorySize", 120),
             ("coverMaxBox", "CoverMaxNum", 800), ("prefetchCount", "PicturePrefetchCount", 8),
             ("prefetchFrontCount", "PicturePrefetchFrontCount", 4),
             ("showCount", "PictureShowCount", 6), ("showFrontCount", "PictureShowFrontCount", 3),
-            ("readScale", "LookScale", 1.5), ("coverScale", "CoverLookScale", 2.7),
-            ("downScale", "DownloadScale", 1.5))
+            ("coverScale", "CoverLookScale", 2.7))
         for control_name, setting_name, selected in controls:
             with self.subTest(control=control_name):
                 item = getattr(Setting, setting_name)
@@ -184,6 +183,7 @@ class SettingViewTests(unittest.TestCase):
 
     def test_combo_boxes_keep_wire_values_and_pending_choices(self):
         controls = (
+            ("refreshRateBox", "RefreshRateMode", 3, 3),
             ("dialogButtonStyleBox", "DialogButtonStyle", 2, 2),
             ("coverLvBox", "DownloadCoverLv", 3, 3),
             ("threadSelect", "Waifu2xCpuCore", 3, 3),
@@ -209,6 +209,7 @@ class SettingViewTests(unittest.TestCase):
         self.view.threadSelect.setCurrentIndex(0)
         self.assertEqual(0, Setting.Waifu2xCpuCore.setV)
         self.assertEqual(200, Setting.Waifu2xTileSize.GetIndexV())
+        self.assertIn("当前窗口：", self.view.refreshRateScreenInfoLabel.text())
 
     def test_radio_buttons_save_ids_and_only_apply_their_effect(self):
         controls = (("themeButton2", "ThemeIndex", 2, "theme"),
@@ -321,9 +322,7 @@ class SettingViewTests(unittest.TestCase):
         self.save.assert_not_called()
 
     def test_model_selection_updates_only_the_selected_model(self):
-        for control_name, setting_name in (("readModelName", "LookModelName"),
-                                           ("coverModelName", "CoverLookModelName"),
-                                           ("downModelName", "DownloadModelName")):
+        for control_name, setting_name in (("coverModelName", "CoverLookModelName"),):
             with self.subTest(control=control_name):
                 item = getattr(Setting, setting_name)
                 control = getattr(self.view, control_name)
@@ -363,12 +362,12 @@ class SettingViewTests(unittest.TestCase):
 
         self.save.reset_mock()
         self.owner.reset_mock()
-        self.view.readModelName.click()
+        self.view.coverModelName.click()
         self.owner.OpenSrSelectModel.assert_called_once()
         self.save.assert_not_called()
         _, callback = self.owner.OpenSrSelectModel.call_args.args
         callback("MODEL_WAIFU2X_CUNET_UP2X")
-        self.save.assert_called_once_with(Setting.LookModelName)
+        self.save.assert_called_once_with(Setting.CoverLookModelName)
 
     def test_login_proxy_controls_keep_shared_setting_slots(self):
         group = QButtonGroup(self.view)

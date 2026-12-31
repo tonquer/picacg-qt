@@ -256,7 +256,7 @@ class CategoryListWidget(BaseListWidget):
         if widget and widget.picData:
             w, h, mat, _ = ToolUtil.GetPictureSize(widget.picData)
             if max(w, h) <= Setting.CoverMaxNum.value or not isIfSize:
-                model = ToolUtil.GetModelByIndex(Setting.CoverLookModelName.value, Setting.CoverLookScale.value, mat)
+                model = ToolUtil.GetCoverScaleModel(Setting.CoverLookScale.value, mat)
                 widget.isWaifu2xLoading = True
                 self.AddConvertTask(widget.path, widget.picData, model, self.Waifu2xPictureBack, QPersistentModelIndex(index))
 

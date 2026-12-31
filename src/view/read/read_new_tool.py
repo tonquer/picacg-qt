@@ -65,6 +65,9 @@ class QtCustomSlider(QtWidgets.QSlider):
         return self._qtTool()
 
     def mousePressEvent(self, event):
+        if event.button() in (Qt.BackButton, Qt.ForwardButton):
+            event.ignore()
+            return
         if not self.label.isVisible():
             self._updateBadgeStyle()
             self.label.setVisible(True)
@@ -81,6 +84,9 @@ class QtCustomSlider(QtWidgets.QSlider):
         super(self.__class__, self).mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
+        if event.button() in (Qt.BackButton, Qt.ForwardButton):
+            event.ignore()
+            return
         if self.label.isVisible():
             self.label.setVisible(False)
             self.qtTool.SkipPicture(self.value() - 1)
@@ -123,8 +129,6 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         self.curWaifu2x.clicked.connect(self.OpenCurWaifu)
         self.preDownWaifu2x.clicked.connect(self.OpenPreDownloadWaifu2x)
         self.srRuleButton.clicked.connect(self.OpenSrRuleEditor)
-        from tools.sr_models import SrModelManager
-        SrModelManager.SetModelButtonText(self.modelNameButton, Setting.LookModelName.value)
         self.modelNameButton.clicked.connect(self.OpenSrSelect)
         self.modelNameButton.setEnabled(False)
         self.SyncSrRuleModeUi()
@@ -147,18 +151,16 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         self.scrollArea.set_opengl(bool(value))
 
     def OpenSrSelect(self):
-        cur = self.modelNameButton.property("sr_model_name") or self.modelNameButton.toolTip() or Setting.LookModelName.value
+        from tools.sr_rules import DEFAULT_FALLBACK_MODEL
+        cur = self.modelNameButton.property("sr_model_name") or self.modelNameButton.toolTip() or DEFAULT_FALLBACK_MODEL
         QtOwner().OpenSrSelectModel(cur, self.OpenSrSelectBack)
 
     def OpenSrSelectBack(self, newModName):
         from tools.sr_models import SrModelManager
-        if Setting.LookUseSrRules.value:
-            self._manualSrOverride = {
-                "model_name": newModName,
-                "scale": float(self.scaleBox.value() or Setting.LookScale.value),
-            }
-        else:
-            Setting.LookModelName.SetValue(newModName)
+        self._manualSrOverride = {
+            "model_name": newModName,
+            "scale": float(self.scaleBox.value() or 2.0),
+        }
         self.modelNameButton.setProperty("sr_model_name", newModName)
         SrModelManager.SetModelButtonText(self.modelNameButton, newModName)
         self.UpdateText(None)
@@ -182,26 +184,15 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         self.SyncSrRuleModeUi()
 
     def SyncSrRuleModeUi(self, isEditing=False):
-        use_rules = bool(Setting.LookUseSrRules.value)
-        self.srRuleButton.setVisible(use_rules)
-        if use_rules:
-            self._manualSrOverride = None
-            self.waifu2xSave.setVisible(False)
-            self.waifu2xCancle.setVisible(False)
-            self.label_3.setVisible(False)
-            self.scaleLabel.setVisible(False)
-            self.scaleBox.setVisible(False)
-            self.label_8.setVisible(False)
-            self.modelNameButton.setVisible(False)
-        else:
-            self.label_3.setVisible(True)
-            self.label_8.setVisible(True)
-            self.modelNameButton.setVisible(True)
-            self.waifu2xSave.setVisible(not isEditing)
-            self.waifu2xCancle.setVisible(isEditing)
-            self.scaleLabel.setVisible(not isEditing)
-            self.scaleBox.setVisible(isEditing)
-            self.modelNameButton.setEnabled(isEditing)
+        self.srRuleButton.setVisible(True)
+        self._manualSrOverride = None
+        self.waifu2xSave.setVisible(False)
+        self.waifu2xCancle.setVisible(False)
+        self.label_3.setVisible(False)
+        self.scaleLabel.setVisible(False)
+        self.scaleBox.setVisible(False)
+        self.label_8.setVisible(False)
+        self.modelNameButton.setVisible(False)
 
     @property
     def imgFrame(self) -> ReadNewFrame:
@@ -420,10 +411,6 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
         from tools.sr_models import SrModelManager
         self.SyncSrRuleModeUi(isEditing=self.waifu2xCancle.isVisible())
         if not model:
-            if not Setting.LookUseSrRules.value:
-                self.scaleLabel.setText(str(Setting.LookScale.value))
-                self.modelNameButton.setProperty("sr_model_name", Setting.LookModelName.value)
-                SrModelManager.SetModelButtonText(self.modelNameButton, Setting.LookModelName.value)
             self.waifu2xActualModel.setText("-")
             self.waifu2xActualModel.setToolTip("")
         elif model.get("skip_sr"):
@@ -436,11 +423,6 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
             actual_name = model.get("actual_model_name", "") or req_name
             rule_name = model.get("rule_name", "")
             rule_reason = model.get("rule_reason", "")
-
-            if not Setting.LookUseSrRules.value:
-                self.scaleLabel.setText("{:g}".format(float(scale)) if scale else str(Setting.LookScale.value))
-                self.modelNameButton.setProperty("sr_model_name", req_name or Setting.LookModelName.value)
-                SrModelManager.SetModelButtonText(self.modelNameButton, req_name or Setting.LookModelName.value)
 
             actual_disp = SrModelManager.GetDisplayName(actual_name) or actual_name or "-"
             req_disp = SrModelManager.GetDisplayName(req_name) or req_name
@@ -552,34 +534,23 @@ class ReadNewTool(QtWidgets.QWidget, Ui_ReadImg):
 
     def Waifu2xSave(self):
         if self._manualSrOverride:
-            self.scaleBox.setValue(float(self._manualSrOverride.get("scale", Setting.LookScale.value)))
+            self.scaleBox.setValue(float(self._manualSrOverride.get("scale", 2.0)))
         else:
-            self.scaleBox.setValue(Setting.LookScale.value)
+            self.scaleBox.setValue(2.0)
         self.SetWaifu2xCancle(True)
 
     def Waifu2xCancle(self):
-        pickedModel = self.modelNameButton.property("sr_model_name") or Setting.LookModelName.value
+        from tools.sr_rules import DEFAULT_FALLBACK_MODEL
+        pickedModel = self.modelNameButton.property("sr_model_name") or DEFAULT_FALLBACK_MODEL
         pickedScale = float(self.scaleBox.value())
-        if Setting.LookUseSrRules.value:
-            oldOverride = dict(self._manualSrOverride) if self._manualSrOverride else None
-            self._manualSrOverride = {
-                "model_name": pickedModel,
-                "scale": pickedScale,
-            }
-            self.UpdateText(None)
-            self.SetWaifu2xCancle(False)
-            if oldOverride != self._manualSrOverride:
-                self.scrollArea.reset_waifu2x_results()
-            return
-
-        oldModel = Setting.LookModelName.value
-        oldScale = Setting.LookScale.value
-        if pickedModel:
-            Setting.LookModelName.SetValue(pickedModel)
-        Setting.LookScale.SetValue(pickedScale)
+        oldOverride = dict(self._manualSrOverride) if self._manualSrOverride else None
+        self._manualSrOverride = {
+            "model_name": pickedModel,
+            "scale": pickedScale,
+        }
         self.UpdateText(None)
         self.SetWaifu2xCancle(False)
-        if oldModel != Setting.LookModelName.value or oldScale != Setting.LookScale.value:
+        if oldOverride != self._manualSrOverride:
             self.scrollArea.reset_waifu2x_results()
 
     def SetWaifu2xCancle(self, isVisibel=False):

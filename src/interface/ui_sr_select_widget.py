@@ -63,13 +63,6 @@ class Ui_SrSelect(object):
 
         self.descLayout.addWidget(self.label_4)
 
-        self.label = QLabel(SrSelect)
-        self.label.setObjectName(u"label")
-        self.label.setProperty(u"role", u"muted")
-        self.label.setWordWrap(True)
-
-        self.descLayout.addWidget(self.label)
-
 
         self.verticalLayout.addLayout(self.descLayout)
 
@@ -190,8 +183,7 @@ class Ui_SrSelect(object):
         SrSelect.setWindowTitle(QCoreApplication.translate("SrSelect", u"\u9009\u62e9\u8d85\u5206\u6a21\u578b", None))
         self.titleLabel.setText(QCoreApplication.translate("SrSelect", u"\u9009\u62e9\u8d85\u5206\u6a21\u578b", None))
         self.downloadModelButton.setText(QCoreApplication.translate("SrSelect", u"\u4e0b\u8f7d\u6a21\u578b", None))
-        self.label_4.setText(QCoreApplication.translate("SrSelect", u"\u652f\u6301 Waifu2x\u3001Real-CUGAN\u3001RealSR\uff08\u652f\u6301 GPU/CPU\uff09\u53ca Real-ESRGAN / JaNai / APISR / ClearReality / Nomos / OpenModelDB \u7b49\u7cfb\u5217\uff08\u4ec5 GPU\uff09", None))
-        self.label.setText(QCoreApplication.translate("SrSelect", u"\u9ed1\u767d/\u5f69\u9875\u6df7\u5408\u6f2b\u753b\u63a8\u8350 JaNai Auto\uff1b\u5f69\u6f2b\u63d2\u753b\u9ad8\u901f\u63a8\u8350 IllustrationJaNai V3 SPAN\uff1b\u4f4e\u914d\u6216 CPU \u6a21\u5f0f\u63a8\u8350 Waifu2x / Real-CUGAN", None))
+        self.label_4.setText(QCoreApplication.translate("SrSelect", u"\u652f\u6301 Waifu2x\u3001Real-CUGAN\u3001RealSR\u3001Real-ESRGAN\u3001JaNai\u3001APISR\u3001ClearReality\u3001Nomos \u53ca OpenModelDB \u7b49\u5168\u90e8\u7cfb\u5217\uff08\u5747\u652f\u6301 Vulkan GPU / CPU\uff09", None))
         self.searchEdit.setPlaceholderText(QCoreApplication.translate("SrSelect", u"\u641c\u7d22\u6a21\u578b\u540d\u3001\u7cfb\u5217\u3001\u6807\u7b7e\u6216\u9002\u7528\u8bf4\u660e...", None))
         self.algoFilter.setItemText(0, QCoreApplication.translate("SrSelect", u"\u5168\u90e8\u7cfb\u5217", None))
 

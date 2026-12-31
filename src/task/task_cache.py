@@ -353,12 +353,38 @@ class TaskCache(TaskBase, QtTaskBase):
                 return file.data
         return None
 
-    def ClearMemData(self, bookId):
+    @staticmethod
+    def _IsCoverMemEntry(file) -> bool:
+        path = str(file.path or "").replace("\\", "/").lstrip("/")
+        return path.startswith("cover/") or "/cover/" in path
+
+    @classmethod
+    def _IsBookMemEntry(cls, file, bookId, includeCover: bool = False) -> bool:
+        target = str(bookId or "").strip()
+        if not target:
+            return False
+        if not includeCover and cls._IsCoverMemEntry(file):
+            return False
+        if file.bookId is not None and str(file.bookId).strip() == target:
+            return True
+        path = str(file.path or "").replace("\\", "/")
+        if path:
+            for marker in (f"book_new/{target}/", f"book/{target}/"):
+                if path.startswith(marker) or f"/{marker}" in path:
+                    return True
+        return False
+
+    def HasMemData(self, bookId, includeCover: bool = False) -> bool:
+        if not bookId:
+            return False
         with self._taskLock:
-            delKey = []
-            for k, file in self.memeryCache.items():
-                if file.bookId == bookId:
-                    delKey.append(k)
+            return any(self._IsBookMemEntry(file, bookId, includeCover=includeCover) for file in self.memeryCache.values())
+
+    def ClearMemData(self, bookId, includeCover: bool = False):
+        if not bookId:
+            return
+        with self._taskLock:
+            delKey = [k for k, file in self.memeryCache.items() if self._IsBookMemEntry(file, bookId, includeCover=includeCover)]
             for k in delKey:
                 if k in self.memeryCache:
                     self.memeryCache.pop(k)
@@ -694,7 +720,11 @@ class TaskCache(TaskBase, QtTaskBase):
         return hashlib.md5(path.encode("utf-8")).hexdigest()
 
     def GetModelCachePath(self, path, model: dict):
-        return path + "/" + f"model/{model.get('model', 0)}/scale/{model.get('scale', 0)}"
+        base = path + "/" + f"model/{model.get('model', 0)}/scale/{model.get('scale', 0)}"
+        fmt = model.get("format", "")
+        if fmt:
+            base += f"/fmt/{fmt}"
+        return base
 
     def GetUrlCacheKey(self, url):
         return hashlib.md5(url.encode("utf-8")).hexdigest()

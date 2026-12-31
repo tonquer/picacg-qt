@@ -88,7 +88,13 @@ class BaseListWidget(QListWidget, QtTaskBase):
             return QListWidget.wheelEvent(self, arg__1)
 
     def OnActionTriggered(self):
-        if self.verticalScrollBar().sliderPosition() == self.verticalScrollBar().maximum():
+        sb = self.verticalScrollBar()
+        if sb is None:
+            return
+        if (
+            sb.sliderPosition() == sb.maximum()
+            and abs(float(getattr(sb, "subOffset", 0.0) or 0.0)) <= 1e-9
+        ):
             self.RequestNextPage()
 
     def RequestNextPage(self):

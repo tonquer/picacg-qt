@@ -93,7 +93,7 @@ class SrModelMeta:
 
     @property
     def supports_cpu(self) -> bool:
-        return self.engine.lower() != "realesrgan"
+        return True
 
     @property
     def speed_rank(self) -> int:
@@ -913,45 +913,17 @@ class SrModelManager:
             return None
 
     @staticmethod
-    def _IsLikelyModelsDir(path: str) -> bool:
-        if not path or not os.path.isdir(path):
-            return False
-        for sub in KNOWN_MODEL_SUBDIRS:
-            if os.path.isdir(os.path.join(path, sub)):
-                return True
-        return False
+    def GetDefaultModelPath() -> str:
+        """获取默认超分模型目录（Windows 默认为 models，其余平台为 GetStatePath/models）。"""
+        return os.path.normpath(os.path.abspath(Setting.GetModelPath()))
 
     @staticmethod
     def GetEffectiveModelPath() -> str:
-        """获取当前生效的超分模型根目录。
-
-        优先级：
-        1. 用户在设置中配置的 Setting.Waifu2xModelPath（即使暂未创建也原样返回，避免静默回退掩盖错误路径）
-        2. 当前工作目录 / 程序目录 / 数据目录下的 models 文件夹（仅当存在已知模型子目录时自动启用）
-        3. 空字符串（表示交由 sr_vulkan 默认包路径查找）
-        """
+        """获取当前生效的超分模型根目录：设置了目录就用设置的目录，未设置则使用默认目录。"""
         configured = (Setting.Waifu2xModelPath.value or "").strip()
         if configured:
             return os.path.normpath(configured)
-
-        candidates = [
-            os.path.join(os.path.abspath("."), "models"),
-        ]
-        if sys.argv and sys.argv[0]:
-            candidates.append(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "models"))
-        data_dir = Setting.GetDataPath()
-        if data_dir:
-            candidates.append(os.path.join(os.path.abspath(data_dir), "models"))
-
-        seen = set()
-        for candidate in candidates:
-            norm = os.path.normpath(candidate)
-            if norm in seen:
-                continue
-            seen.add(norm)
-            if SrModelManager._IsLikelyModelsDir(norm):
-                return norm
-        return ""
+        return SrModelManager.GetDefaultModelPath()
 
     @staticmethod
     def GetDefaultPackageModelPath() -> str:
@@ -1251,10 +1223,7 @@ class SrModelManager:
             return 0, "未找到超分模型：{}".format(model_name)
 
         meta = SrModelManager.GetModelMeta(model_name)
-        cpu_mode = (config.Encode == -1) if is_cpu_mode is None else bool(is_cpu_mode)
         if meta is not None:
-            if cpu_mode and not meta.supports_cpu:
-                return 0, "当前为 CPU 模式，模型 {} 仅支持 Vulkan GPU".format(meta.display_name)
             if not SrModelManager.IsModelFilesAvailable(meta):
                 effective = SrModelManager.GetEffectiveModelPath()
                 if effective:

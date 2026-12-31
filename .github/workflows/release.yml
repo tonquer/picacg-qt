@@ -200,6 +200,7 @@ jobs:
         cp -r start/* ubuntu/opt/picacg/
         cp -r ../db ubuntu/opt/picacg/
         chmod -R 755 ubuntu
+        chmod 644 ubuntu/DEBIAN/control ubuntu/opt/picacg/PicACG.desktop
         dpkg-deb --root-owner-group  -b ubuntu picacg.deb
         mv picacg.deb ../../${{ env.PACKAGENAME }}.deb
         cd ../..

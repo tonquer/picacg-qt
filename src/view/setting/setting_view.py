@@ -7,7 +7,14 @@ from functools import partial
 from PySide6 import QtWidgets
 from PySide6.QtCore import QSettings, Qt, QUrl, QFile, QTranslator, QLocale, QEvent, QObject, QSignalBlocker
 from PySide6.QtGui import QDesktopServices, QFontDatabase
-from PySide6.QtWidgets import QFileDialog, QToolTip
+from PySide6.QtWidgets import QApplication, QFileDialog, QToolTip
+
+from component.box.wheel_combo_box import WheelComboBox
+from component.scroll.vsync_pacer import (
+    GetAllScreensInfo,
+    GetTargetRefreshRate,
+    GetWidgetRefreshRate,
+)
 
 from config import config
 from config.setting import Setting, SettingValue
@@ -25,7 +32,10 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         self._settingControlsReady = False
         self._settingBindingsConnected = False
         self._appliedTheme = None
+        self._screenSignalsConnected = False
+        self._windowScreenHandle = None
         self.setupUi(self)
+        self.InitRefreshRateSection()
 
         self.mainSize = None
         self.bookSize = None
@@ -43,9 +53,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
 
         self._settingBindings = self._CreateSettingBindings()
         self._modelBindings = (
-            (Setting.LookModelName, self.readModelName),
             (Setting.CoverLookModelName, self.coverModelName),
-            (Setting.DownloadModelName, self.downModelName),
         )
         self._ConnectSettingBindings()
         for setting, button in self._modelBindings:
@@ -92,7 +100,156 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         self._settingControlsReady = True
         self.diskRefreshButton.clicked.connect(self.StartUpdateDiskCache)
         self.InitBackupSection()
+        self._ConnectScreenSignals()
+        self.UpdateRefreshRateInfo()
         #     QScroller.grabGesture(self.scrollArea, QScroller.LeftMouseButtonGesture)
+
+    def InitRefreshRateSection(self):
+        """在通用设置「显示缩放」卡片之后插入「界面刷新率」设置区块。"""
+        frame = QtWidgets.QFrame(self.scrollAreaWidgetContents)
+        frame.setObjectName("refreshRateFrame")
+        if hasattr(self, "frame_18"):
+            frame.setFont(self.frame_18.font())
+        vLayout = QtWidgets.QVBoxLayout(frame)
+
+        self.refreshRateTitleLabel = QtWidgets.QLabel("界面刷新率", frame)
+        self.refreshRateTitleLabel.setObjectName("refreshRateTitleLabel")
+        if hasattr(self, "label_13"):
+            self.refreshRateTitleLabel.setFont(self.label_13.font())
+        vLayout.addWidget(self.refreshRateTitleLabel)
+
+        hLayout = QtWidgets.QHBoxLayout()
+        self.refreshRateModeLabel = QtWidgets.QLabel("刷新率上限", frame)
+        self.refreshRateModeLabel.setObjectName("refreshRateModeLabel")
+        hLayout.addWidget(self.refreshRateModeLabel)
+
+        self.refreshRateBox = WheelComboBox(frame)
+        self.refreshRateBox.setObjectName("refreshRateBox")
+        self.refreshRateBox.setMinimumWidth(220)
+        self.refreshRateBox.addItems([
+            "自动（上限 144Hz，高刷自动分频）",
+            "跟随屏幕刷新率（原生满刷）",
+            "60 Hz",
+            "120 Hz",
+            "144 Hz",
+            "180 Hz",
+            "240 Hz",
+            "480 Hz",
+        ])
+        self.refreshRateBox.setToolTip(
+            "控制滚动与界面动画的目标刷新率上限（不会超过当前窗口所在屏幕的物理刷新率）：\n"
+            "• 自动：≤144Hz 屏幕使用原生刷新率，>144Hz（如 240/360/480Hz）自动按整数分频至 ≤144Hz，兼顾丝滑与低占用\n"
+            "• 跟随屏幕刷新率：不封顶，按当前窗口所在屏幕的物理刷新率运行（最高 480Hz）\n"
+            "• 固定档位：设置目标上限，高刷屏下优先按 VSync 整除分频以减少掉帧与功耗"
+        )
+        hLayout.addWidget(self.refreshRateBox)
+        hLayout.addStretch(1)
+        vLayout.addLayout(hLayout)
+
+        self.refreshRateScreenInfoLabel = QtWidgets.QLabel("", frame)
+        self.refreshRateScreenInfoLabel.setObjectName("refreshRateScreenInfoLabel")
+        self.refreshRateScreenInfoLabel.setWordWrap(True)
+        vLayout.addWidget(self.refreshRateScreenInfoLabel)
+
+        self.refreshRateFrame = frame
+        insertIdx = self.verticalLayout_4.indexOf(self.frame_18) if hasattr(self, "frame_18") else -1
+        if insertIdx >= 0:
+            self.verticalLayout_4.insertWidget(insertIdx + 1, frame)
+        else:
+            self.verticalLayout_4.addWidget(frame)
+
+    @staticmethod
+    def _FormatRefreshRateHz(hz: float) -> str:
+        val = float(hz)
+        if abs(val - round(val)) < 0.05:
+            return "{}Hz".format(int(round(val)))
+        return "{:.1f}Hz".format(val)
+
+    def _ConnectScreenSignals(self):
+        if self._screenSignalsConnected:
+            return
+        app = QApplication.instance()
+        if app is None:
+            return
+        self._screenSignalsConnected = True
+        try:
+            app.screenAdded.connect(self._OnScreensChanged)
+            app.screenRemoved.connect(self._OnScreensChanged)
+            for screen in app.screens():
+                try:
+                    screen.refreshRateChanged.connect(self._OnScreenRateChanged)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def _BindWindowScreenChanged(self):
+        try:
+            win = self.window()
+            handle = win.windowHandle() if win is not None else None
+        except Exception:
+            handle = None
+        if handle is None or handle is self._windowScreenHandle:
+            return
+        if self._windowScreenHandle is not None:
+            try:
+                self._windowScreenHandle.screenChanged.disconnect(self._OnScreenRateChanged)
+            except Exception:
+                pass
+        self._windowScreenHandle = handle
+        try:
+            handle.screenChanged.connect(self._OnScreenRateChanged)
+        except Exception:
+            pass
+
+    def _OnScreensChanged(self, screen=None):
+        if screen is not None:
+            try:
+                screen.refreshRateChanged.connect(self._OnScreenRateChanged)
+            except Exception:
+                pass
+        self.UpdateRefreshRateInfo()
+
+    def _OnScreenRateChanged(self, *_):
+        self.UpdateRefreshRateInfo()
+
+    def _OnRefreshRateModeChanged(self):
+        self.UpdateRefreshRateInfo()
+
+    def UpdateRefreshRateInfo(self):
+        if not hasattr(self, "refreshRateScreenInfoLabel"):
+            return
+        self._BindWindowScreenChanged()
+        screens = GetAllScreensInfo()
+        parts = []
+        for idx, info in enumerate(screens):
+            tag = "主屏" if info.get("is_primary") else "屏幕{}".format(idx + 1)
+            hzStr = self._FormatRefreshRateHz(info.get("refresh_rate", 60.0))
+            model = info.get("model") or ""
+            if model and len(screens) > 1:
+                parts.append("{}({}) {}".format(tag, model, hzStr))
+            else:
+                parts.append("{} {}".format(tag, hzStr))
+        curScreenHz = GetWidgetRefreshRate(self)
+        curTargetHz = GetTargetRefreshRate(self)
+        curScreenStr = self._FormatRefreshRateHz(curScreenHz)
+        curTargetStr = self._FormatRefreshRateHz(curTargetHz)
+
+        detail = "当前窗口：{} → 实际生效 {}".format(curScreenStr, curTargetStr)
+        if curScreenHz > curTargetHz + 0.5:
+            ratio = curScreenHz / curTargetHz
+            nearestDiv = int(round(ratio))
+            if nearestDiv >= 2 and abs(ratio - nearestDiv) <= 0.03 * nearestDiv:
+                detail += "（{} 分频）".format(nearestDiv)
+        if parts:
+            text = "已检测屏幕：{} ｜ {}".format(" / ".join(parts), detail)
+        else:
+            text = detail
+        self.refreshRateScreenInfoLabel.setText(text)
+
+    def showEvent(self, event):
+        super(self.__class__, self).showEvent(event)
+        self.UpdateRefreshRateInfo()
 
     def InitBackupSection(self):
         """在设置页末尾追加「配置备份」区块"""
@@ -403,6 +560,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
                       (self.themeButton0, self.themeButton1, self.themeButton2),
                       lambda: self.SetTheme()),
             BindIndex(Setting.ThemeColorIndex, self.colorBox, after_save=lambda: self.SetTheme()),
+            BindIndex(Setting.RefreshRateMode, self.refreshRateBox, after_save=self._OnRefreshRateModeChanged),
             BindIndex(Setting.DialogButtonStyle, self.dialogButtonStyleBox),
             BindRadio(Setting.Language, self.languageGroup,
                       (self.languageButton0, self.languageButton1, self.languageButton2, self.languageButton3),
@@ -418,11 +576,9 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindCheck(Setting.IsUseScaleFactor, self.mainScaleBox),
             BindCheck(Setting.IsUpdate, self.checkBox_IsUpdate),
             BindCheck(Setting.IsOpenWaifu, self.readCheckBox),
-            BindCheck(Setting.LookUseSrRules, self.readUseRulesCheck, self.UpdateSrRuleSummary),
             BindCheck(Setting.PreDownWaifu2x, self.preDownWaifu2x),
             BindCheck(Setting.CoverIsOpenWaifu, self.coverCheckBox),
             BindCheck(Setting.DownloadAuto, self.downAuto),
-            BindCheck(Setting.DownloadUseSrRules, self.downUseRulesCheck, self.UpdateSrRuleSummary),
             BindCheck(Setting.IsOpenOpenGL, self.openglBox),
             BindCheck(Setting.CrossChapterPrefetch, self.crossChapterPrefetch),
             BindCheck(Setting.PrefetchWholeChapter, self.prefetchWholeChapter),
@@ -448,7 +604,6 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindSpin(Setting.ScaleFactor, self.scaleBox),
             BindSpin(Setting.CoverSize, self.coverSize),
             BindSpin(Setting.CategorySize, self.categorySize),
-            BindSpin(Setting.LookMaxNum, self.lookMaxBox),
             BindSpin(Setting.CoverMaxNum, self.coverMaxBox),
             BindSpin(Setting.PicturePrefetchCount, self.prefetchCount),
             BindSpin(Setting.PicturePrefetchFrontCount, self.prefetchFrontCount),
@@ -457,9 +612,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
             BindSpin(Setting.MemCacheSize, self.memBox, after_save=self._UpdateCacheSetting),
             BindSpin(Setting.DiskCacheSize, self.diskBox, after_save=self._UpdateCacheSetting),
             BindSpin(Setting.DiskCacheDay, self.diskDayBox, after_save=self._UpdateCacheSetting),
-            BindSpin(Setting.LookScale, self.readScale, float),
             BindSpin(Setting.CoverLookScale, self.coverScale, float),
-            BindSpin(Setting.DownloadScale, self.downScale, float),
         )
 
     def _ConnectSettingBindings(self):
@@ -542,11 +695,11 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def UpdateSrRuleSummary(self):
         if not hasattr(self, "editReadRulesButton"):
             return
-        look_enabled = bool(Setting.LookUseSrRules.value)
-        self.editReadRulesButton.setEnabled(look_enabled)
-
-        down_enabled = bool(Setting.DownloadUseSrRules.value)
-        self.editDownRulesButton.setEnabled(down_enabled)
+        from tools.sr_rules import SrRuleEngine
+        self.editReadRulesButton.setEnabled(True)
+        self.editReadRulesButton.setToolTip(SrRuleEngine.FormatSummary(scene="look"))
+        self.editDownRulesButton.setEnabled(True)
+        self.editDownRulesButton.setToolTip(SrRuleEngine.FormatSummary(scene="download"))
         owner = QtOwner().owner
         if owner is not None and getattr(owner, "readView", None) is not None:
             qt_tool = getattr(owner.readView, "qtTool", None)
@@ -555,7 +708,9 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
 
     def SelectSrModelPath(self):
         from tools.sr_models import SrModelManager
-        start_dir = Setting.Waifu2xModelPath.value or SrModelManager.GetEffectiveModelPath() or ""
+        start_dir = SrModelManager.GetEffectiveModelPath()
+        if start_dir and not os.path.isdir(start_dir):
+            start_dir = os.path.dirname(start_dir) or ""
         url = QFileDialog.getExistingDirectory(self, Str.GetStr(Str.SelectFold), start_dir)
         if url:
             url = os.path.normpath(url)
@@ -565,11 +720,11 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
 
     def OpenSrModelPath(self):
         from tools.sr_models import SrModelManager
-        target = SrModelManager.GetEffectiveModelPath() or SrModelManager.GetDefaultPackageModelPath()
+        target = SrModelManager.GetEffectiveModelPath()
         if target and os.path.isdir(target):
             QDesktopServices.openUrl(QUrl.fromLocalFile(target))
         else:
-            QtOwner().ShowErrOne("模型目录不存在，请先选择有效的 models 文件夹")
+            QtOwner().ShowErrOne("模型目录不存在：{}".format(target))
 
     def OpenSrModelDownloadUrl(self):
         QDesktopServices.openUrl(QUrl(config.SrModelDownloadUrl))
@@ -578,25 +733,23 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
         if not hasattr(self, "modelPathStatusLabel"):
             return
         from tools.sr_models import SrModelManager
+        configured = (Setting.Waifu2xModelPath.value or "").strip()
         effective = SrModelManager.GetEffectiveModelPath()
         avail, total = SrModelManager.CountAvailableModels(effective)
-        if effective:
-            if not os.path.isdir(effective):
+        if not os.path.isdir(effective):
+            if configured:
                 text = "目录不存在：{}".format(effective)
                 role = "danger"
-            elif avail > 0:
-                text = "已检测到 {}/{} 个可用模型（目录：{}）".format(avail, total, effective)
-                role = "success"
             else:
-                text = "未在目录中检测到有效模型文件（需包含 waifu2x / janai 等子目录）：{}".format(effective)
+                text = "默认模型目录尚未创建，请下载模型包并放到默认目录（{}）".format(effective)
                 role = "warning"
+        elif avail > 0:
+            label = "目录" if configured else "默认目录"
+            text = "已检测到 {}/{} 个可用模型（{}：{}）".format(avail, total, label, effective)
+            role = "success"
         else:
-            if avail > 0:
-                text = "使用默认路径，已检测到 {}/{} 个可用模型".format(avail, total)
-                role = "success"
-            else:
-                text = "尚未配置模型目录，请下载模型包并选择 models 文件夹"
-                role = "warning"
+            text = "未在目录中检测到有效模型文件（需包含 waifu2x / janai 等子目录）：{}".format(effective)
+            role = "warning"
         self.modelPathStatusLabel.setText(text)
         if self.modelPathStatusLabel.property("role") != role:
             self.modelPathStatusLabel.setProperty("role", role)
@@ -608,6 +761,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def SwitchCurrent(self, **kwargs):
         self.InitSetting()
         self.UpdateCacheLabe()
+        self.UpdateRefreshRateInfo()
         return
 
     def StartUpdateDiskCache(self):
@@ -673,6 +827,7 @@ class SettingView(QtWidgets.QWidget, Ui_SettingNew):
     def InitSetting(self):
         self._LoadSettingBindings()
         self.SetDownloadLabel()
+        self.UpdateRefreshRateInfo()
         self.UpdateSrModelPathStatus()
         self.UpdateSrRuleSummary()
         self.CheckMsgLabel(notify=False)

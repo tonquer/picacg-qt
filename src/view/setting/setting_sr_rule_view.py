@@ -116,6 +116,25 @@ class SettingSrRuleView(BaseMaskDialog):
         self.dimModeBox.currentIndexChanged.connect(self._OnAnyConfigChanged)
         tier_top.addWidget(self.dimModeBox)
 
+        self.outputFormatLabel = QLabel("输出格式:", tier_card)
+        self.outputFormatBox = WheelComboBox(tier_card)
+        self.outputFormatBox.addItem("JPG（快速，推荐）", "jpg")
+        self.outputFormatBox.addItem("PNG（无损）", "png")
+        self.outputFormatBox.addItem("WebP（体积小）", "webp")
+        self.outputFormatBox.addItem("跟随原图", "")
+        self.outputFormatBox.setMinimumWidth(148)
+        self.outputFormatBox.setToolTip(
+            "看图超分后的临时编码格式：JPG 编解码最快且省内存（推荐）；"
+            "PNG 无损但体积较大；WebP 体积小但编码较慢；跟随原图则保持输入格式。"
+        )
+        self.outputFormatBox.currentIndexChanged.connect(self._OnAnyConfigChanged)
+        if self.scene == "look":
+            tier_top.addWidget(self.outputFormatLabel)
+            tier_top.addWidget(self.outputFormatBox)
+        else:
+            self.outputFormatLabel.hide()
+            self.outputFormatBox.hide()
+
         self.addTierBtn = QPushButton("添加档位", tier_card)
         self.addTierBtn.setProperty("variant", "secondary")
         self.addTierBtn.clicked.connect(self._AddTierRow)
@@ -145,6 +164,18 @@ class SettingSrRuleView(BaseMaskDialog):
 
         guard_row = QHBoxLayout()
         guard_row.setSpacing(10)
+
+        guard_row.addWidget(QLabel("原图最大边 ≤", tier_card))
+        self.maxInputDimSpin = WheelSpinBox(tier_card)
+        self.maxInputDimSpin.setRange(0, 32768)
+        self.maxInputDimSpin.setSingleStep(100)
+        self.maxInputDimSpin.setSuffix(" p")
+        self.maxInputDimSpin.setSpecialValueText("不限制")
+        self.maxInputDimSpin.setToolTip("为了保证速度，图片分辨率（宽/高较大值）小于等于该值时才进行转换，超过则跳过超分；设为 0 不限制")
+        self.maxInputDimSpin.setFixedWidth(124)
+        self.maxInputDimSpin.valueChanged.connect(self._OnAnyConfigChanged)
+        guard_row.addWidget(self.maxInputDimSpin)
+
         guard_row.addWidget(QLabel("条漫长宽比 ≥", tier_card))
         self.stripRatioSpin = WheelDoubleSpinBox(tier_card)
         self.stripRatioSpin.setRange(0.0, 20.0)
@@ -179,10 +210,12 @@ class SettingSrRuleView(BaseMaskDialog):
         self.maxOutputDimSpin.valueChanged.connect(self._OnAnyConfigChanged)
         guard_row.addWidget(self.maxOutputDimSpin)
 
+        guard_row.addStretch(1)
+        tier_layout.addLayout(guard_row)
+
         self.tierHintLabel = QLabel("", tier_card)
         self.tierHintLabel.setProperty("role", "muted")
-        guard_row.addWidget(self.tierHintLabel, 1)
-        tier_layout.addLayout(guard_row)
+        tier_layout.addWidget(self.tierHintLabel)
 
         root.addWidget(tier_card)
 
@@ -328,6 +361,9 @@ class SettingSrRuleView(BaseMaskDialog):
         try:
             idx = self.dimModeBox.findData(cfg.dim_mode)
             self.dimModeBox.setCurrentIndex(idx if idx >= 0 else 0)
+            fmt_idx = self.outputFormatBox.findData(cfg.output_format)
+            self.outputFormatBox.setCurrentIndex(fmt_idx if fmt_idx >= 0 else 0)
+            self.maxInputDimSpin.setValue(int(cfg.max_input_dim))
             self.stripRatioSpin.setValue(float(cfg.strip_aspect_ratio))
             self.stripMaxScaleSpin.setValue(float(cfg.strip_max_scale))
             self.maxOutputDimSpin.setValue(int(cfg.max_output_dim))
@@ -386,13 +422,16 @@ class SettingSrRuleView(BaseMaskDialog):
                 is_default=is_default,
             ))
 
+        output_format = (self.outputFormatBox.currentData() or "") if self.scene == "look" else ""
         cfg = SrRuleConfig(
             dim_mode=dim_mode,
             scale_tiers=tiers,
+            max_input_dim=int(self.maxInputDimSpin.value()),
             max_output_dim=int(self.maxOutputDimSpin.value()),
             max_output_pixels=64000000,
             strip_aspect_ratio=round(float(self.stripRatioSpin.value()), 2),
             strip_max_scale=round(float(self.stripMaxScaleSpin.value()), 2),
+            output_format=output_format,
             tag_rules=rules,
         )
         return SrRuleEngine.NormalizeConfig(cfg, scene=self.scene)
@@ -481,10 +520,13 @@ class SettingSrRuleView(BaseMaskDialog):
             range_str = "{} < {}p".format(dim_label, d) if low == 0 else "{} {}p ~ {}p".format(dim_label, low, d)
             act_str = "{:g}x 超分".format(s) if s > 0 else "跳过超分"
             item.setText("{} → {}".format(range_str, act_str))
+        hints = []
+        max_in = int(self.maxInputDimSpin.value())
+        if max_in > 0:
+            hints.append("原图最大边 > {}p 自动跳过超分".format(max_in))
         if sorted_dims:
-            self.tierHintLabel.setText("超过最高档位（{} ≥ {}p）自动跳过超分".format(dim_label, sorted_dims[-1]))
-        else:
-            self.tierHintLabel.setText("")
+            hints.append("超过最高档位（{} ≥ {}p）自动跳过超分".format(dim_label, sorted_dims[-1]))
+        self.tierHintLabel.setText("；".join(hints))
 
     # ---- Tag Rule Table Helpers ----
 
@@ -714,7 +756,11 @@ class SettingSrRuleView(BaseMaskDialog):
             meta = SrModelManager.GetModelMeta(match.model_name)
             avail = SrModelManager.IsModelFilesAvailable(meta) if meta is not None else False
             avail_text = "本地就绪" if avail else "本地缺失权重，运行时将降级"
-            text = "结果：{} × {:g}x  |  {}  [{}]".format(disp, match.scale, match.reason, avail_text)
+            if self.scene == "look":
+                fmt_label = match.output_format.upper() if match.output_format else "跟随原图"
+                text = "结果：{} × {:g}x ({})  |  {}  [{}]".format(disp, match.scale, fmt_label, match.reason, avail_text)
+            else:
+                text = "结果：{} × {:g}x  |  {}  [{}]".format(disp, match.scale, match.reason, avail_text)
             role = "success" if avail else "warning"
         self.testResultLabel.setText(text)
         if self.testResultLabel.property("role") != role:

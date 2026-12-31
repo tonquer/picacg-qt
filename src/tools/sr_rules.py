@@ -19,12 +19,19 @@ from tools.log import Log
 
 DEFAULT_COSPLAY_MODEL = "MODEL_NOMOS8K_SPAN_OTF_MEDIUM_UP4X"
 DEFAULT_COLOR_MODEL = "MODEL_ILLUSTRATIONJANAI_V3DENOISE_SPAN_S_UP2X"
-DEFAULT_FALLBACK_MODEL = "MODEL_WAIFU2X_ANIME_UP2X_DENOISE3X"
+DEFAULT_FALLBACK_MODEL = "MODEL_REALCUGAN_PRO_UP2X_CONSERVATIVE"
+LEGACY_EMERGENCY_FALLBACK_MODEL = "MODEL_WAIFU2X_ANIME_UP2X_DENOISE3X"
+DEFAULT_LOOK_MAX_INPUT_DIM = 4000
+DEFAULT_LOOK_OUTPUT_FORMAT = "jpg"
+DEFAULT_LOOK_JPG_QUALITY = 92
 
 DEFAULT_DOWN_COSPLAY_MODEL = "MODEL_NOMOS_WEBPHOTO_ESRGAN_UP4X"
 DEFAULT_DOWN_COLOR_MODEL_2X = "MODEL_ILLUSTRATIONJANAI_V1_ESRGAN_UP2X"
 DEFAULT_DOWN_COLOR_MODEL_4X = "MODEL_ILLUSTRATIONJANAI_V1_ESRGAN_UP4X"
-DEFAULT_DOWN_FALLBACK_MODEL = "MODEL_WAIFU2X_CUNET_UP2X_DENOISE3X"
+DEFAULT_DOWN_FALLBACK_MODEL = "MODEL_REALCUGAN_PRO_UP2X_DENOISE3X"
+DEFAULT_DOWN_MAX_INPUT_DIM = 0
+DEFAULT_DOWN_OUTPUT_FORMAT = ""
+LOOK_OUTPUT_FORMATS = ("", "jpg", "png", "webp")
 
 
 @dataclass
@@ -100,10 +107,12 @@ class SrTagRule:
 class SrRuleConfig:
     dim_mode: str = "min"  # "min" (短边) | "max" (长边)
     scale_tiers: List[SrScaleTier] = field(default_factory=list)
+    max_input_dim: int = 0
     max_output_dim: int = 8192
     max_output_pixels: int = 64000000
     strip_aspect_ratio: float = 3.0
     strip_max_scale: float = 2.0
+    output_format: str = ""  # look 场景生效: "jpg" | "png" | "webp" | "" (跟随原图)
     tag_rules: List[SrTagRule] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -111,10 +120,12 @@ class SrRuleConfig:
             "version": 1,
             "dim_mode": "max" if self.dim_mode == "max" else "min",
             "scale_tiers": [t.to_dict() for t in self.scale_tiers],
+            "max_input_dim": max(0, int(self.max_input_dim)),
             "max_output_dim": max(0, int(self.max_output_dim)),
             "max_output_pixels": max(0, int(self.max_output_pixels)),
             "strip_aspect_ratio": max(0.0, round(float(self.strip_aspect_ratio), 2)),
             "strip_max_scale": max(0.0, round(float(self.strip_max_scale), 2)),
+            "output_format": str(self.output_format or ""),
             "tag_rules": [r.to_dict() for r in self.tag_rules],
         }
 
@@ -142,6 +153,11 @@ class SrRuleConfig:
         if not rules:
             rules = SrRuleEngine.DefaultTagRules(scene)
 
+        default_max_input = SrRuleEngine.DefaultMaxInputDim(scene)
+        try:
+            max_input_dim = max(0, int(raw.get("max_input_dim", default_max_input)))
+        except (TypeError, ValueError):
+            max_input_dim = default_max_input
         try:
             max_output_dim = max(0, int(raw.get("max_output_dim", 8192)))
         except (TypeError, ValueError):
@@ -159,13 +175,19 @@ class SrRuleConfig:
         except (TypeError, ValueError):
             strip_max_scale = 2.0
 
+        default_output_format = SrRuleEngine.DefaultOutputFormat(scene)
+        raw_output_format = raw.get("output_format", default_output_format)
+        output_format = SrRuleEngine.NormalizeOutputFormat(raw_output_format, scene=scene)
+
         cfg = cls(
             dim_mode=dim_mode,
             scale_tiers=tiers,
+            max_input_dim=max_input_dim,
             max_output_dim=max_output_dim,
             max_output_pixels=max_output_pixels,
             strip_aspect_ratio=strip_aspect_ratio,
             strip_max_scale=strip_max_scale,
+            output_format=output_format,
             tag_rules=rules,
         )
         return SrRuleEngine.NormalizeConfig(cfg, scene=scene)
@@ -180,6 +202,7 @@ class SrRuleMatch:
     reason: str
     fallback_used: bool = False
     matched_tag: str = ""
+    output_format: str = ""
 
 
 def _split_tag_string(text: str) -> List[str]:
@@ -264,6 +287,27 @@ class SrRuleEngine:
         return DEFAULT_DOWN_FALLBACK_MODEL if scene == "download" else DEFAULT_FALLBACK_MODEL
 
     @staticmethod
+    def DefaultMaxInputDim(scene: str = "look") -> int:
+        return DEFAULT_DOWN_MAX_INPUT_DIM if scene == "download" else DEFAULT_LOOK_MAX_INPUT_DIM
+
+    @staticmethod
+    def DefaultOutputFormat(scene: str = "look") -> str:
+        return DEFAULT_DOWN_OUTPUT_FORMAT if scene == "download" else DEFAULT_LOOK_OUTPUT_FORMAT
+
+    @staticmethod
+    def NormalizeOutputFormat(fmt: Any, scene: str = "look") -> str:
+        if scene == "download":
+            return ""
+        if fmt is None:
+            return DEFAULT_LOOK_OUTPUT_FORMAT
+        norm = str(fmt).strip().lower().lstrip(".")
+        if norm == "jpeg":
+            norm = "jpg"
+        if norm in LOOK_OUTPUT_FORMATS:
+            return norm
+        return DEFAULT_LOOK_OUTPUT_FORMAT
+
+    @staticmethod
     def DefaultTagRules(scene: str = "look") -> List[SrTagRule]:
         if scene == "download":
             return [
@@ -278,7 +322,7 @@ class SrRuleEngine:
                 ),
                 SrTagRule(
                     name="全彩",
-                    tags=["全彩", "CG杂图", "全彩汉化"],
+                    tags=["全彩", "CG杂图", "全彩汉化", "AI绘图"],
                     action="sr",
                     model_2x=DEFAULT_DOWN_COLOR_MODEL_2X,
                     model_4x=DEFAULT_DOWN_COLOR_MODEL_4X,
@@ -307,7 +351,7 @@ class SrRuleEngine:
             ),
             SrTagRule(
                 name="全彩",
-                tags=["全彩", "CG杂图", "全彩汉化"],
+                tags=["全彩", "CG杂图", "全彩汉化", "AI绘图"],
                 action="sr",
                 model_2x=DEFAULT_COLOR_MODEL,
                 model_4x="",
@@ -330,10 +374,12 @@ class SrRuleEngine:
         return SrRuleConfig(
             dim_mode="min",
             scale_tiers=cls.DefaultScaleTiers(),
+            max_input_dim=cls.DefaultMaxInputDim(scene),
             max_output_dim=8192,
             max_output_pixels=64000000,
             strip_aspect_ratio=3.0,
             strip_max_scale=2.0,
+            output_format=cls.DefaultOutputFormat(scene),
             tag_rules=cls.DefaultTagRules(scene),
         )
 
@@ -379,10 +425,12 @@ class SrRuleEngine:
             default_rule = cls.DefaultTagRules(scene)[-1]
         cfg.tag_rules = non_defaults + [default_rule]
         cfg.dim_mode = "max" if cfg.dim_mode == "max" else "min"
+        cfg.max_input_dim = max(0, int(cfg.max_input_dim))
         cfg.max_output_dim = max(0, int(cfg.max_output_dim))
         cfg.max_output_pixels = max(0, int(cfg.max_output_pixels))
         cfg.strip_aspect_ratio = max(0.0, round(float(cfg.strip_aspect_ratio), 2))
         cfg.strip_max_scale = max(0.0, round(float(cfg.strip_max_scale), 2))
+        cfg.output_format = cls.NormalizeOutputFormat(cfg.output_format, scene=scene)
         return cfg
 
     @classmethod
@@ -452,6 +500,11 @@ class SrRuleEngine:
         if cfg.scale_tiers:
             tier_parts.append("≥{}p→跳过".format(cfg.scale_tiers[-1].max_dim))
         tier_text = "{}：{}".format(dim_label, " / ".join(tier_parts))
+        if cfg.max_input_dim > 0:
+            tier_text = "原图≤{}p；{}".format(cfg.max_input_dim, tier_text)
+        if scene == "look":
+            fmt_label = cfg.output_format.upper() if cfg.output_format else "跟随原图"
+            tier_text = "{}；格式：{}".format(tier_text, fmt_label)
 
         rule_parts = []
         for r in cfg.tag_rules:
@@ -511,7 +564,14 @@ class SrRuleEngine:
         check_availability: bool,
     ) -> Tuple[str, bool]:
         candidates = []
-        for m in (primary, secondary, default_model, fallback_model, DEFAULT_FALLBACK_MODEL):
+        for m in (
+            primary,
+            secondary,
+            default_model,
+            fallback_model,
+            DEFAULT_FALLBACK_MODEL,
+            LEGACY_EMERGENCY_FALLBACK_MODEL,
+        ):
             if m and m not in candidates:
                 candidates.append(m)
         if not candidates:
@@ -541,7 +601,7 @@ class SrRuleEngine:
         check_availability: bool = True,
         fallback_model: str = "",
     ) -> SrRuleMatch:
-        cfg = cls.NormalizeConfig(config_obj) if config_obj is not None else cls.LoadConfig(scene)
+        cfg = cls.NormalizeConfig(config_obj, scene=scene) if config_obj is not None else cls.LoadConfig(scene)
         norm_tags = cls.ExtractNormalizedTags(categories, tags)
         rule, matched_tag = cls._MatchTagRule(cfg, norm_tags)
         rule_name = rule.name or ("默认（其他）" if rule.is_default else "规则")
@@ -559,6 +619,19 @@ class SrRuleEngine:
 
         notes: List[str] = []
         dim_label = "长边" if cfg.dim_mode == "max" else "短边"
+
+        # 0. 原图分辨率上限判定（小于等于该值才进行转换，超过跳过）
+        if w > 0 and h > 0 and cfg.max_input_dim > 0:
+            in_max = max(w, h)
+            if in_max > cfg.max_input_dim:
+                return SrRuleMatch(
+                    should_sr=False,
+                    scale=0.0,
+                    model_name="",
+                    rule_name=rule_name,
+                    reason="原图最大边 {}p > {}p → 跳过超分".format(in_max, cfg.max_input_dim),
+                    matched_tag=matched_tag,
+                )
 
         # 1. 分辨率阶梯判定
         if w > 0 and h > 0:
@@ -647,7 +720,7 @@ class SrRuleEngine:
         default_rule = next((r for r in cfg.tag_rules if r.is_default), None)
         default_model = (default_rule.model_2x if default_rule else "") or cls.DefaultFallbackModel(scene)
         if not fallback_model:
-            fallback_model = Setting.DownloadModelName.value if scene == "download" else Setting.LookModelName.value
+            fallback_model = cls.DefaultFallbackModel(scene)
 
         chosen, fallback_used = cls._PickAvailableModel(
             primary=primary,
@@ -670,4 +743,5 @@ class SrRuleEngine:
             reason="；".join(notes),
             fallback_used=fallback_used,
             matched_tag=matched_tag,
+            output_format=cfg.output_format if chosen else "",
         )

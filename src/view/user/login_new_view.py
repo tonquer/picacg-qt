@@ -82,7 +82,6 @@ class LoginNewView(QtWidgets.QWidget, Ui_LoginNew, QtTaskBase):
 
     def HourTimeOut(self):
         self.InitEchConfig()
-        self.proxyWidget.InitDohDns(force=True)
 
     def InitEchConfig(self):
         # self.echConfigIndex = 0

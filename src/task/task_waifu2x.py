@@ -155,9 +155,27 @@ class TaskWaifu2x(TaskBase):
                     from tools.sr_models import SrModelManager
                     scale = task.model.get("scale", 0)
                     toMat = task.model.get("format", "")
+                    if task.isAni and toMat and toMat not in ToolUtil.GetSrExportAnimaFormats():
+                        toMat = ""
+                    quality = task.model.get("quality", None)
                     tileSize = Setting.Waifu2xTileSize.GetIndexV()
                     model_idx = task.model.get("model", 0)
                     model_name = task.model.get("model_name", "")
+
+                    def _sr_add(m_idx):
+                        kwargs = {"format": toMat, "tileSize": tileSize}
+                        if quality is not None:
+                            kwargs["quality"] = int(quality)
+                        try:
+                            if scale <= 0:
+                                return sr.add(task.imgData, m_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), **kwargs)
+                            return sr.add(task.imgData, m_idx, task.taskId, scale, **kwargs)
+                        except TypeError:
+                            kwargs.pop("quality", None)
+                            if scale <= 0:
+                                return sr.add(task.imgData, m_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), **kwargs)
+                            return sr.add(task.imgData, m_idx, task.taskId, scale, **kwargs)
+
                     if model_idx == 0 and model_name:
                         model_idx = SrModelManager.ResolveModelIndex(model_name)
                         task.model["model"] = model_idx
@@ -173,18 +191,12 @@ class TaskWaifu2x(TaskBase):
                             model_idx = validated_idx
                             task.model["model"] = model_idx
                             ## sr 支持 bmp/png/jpg/gif/apng/webp/jxl/avif
-                            if scale <= 0:
-                                sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
-                            else:
-                                sts = sr.add(task.imgData, model_idx, task.taskId, scale, format=toMat, tileSize=tileSize)
+                            sts = _sr_add(model_idx)
                             if sts <= 0:
                                 err = sr.getLastError()
                     else:
                         ## sr 支持 bmp/png/jpg/gif/apng/webp/jxl/avif（model_idx < 0 为仅缩放/转格式模式）
-                        if scale <= 0:
-                            sts = sr.add(task.imgData, model_idx, task.taskId, task.model.get("width", 0), task.model.get("high", 0), format=toMat, tileSize=tileSize)
-                        else:
-                            sts = sr.add(task.imgData, model_idx, task.taskId, scale, format=toMat, tileSize=tileSize)
+                        sts = _sr_add(model_idx)
                         if sts <= 0:
                             err = sr.getLastError()
 

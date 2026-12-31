@@ -94,6 +94,19 @@ class ReadNewView(QtWidgets.QWidget):
         # QtOwner().owner.WindowsSizeChange.connect(self.qtTool.ClearQImage)
         self.menuPos = None
 
+    def mousePressEvent(self, event):
+        if event.button() in (Qt.BackButton, Qt.ForwardButton):
+            self.scrollArea.handle_side_button(event.button() == Qt.ForwardButton)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() in (Qt.BackButton, Qt.ForwardButton):
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
     def SwitchTurnSpeed(self):
         Setting.TurnSpeed.SetValue(int(self.qtTool.turnSpeed.value() * 1000))
 
@@ -114,9 +127,7 @@ class ReadNewView(QtWidgets.QWidget):
         return self.frame.scrollArea
 
     def retranslateUi(self, View):
-        from tools.sr_models import SrModelManager
         self.qtTool.retranslateUi(self.qtTool)
-        SrModelManager.SetModelButtonText(self.qtTool.modelNameButton, Setting.LookModelName.value)
 
     def SelectMenu(self, view):
         self.menuPos = QCursor.pos()

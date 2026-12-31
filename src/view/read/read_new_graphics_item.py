@@ -339,10 +339,44 @@ class ReadNewGraphicsItem(QGraphicsItem):
         所以主图严格按原尺寸画（连续模式下正好 1:1，走快路径），只在 1px 的
         叠加区补一行/一列边缘像素（那一小条即使走缩放也只有 ~1% 的面积）。"""
         l, t, r, b = self._seam_pad
-        dpr = pm.devicePixelRatioF()
+        dpr = pm.devicePixelRatioF() or 1.0
         if (self._is_debug and not self.isAnima  and ((abs(rect.width()*dpr-pm.width()) > 0.01) or abs(rect.height()*dpr-pm.height()) > 0.01)):
             Log.Warn(f"pixmap not same size, {self.index}, size:{pm.size()}, {rect.size()}")
-        painter.drawPixmap(rect, pm, sr)
+        dev_dpr = float(getattr(self, "_paint_view_dpr", None) or dpr)
+        xf = painter.transform()
+        exact_1to1 = (
+            abs(dpr - dev_dpr) < 1e-3
+            and abs(rect.width() * dpr - pm.width()) < 1e-3
+            and abs(rect.height() * dpr - pm.height()) < 1e-3
+            and abs(sr.x()) < 1e-6
+            and abs(sr.y()) < 1e-6
+            and abs(sr.width() - pm.width()) < 1e-6
+            and abs(sr.height() - pm.height()) < 1e-6
+            and not xf.isScaling()
+            and not xf.isRotating()
+        )
+        if exact_1to1 and hasattr(painter, "deviceTransform"):
+            # 核对经 deviceTransform() 映射后的最终设备坐标原点：视口边框或父容器偏移在
+            # 125%/150%/175% 小数缩放下可能让原点落在非整数（尤其是 .5 半像素）位置，
+            # 此时若禁用 SmoothPixmapTransform，临近采样会在浮点舍入边界产生 0/2 像素交替颤抖。
+            # 仅当两轴均严格落在整数物理像素网格上时才走关闭平滑的 QPointF 快路径。
+            dev_pt = painter.deviceTransform().map(rect.topLeft())
+            if (
+                abs(dev_pt.x() - round(dev_pt.x())) > 1e-3
+                or abs(dev_pt.y() - round(dev_pt.y())) > 1e-3
+            ):
+                exact_1to1 = False
+        if exact_1to1:
+            # 精确 1:1 且设备原点对齐整数物理像素的拷屏：临时关闭 SmoothPixmapTransform 并走
+            # QPointF 快路径，避免 Qt 光栅引擎在 4K 整帧重绘时额外进入平滑重采样开销。
+            smooth = bool(painter.renderHints() & QPainter.RenderHint.SmoothPixmapTransform)
+            if smooth:
+                painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+            painter.drawPixmap(rect.topLeft(), pm)
+            if smooth:
+                painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        else:
+            painter.drawPixmap(rect, pm, sr)
         if l == 0.0 and t == 0.0 and r == 0.0 and b == 0.0:
             return
         sw, sh = sr.width(), sr.height()
@@ -412,6 +446,12 @@ class ReadNewGraphicsItem(QGraphicsItem):
         # 绘制优先级：QMovie 当前帧 > 静态 QPixmap > 占位框。
         # 注意 currentPixmap() 返回的是内部帧的共享副本，每帧取的开销约等于一次
         # 引用计数，不要缓存它（缓存了就永远停在某一帧）。
+        ox = oy = 0.0
+        if not self._fit and widget is not None:
+            view = widget.parent()
+            if view is not None and not getattr(view, "_opengl", True):
+                ox, oy = getattr(view, "_soft_sub_offset", (0.0, 0.0))
+
         from_movie = self._movie is not None
         pm = self._movie.currentPixmap() if from_movie else None
         if pm is None or pm.isNull():
@@ -440,20 +480,30 @@ class ReadNewGraphicsItem(QGraphicsItem):
                         cw, ch = pm.width() * sc, pm.height() * sc
                         if abs(pw - cw) <= tol and abs(ph - ch) <= tol:
                             pm.setDevicePixelRatio(view_dpr)
+            self._paint_view_dpr = (
+                (widget.devicePixelRatioF() or 1.0)
+                if (widget is not None and hasattr(widget, "devicePixelRatioF"))
+                else None
+            )
             sr = QRectF(pm.rect())    # 源矩形（PM 自身单位；见下面关于 dpr 的说明）
-            if self._fit:
-                cw, ch = self._fit_content_size(pm)
-                self._draw_padded_pixmap(painter, pm, sr,
-                                         self._aligned_rect(cw, ch))
-            else:
-                # 绘制矩形取"位图自己的逻辑尺寸"（物理/dpr），而不是 _w/_h。
-                # 两者按构造相等，但这样写让 target×dpr == source 恒成立，
-                # **不依赖 Qt 对小数 dpr 的内部取整**：target 和 source 描述的
-                # 是同一批物理像素，dpr 在换算中正好抵消，drawPixmap 一定走
-                # 精确 1:1 快路径。（实测差 0.001 逻辑像素就会掉到缩放路径，
-                # 慢 3~5 倍，所以这里不赌 Qt 的四舍五入。）
-                self._draw_padded_pixmap(painter, pm, sr,
-                                         self._pixmap_draw_rect(pm))
+            try:
+                if self._fit:
+                    cw, ch = self._fit_content_size(pm)
+                    self._draw_padded_pixmap(painter, pm, sr,
+                                             self._aligned_rect(cw, ch))
+                else:
+                    # 绘制矩形取"位图自己的逻辑尺寸"（物理/dpr），而不是 _w/_h。
+                    # 两者按构造相等，但这样写让 target×dpr == source 恒成立，
+                    # **不依赖 Qt 对小数 dpr 的内部取整**：target 和 source 描述的
+                    # 是同一批物理像素，dpr 在换算中正好抵消，drawPixmap 一定走
+                    # 精确 1:1 快路径。（实测差 0.001 逻辑像素就会掉到缩放路径，
+                    # 慢 3~5 倍，所以这里不赌 Qt 的四舍五入。）
+                    draw_rect = self._pixmap_draw_rect(pm)
+                    if ox != 0.0 or oy != 0.0:
+                        draw_rect = draw_rect.translated(ox, oy)
+                    self._draw_padded_pixmap(painter, pm, sr, draw_rect)
+            finally:
+                self._paint_view_dpr = None
             return
         # 未加载完/失败：画占位框（红色 = 失败，灰色 = 加载中）
         if self._fit:
@@ -469,6 +519,8 @@ class ReadNewGraphicsItem(QGraphicsItem):
             rect = self._fit_draw_rect(pw, ph)
         else:
             rect = self._padded_rect()
+            if ox != 0.0 or oy != 0.0:
+                rect = rect.translated(ox, oy)
         # view 开了 DontSavePainterState（Qt 不自动保存/恢复 painter 状态），
         # 这里改过的 pen/brush/font 必须自己 save+restore，否则会污染后画的 item
         painter.save()

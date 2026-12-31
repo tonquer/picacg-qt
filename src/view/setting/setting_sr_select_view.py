@@ -354,13 +354,11 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
         self._PopulateFilters()
         models = SrModelManager.GetAllModels()
         effective_dir = SrModelManager.GetEffectiveModelPath()
-        is_cpu_mode = (config.Encode == -1)
 
         recommended_text = Str.GetStr(Str.Recommended)
         color_primary = QColor(QtOwner().GetSemanticColor("primary"))
         color_success = QColor(QtOwner().GetSemanticColor("success"))
         color_warning = QColor(QtOwner().GetSemanticColor("warning"))
-        color_danger = QColor(QtOwner().GetSemanticColor("danger"))
         color_muted = QColor(QtOwner().GetSemanticColor("muted"))
 
         was_sorting = self.tableWidget.isSortingEnabled()
@@ -384,13 +382,11 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
             is_avail = SrModelManager.IsModelFilesAvailable(meta, base_dir=effective_dir)
             if is_avail:
                 available_count += 1
-            cpu_incompatible = is_cpu_mode and not meta.supports_cpu
 
-            name_tooltip = "{}\n系列：{}\n引擎：{}（{}）\n发布：{}\n路径：{}".format(
+            name_tooltip = "{}\n系列：{}\n引擎：{}（支持 GPU/CPU）\n发布：{}\n路径：{}".format(
                 meta.enum_name,
                 meta.series,
                 meta.engine,
-                "支持 GPU/CPU" if meta.supports_cpu else "仅 Vulkan GPU",
                 meta.release_date,
                 "[自动路由]" if meta.is_auto_router else "{}/{}".format(meta.model_dir, meta.file_name),
             )
@@ -449,10 +445,7 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
             if meta.recommended:
                 status_parts.append(recommended_text)
                 status_color = color_primary
-            if cpu_incompatible:
-                status_parts.append("仅GPU")
-                status_color = color_danger
-            elif not is_avail:
+            if not is_avail:
                 status_parts.append("缺文件")
                 if not meta.recommended:
                     status_color = color_warning
@@ -461,26 +454,14 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
                 status_color = color_success
 
             if meta.recommended:
-                if not cpu_incompatible and is_avail:
-                    status_group = 0
-                elif not cpu_incompatible:
-                    status_group = 1
-                else:
-                    status_group = 2
+                status_group = 0 if is_avail else 1
             else:
-                if not cpu_incompatible and is_avail:
-                    status_group = 3
-                elif not cpu_incompatible:
-                    status_group = 4
-                else:
-                    status_group = 5
+                status_group = 2 if is_avail else 3
 
             statusItem = _SortableItem(" · ".join(status_parts), (status_group, idx))
             statusItem.setTextAlignment(Qt.AlignCenter)
             statusItem.setForeground(status_color)
-            if cpu_incompatible:
-                statusItem.setToolTip("当前处于 CPU 模式，该模型依赖 Real-ESRGAN 引擎，仅支持 Vulkan GPU 推理")
-            elif not is_avail:
+            if not is_avail:
                 statusItem.setToolTip("未在当前模型目录中找到所需 .param / .bin 文件")
             else:
                 statusItem.setToolTip("本地权重已就绪")
@@ -491,7 +472,7 @@ class SettingSrSelectView(BaseMaskDialog, Ui_SrSelect):
                 "{}\n标签：{}".format(meta.description, "、".join(meta.tags)) if meta.tags else meta.description
             )
 
-            if not is_avail or cpu_incompatible:
+            if not is_avail:
                 nameItem.setForeground(color_muted)
 
             self.tableWidget.setItem(rowCont, self.COL_NAME, nameItem)
